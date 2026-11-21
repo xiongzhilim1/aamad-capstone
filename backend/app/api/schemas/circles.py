@@ -31,11 +31,21 @@ class LinkedEvent(ApiModel):
     starts_at: datetime
 
 
+class CircleMember(PersonRef):
+    is_facilitator: bool = Field(
+        default=False,
+        description="True for the circle's facilitators, who are members of every circle "
+        "they facilitate (operator decision 2026-11-21).",
+    )
+
+
 class CircleDetail(CircleCard):
     facilitators: list[PersonRef]
     member_list_visibility: MemberListVisibility
-    members: list[PersonRef] | None = Field(
-        default=None, description="Null when the viewer may not see the member list (MD-009)."
+    members: list[CircleMember] | None = Field(
+        default=None,
+        description="Null when the viewer may not see the member list (MD-009). Includes the "
+        "circle's facilitators, marked `is_facilitator`.",
     )
     linked_events: list[LinkedEvent] = Field(
         default=[], description="Approved events linked to this circle (US-019)."

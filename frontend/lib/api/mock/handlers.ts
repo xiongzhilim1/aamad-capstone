@@ -124,14 +124,26 @@ const discoverable = (db: MockDb, me: string) =>
 
 // --- circles ---
 
+/** The person's own membership row, for staff scope (MD-022). Mirrors backend
+ * `policy.membership_status`: facilitation is not counted, and a facilitator's legacy
+ * applicant row is not an application. */
+const ownMembership = (c: MockCircle, id: string): S["MembershipStatus"] =>
+  c.members.includes(id) ? "member"
+    : c.applicants.some((a) => a.user_id === id) && !c.facilitators.includes(id) ? "applicant" : "none";
+/** What the API reports. A facilitator is a member of every circle they facilitate
+ * (operator decision 2026-11-21); mirrors backend `policy.viewer_membership`. */
 const membership = (c: MockCircle, id: string): S["MembershipStatus"] =>
-  c.members.includes(id) ? "member" : c.applicants.some((a) => a.user_id === id) ? "applicant" : "none";
+  c.facilitators.includes(id) ? "member" : ownMembership(c, id);
+/** Member rows plus facilitators, each counted once (backend `policy.member_ids`). */
+const memberIds = (c: MockCircle) => [...new Set([...c.members, ...c.facilitators])];
+/** Applicants, never the circle's own facilitators. */
+const applicantsOf = (c: MockCircle) => c.applicants.filter((a) => !c.facilitators.includes(a.user_id));
 const canManageCircle = (c: MockCircle, me: MockUser) => me.is_admin || c.facilitators.includes(me.id);
 
 function circleCard(c: MockCircle, me: MockUser): S["CircleCard"] {
   return {
     id: c.id, name: c.name, purpose: c.purpose, tags: c.tags, admission_policy: c.admission_policy,
-    area: c.area, meeting_mode: c.meeting_mode, member_count: c.members.length,
+    area: c.area, meeting_mode: c.meeting_mode, member_count: memberIds(c).length,
     my_membership: membership(c, me.id), i_am_facilitator: c.facilitators.includes(me.id),
     faith_tagged: c.faith_tagged, faith_context_label: c.faith_context_label,
     community_tagged: c.community_tagged, community_label: c.community_label,
@@ -142,13 +154,18 @@ function circleDetail(db: MockDb, c: MockCircle, me: MockUser): S["CircleDetail"
   const manage = canManageCircle(c, me);
   const seesMembers =
     manage || c.member_list_visibility === "everyone" ||
-    (c.member_list_visibility === "members" && c.members.includes(me.id));
+    (c.member_list_visibility === "members" && membership(c, me.id) === "member");
   return {
     ...circleCard(c, me),
     member_list_visibility: c.member_list_visibility,
     facilitators: c.facilitators.map((id) => ref(db.users[id])),
-    members: seesMembers ? c.members.map((id) => ref(db.users[id])) : null,
-    pending_applications: manage ? c.applicants.length : null,
+    members: seesMembers
+      ? memberIds(c)
+        .filter((id) => manage || !isBlocked(db, me.id, id))
+        .map((id) => ({ ...ref(db.users[id]), is_facilitator: c.facilitators.includes(id) }))
+        .sort((a, b) => a.display_name.toLowerCase().localeCompare(b.display_name.toLowerCase()))
+      : null,
+    pending_applications: manage ? applicantsOf(c).length : null,
     linked_events: db.events
       .filter((e) => e.circle_id === c.id && e.state === "approved")
       .map((e) => ({ id: e.id, title: e.title, starts_at: e.starts_at })),
@@ -842,6 +859,7 @@ export const handlers: Handlers = {
   },
   "POST /circles/{circle_id}/join": ({ db, me, path }) => {
     const c = circle(db, path.circle_id);
+    // A facilitator is already a member: no-op (operator decision 2026-11-21).
     if (membership(c, me.id) === "none") {
       if (c.admission_policy === "open") c.members.push(me.id);
       else c.applicants.push({ user_id: me.id, applied_at: iso() });
@@ -851,31 +869,35 @@ export const handlers: Handlers = {
   },
   "DELETE /circles/{circle_id}/membership": ({ db, me, path }) => {
     const c = circle(db, path.circle_id);
+    if (c.facilitators.includes(me.id)) {
+      throw conflict("facilitator_cannot_leave", "You facilitate this circle, so you can't leave it.");
+    }
     c.members = c.members.filter((id) => id !== me.id);
     c.applicants = c.applicants.filter((a) => a.user_id !== me.id);
   },
   "GET /circles/{circle_id}/applications": ({ db, me, path }) =>
-    managedCircle(db, path.circle_id, me).applicants.map((a) => ({
+    applicantsOf(managedCircle(db, path.circle_id, me)).map((a) => ({
       user_id: a.user_id, applied_at: a.applied_at,
       display_name: db.users[a.user_id].display_name, stage: db.users[a.user_id].stage,
     })),
   "POST /circles/{circle_id}/applications/{user_id}/approve": ({ db, me, path }) => {
     const c = managedCircle(db, path.circle_id, me);
-    if (!c.applicants.some((a) => a.user_id === path.user_id)) throw notFound();
+    if (ownMembership(c, path.user_id) !== "applicant") throw notFound();
     c.applicants = c.applicants.filter((a) => a.user_id !== path.user_id);
     c.members.push(path.user_id);
     return { circle_id: c.id, membership: "member" };
   },
   "POST /circles/{circle_id}/applications/{user_id}/decline": ({ db, me, path }) => {
     const c = managedCircle(db, path.circle_id, me);
-    if (!c.applicants.some((a) => a.user_id === path.user_id)) throw notFound();
+    if (ownMembership(c, path.user_id) !== "applicant") throw notFound();
     c.applicants = c.applicants.filter((a) => a.user_id !== path.user_id);
   },
   "GET /circles/{circle_id}/members/{user_id}/matching-fields": ({ db, me, path }) => {
     const c = circle(db, path.circle_id);
     const isFacilitator = c.facilitators.includes(me.id);
     if (!isFacilitator && !me.is_admin) throw forbidden("Only this circle's facilitator can view these fields.");
-    if (isFacilitator && membership(c, path.user_id) === "none") throw notFound();
+    // Own membership row only: facilitation widens no staff access (MD-022).
+    if (isFacilitator && ownMembership(c, path.user_id) === "none") throw notFound();
     return matchingFields(db, me, user(db, path.user_id), isFacilitator ? "facilitator" : "admin", c.id);
   },
 

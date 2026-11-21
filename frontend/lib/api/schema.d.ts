@@ -318,6 +318,7 @@ export interface paths {
         /**
          * Join, or ask to join
          * @description Open circles: member at once. Approval circles: applicant until approved (AC-011).
+         *     The circle's facilitators are already members: a no-op returning `member`.
          */
         post: operations["join_circle"];
         delete?: never;
@@ -357,7 +358,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Leave, or withdraw my application */
+        /**
+         * Leave, or withdraw my application
+         * @description A facilitator is a member of their circle and cannot leave it: 409
+         *     `facilitator_cannot_leave` (operator decision 2026-11-21).
+         */
         delete: operations["leave_circle"];
         options?: never;
         head?: never;
@@ -1570,9 +1575,9 @@ export interface components {
             member_list_visibility: components["schemas"]["MemberListVisibility"];
             /**
              * Members
-             * @description Null when the viewer may not see the member list (MD-009).
+             * @description Null when the viewer may not see the member list (MD-009). Includes the circle's facilitators, marked `is_facilitator`.
              */
-            members?: components["schemas"]["PersonRef"][] | null;
+            members?: components["schemas"]["CircleMember"][] | null;
             my_membership: components["schemas"]["MembershipStatus"];
             /** Name */
             name: string;
@@ -1589,6 +1594,22 @@ export interface components {
              * @default []
              */
             tags: (components["schemas"]["Interest"] | components["schemas"]["Challenge"])[];
+        };
+        /** CircleMember */
+        CircleMember: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Facilitator
+             * @description True for the circle's facilitators, who are members of every circle they facilitate (operator decision 2026-11-21).
+             * @default false
+             */
+            is_facilitator: boolean;
         };
         /**
          * CircleUpdate
@@ -3969,6 +3990,15 @@ export interface operations {
             };
             /** @description Not found, or not visible to you */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -10,6 +10,7 @@ import {
   SkeletonCards, TabPanel, Tabs, TagPicker, Textarea, TextInput, Toggle,
 } from "@/components/ui";
 import { api } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/http";
 import type { CircleDetail, S } from "@/lib/api/types";
 import { useToast, useVocab } from "@/lib/app-context";
 import { formatDay, plural } from "@/lib/format";
@@ -83,9 +84,20 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
   };
   const leave = async () => {
     const wasMember = circle.my_membership === "member";
-    const ok = await action.run("leave", async () => (await api.leaveCircle(circle.id), true));
+    const outcome = await action.run("leave", async () => {
+      try {
+        await api.leaveCircle(circle.id);
+        return "left" as const;
+      } catch (e) {
+        // A facilitator is a member and can't leave (operator decision 2026-11-21). Only reachable
+        // from a stale page, e.g. the admin named them facilitator after it loaded: show the chip.
+        if (e instanceof ApiError && e.code === "facilitator_cannot_leave") return e.message;
+        throw e;
+      }
+    });
     setLeaving(false);
-    if (ok) await refresh(wasMember ? `You left ${circle.name}.` : "Request withdrawn.");
+    if (outcome === "left") await refresh(wasMember ? `You left ${circle.name}.` : "Request withdrawn.");
+    else if (outcome) await refresh(outcome);
   };
 
   return (
@@ -103,11 +115,12 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
 
       {action.error && <ErrorBanner error={action.error} what="do that" />}
       <div className="flex flex-wrap items-center gap-2">
-        {circle.my_membership === "none" && <Button variant="primary" onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
-        {circle.my_membership === "applicant" && (
+        {circle.i_am_facilitator && <Chip tone="base">You facilitate this circle</Chip>}
+        {!circle.i_am_facilitator && circle.my_membership === "none" && <Button variant="primary" onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
+        {!circle.i_am_facilitator && circle.my_membership === "applicant" && (
           <><Chip>Asked to join · waiting for the facilitator</Chip><Button variant="quiet" onClick={leave} busy={action.pending === "leave"}>Withdraw request</Button></>
         )}
-        {circle.my_membership === "member" && (
+        {!circle.i_am_facilitator && circle.my_membership === "member" && (
           <><Chip tone="base">You&apos;re a member</Chip><Button variant="quiet" onClick={() => setLeaving(true)}>Leave circle</Button></>
         )}
       </div>
@@ -144,9 +157,14 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
   );
 }
 
-/** Facilitators may view a member's "Private: matching" fields; every view is logged (CR-016). */
-function MemberChip({ circle, person }: { circle: CircleDetail; person: S["PersonRef"] }) {
+/** Facilitators may view a member's "Private: matching" fields; every view is logged (CR-016).
+ * Facilitator entries are labelled and never open the viewer: they hold no membership row,
+ * so the API returns 404 for them. */
+function MemberChip({ circle, person }: { circle: CircleDetail; person: S["CircleMember"] }) {
   const [open, setOpen] = useState(false);
+  if (person.is_facilitator) {
+    return <Chip tone="outline">{person.display_name} <span className="text-muted">· Facilitator</span></Chip>;
+  }
   if (!circle.i_am_facilitator) return <Chip tone="outline">{person.display_name}</Chip>;
   return (
     <>

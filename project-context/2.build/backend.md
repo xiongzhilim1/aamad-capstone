@@ -13,7 +13,7 @@ Backend built by `@backend.eng` (`*develop-be`, `*define-runtime`, `*implement-e
 | Two crews with guardrails, traces and fallbacks | Done; verified live on Sonnet 5.5 | `backend/app/crews/`, `backend/app/ai/` |
 | Rate limit, spend breaker, circuit breaker | Done | `backend/app/ai/controls.py` |
 | Synthetic seed data and persona login | Done. 13 personas | `backend/app/seed.py` |
-| Tests | 80 passing against Postgres; none calls a model | `backend/tests/` |
+| Tests | 89 passing against Postgres; none calls a model | `backend/tests/` |
 
 ## 2. API contract
 
@@ -111,6 +111,16 @@ One module, `app/services/policy.py`, holds every rule. Routes and services call
 | Host tools: organiser or co-host of that event only (MD-013) | `managed_event`, `organised_event` | `test_co_hosts…` |
 | Staff scope for `matching_only` fields (MD-022, CR-016) | `staff_scope` | `test_ac020…`, `test_cr016…` |
 | Member-list visibility (MD-009) | `can_view_member_list` | `test_ac011…` |
+| A facilitator is a member of every circle they facilitate (operator decision 2026-11-21) | `viewer_membership`, `member_ids` | `test_facilitator_membership.py` |
+
+**Facilitators are members (operator decision 2026-11-21).** Membership for a facilitator is derived from `circle_facilitators` at read time; no `circle_memberships` row is written. Deriving keeps one source of truth: there is no row to drift when the admin names or replaces a facilitator, and no migration or backfill. Effects:
+
+- `my_membership` on circle cards (`GET /circles`, `GET /discover`) and `GET /circles/{id}` is `"member"` for a facilitator of that circle, whatever row they hold.
+- `POST /circles/{id}/join` by a facilitator writes nothing and returns `{"membership": "member"}` (idempotent).
+- `DELETE /circles/{id}/membership` by a facilitator returns 409 `facilitator_cannot_leave` ("You facilitate this circle, so you can't leave it."). Handing over facilitation is not built.
+- `members` on `GET /circles/{id}` is `CircleMember[]` (`PersonRef` plus `is_facilitator`) and includes the facilitators. `member_count` is the size of the union of `member` rows and facilitators, so a facilitator who also holds a member row is counted once. Blocked people are still removed from a non-manager's list.
+- A facilitator never appears in their own circle's Applicants queue, in `pending_applications`, or as an approvable or declinable applicant (404), even with a legacy applicant row.
+- No new access. `staff_scope` (MD-022, CR-016) still uses the person's own membership row (`membership_status`), so a co-facilitator who is a member only by facilitation is not a subject for another facilitator's matching-fields view, and a facilitator's legacy applicant row no longer counts as an application there. Member-list visibility for a facilitator was already granted through `can_manage_circle`; the `members` setting now naturally lists the facilitator. Faith and community circles (MN-004) write nothing, as before.
 
 `events.decide` is the only code path that sets `approved`, and it writes the `event_approvals` row in the same transaction. Staff access to `matching_only` fields writes and flushes the access-log row before returning the fields; if the log write fails, the request fails and returns nothing (tested by fault injection).
 
@@ -182,7 +192,7 @@ These are single runs on 13 personas, not the eval. The SAD sizing (50 candidate
 
 ## 8. Tests
 
-`uv run pytest -q` → 80 passed (2026-11-17), against a real Postgres database `peers_test` that the test session creates and migrates with Alembic. Each test starts from a fresh seed. A full run also fails when any of the 75 API operations has no test that gets a 2xx from it (route-coverage check in `tests/conftest.py`).
+`uv run pytest -q` → 89 passed (2026-11-21), against a real Postgres database `peers_test` that the test session creates and migrates with Alembic. Each test starts from a fresh seed. A full run also fails when any of the 75 API operations has no test that gets a 2xx from it (route-coverage check in `tests/conftest.py`).
 
 | File | Covers |
 |------|--------|
@@ -191,6 +201,7 @@ These are single runs on 13 personas, not the eval. The SAD sizing (50 candidate
 | `test_privacy.py` | AC-001, AC-003, AC-004, AC-005, AC-010, AC-013, AC-019; request dedupe; decline privacy; reports |
 | `test_events.py` | AC-002, AC-006, AC-021, AC-022, AC-023; co-hosts; MN-001, MN-007; attendance log; code hashing, rotation, expiry and the 7-day window |
 | `test_circles_and_admin.py` | AC-011, AC-012, AC-020; CR-016 fail-closed; faith-tagged circles (MN-004); funnel metrics against hand counts (MP-005) |
+| `test_facilitator_membership.py` | Facilitators are members (operator decision 2026-11-21): reported membership, join no-op, leave refused, member list and count, no ghost applications, no new staff access, nothing written for community circles |
 | `test_guardrails.py` | W08 and W22 fault injection: bad ids, uncitable fields, rank-only leak, faith reason, length, untraceable tags, sensitive content |
 | `test_ai.py` | AC-007, AC-008, AC-009, AC-017, AC-018; prompt contents (CR-001, CR-002, CR-015); display-time re-check; rate limit; spend cap; circuit breaker; missing key; crew config refusal (CR-008); the request hook; cost arithmetic |
 
@@ -204,7 +215,7 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - **Refusal fallback to another model** is not configured. A refusal becomes the filter or manual fallback, as the SAD specifies.
 - **Session-held drafts and the circuit breaker are in process memory.** They are lost on restart and are not shared between replicas. The SAD lists moving drafts to a table as the scaling path.
 - **Client disconnect** does not cancel a running model call; the result is discarded and the trace is still written.
-- **Admin actions on a report** (OQ-10), request expiry (OQ-06), circle capacity and member removal (OQ-04) are not built. The endpoints for them do not exist.
+- **Admin actions on a report** (OQ-10), request expiry (OQ-06), circle capacity, member removal and handing over facilitation (OQ-04) are not built. The endpoints for them do not exist. A facilitator therefore cannot leave their own circle.
 - **Future Work stubs**: none were needed. Booking, payments, chat, notifications and connectors have no endpoint, and a test asserts the booking and payment paths are absent.
 - **Trace file in a container**: `TRACE_LOG_DIR` defaults to a path relative to the repo. `@devops.eng` should set it to a writable volume, or rely on the `model_traces` table.
 
@@ -227,6 +238,7 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - **Per-field visibility defaults**: `public`, except `faith_context`, which defaults to `matching_only`.
 - **Community circles (operator decision, 2026-11-17).** People who share a background, such as a country of origin, bond by joining a circle; origin is not a profile field. A community-tagged circle is found by browsing (`GET /circles?community_tagged=true`) and is never placed in the suggestion prompt, so origin cannot influence ranking. Joining writes a membership row only. There is no origin filter on people. The seed has one example, "Filipino Founders in Hong Kong". This follows the faith-tagged circle pattern (MD-010) and adds no model input, so MD-021 is unchanged.
 - **Circle creation** is admin-only, and the admin names the facilitator (PRD assumption, OQ-04).
+- **Facilitators are members (operator decision 2026-11-21).** A facilitator is a member of every circle they facilitate, derived from `circle_facilitators` (see §5). This partially answers PRD OQ-04 (facilitator powers). It grants no access beyond being listed and counted.
 - **Events are visible to signed-in users only** (OQ-05 is open; there is no anonymous access anywhere).
 - **Cancelled events** keep their detail page and leave the listing.
 - **Demo access fails closed**: with `DEMO_ACCESS_CODE` unset nobody can sign in. With `SESSION_SECRET` unset a random secret is used and sessions end on restart.
@@ -245,6 +257,7 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - **KIV for `@product-mgr`: languages spoken** as a profile tag (for example Cantonese, Mandarin, English, Tagalog). The operator parked this on 2026-11-17. It would be a new profile field and a new permitted matching field, so it needs a PRD and MD-021 change before any build. A country-of-origin profile field was considered and not chosen.
 - ~~**OQ-B01** Should a reason over 25 words be dropped or the limit relaxed?~~ Resolved by the operator 2026-11-21: keep about 25 words as the target in the prompt (the task prompt still asks for 20); the guardrail drops only reasons over **35** words (`REASON_MAX_WORDS`); reasons are never truncated. **Spec drift for `@system.arch`:** SAD §2 and §4 still say "reason ≤ 25 words".
 - ~~**OQ-B02** Confirm or change the tag vocabulary.~~ Resolved by the operator 2026-11-21: added industries `property_construction` and `beauty_fashion`, and challenges `burnout_wellbeing` and `family_business_balance`. A "faith and work" challenge tag was proposed and **not added**: it would carry faith to the suggestion model without the faith opt-in (MN-004, MD-021); the opt-in `faith_context` field covers it. English-only labels stay for the MVP. The vocabulary is now frozen for `@qa.eng` gold sets.
+- **Spec drift for `@product-mgr` / `@system.arch` (2026-11-21):** the PRD defines a facilitator (§ personas, "manages a circle's details, admissions and member-list visibility") without saying they are a member, and OQ-04 (facilitator powers) is open. The operator decided a facilitator is a member of every circle they facilitate and cannot leave it. The PRD, the SAD data-model notes and OQ-04 do not yet say so; they were not edited.
 - **OQ-B03** `TRACE_LOG_DIR` in the container, and whether `model-traces.jsonl` should be committed. It is git-ignored for now.
 
 ## Audit
@@ -263,3 +276,5 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - 2026-11-17 — persona: `backend-eng` — action: `sync-docs` — Doc sync: no updates (setup.md states no fact this change made false).
 - 2026-11-21 — operator decisions OQ-B01 and OQ-B02 applied in the main session (no persona epic): `vocab.py` (4 tags, `REASON_MAX_WORDS` 35), `discovery.py` field description, `test_guardrails.py`, `openapi.json` and `frontend/lib/api/schema.d.ts` regenerated, frontend mock vocabulary. Prompts unchanged, so no model call and no eval needed. `uv run pytest -q` 80 passed; frontend tsc, lint, Playwright 61 passed / 2 skipped, visual 27 passed.
 - 2026-11-21 — operator decisions from `integration.md` D-1 and D-2 applied in the main session: wrong-code limit per visitor (`X-Forwarded-For`), `seed --reset` keeps `model_traces`. pytest 82 passed. No model call.
+- 2026-11-21 — persona: `backend-eng` — action: `*implement-endpoint` (update) — operator decision: a facilitator is a member of every circle they facilitate. `policy.py` (`viewer_membership`, `member_ids`; `membership_status` ignores a facilitator's legacy applicant row), `discovery.py` (`my_membership`, `member_count`), `circles.py` (join no-op, leave 409 `facilitator_cannot_leave`, members include facilitators, applicant queue excludes them), `schemas/circles.py` (`CircleMember.is_facilitator`), `routes/circles.py` (409 on leave). `backend/openapi.json` re-exported; `frontend/lib/api/schema.d.ts` regenerated. No migration. ruff check, ruff format --check, mypy: clean; `uv run pytest -q` 89 passed. Runtime resolved: `crewai`. No model call.
+- 2026-11-21 — persona: `backend-eng` — action: `sync-docs` — operator approved doc updates for this change in advance. Reviewed `setup.md`, `frontend.md`, `integration.md`, root `README.md`: no sentence made false (integration.md scenario 9 still holds: Felix sees Ken and Ravi under Applicants). Only this file was updated. Spec drift (PRD OQ-04) listed under Open Questions.

@@ -124,3 +124,40 @@ test("community circles are labelled and filterable", async ({ page }) => {
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(page.getByText("Community: Filipino")).toBeVisible();
 });
+
+test.describe("Facilitators are members of their circle (operator decision 2026-11-21)", () => {
+  test("the facilitator sees a chip, no join or leave, and is labelled in the member list", async ({ page }) => {
+    await signIn(page, "Felix", `/circles/${IDS.table}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Founders' Table" })).toBeVisible();
+    await expect(page.getByText("You facilitate this circle")).toBeVisible();
+    for (const name of ["Ask to join", "Join circle", "Leave circle", "Withdraw request"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+    await expect(page.getByText("3 members")).toBeVisible();
+    const members = page.locator("section[aria-labelledby=members]");
+    // The facilitator entry is a label, not a button: it never opens the Private: matching viewer.
+    await expect(members.getByText("Felix · Facilitator")).toBeVisible();
+    await expect(members.getByRole("button", { name: /Felix/ })).toHaveCount(0);
+    await members.getByRole("button", { name: "Sam" }).click();
+    await expect(page.getByRole("dialog", { name: /Sam: Private: matching fields/ })).toBeVisible();
+    // The facilitator is never their own applicant.
+    await expect(page.getByRole("tab", { name: /Applicants/ })).toContainText("1");
+  });
+
+  test("the facilitator's circle card says so and offers no join", async ({ page }) => {
+    await signIn(page, "Felix", "/circles");
+    const card = page.getByRole("article", { name: "Founders' Table" });
+    await expect(card.getByText("You facilitate this")).toBeVisible();
+    await expect(card.getByText("3 members")).toBeVisible();
+    await expect(card.getByRole("button", { name: /join/i })).toHaveCount(0);
+  });
+
+  test("a member sees the facilitator labelled in the member list", async ({ page }) => {
+    await signIn(page, "Mei", `/circles/${IDS.table}`);
+    const members = page.locator("section[aria-labelledby=members]");
+    await expect(members.getByText("Felix · Facilitator")).toBeVisible();
+    await expect(members.getByText("Sam", { exact: true })).toBeVisible();
+    await expect(page.getByText("You're a member")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leave circle" })).toBeVisible();
+  });
+});

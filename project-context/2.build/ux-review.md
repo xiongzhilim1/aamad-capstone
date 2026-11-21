@@ -18,6 +18,7 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 - **Routes and states exercised** (26 states × 3 viewports in the sweep; 13 functional specs; 9 visual specs):
   `/login` (access code); `/discover` (populated, AI populated, loading after 5 s, AI unavailable, rate-limited, empty filters); `/onboarding/1`, `/onboarding/3` (assistant draft from text that mentions church), `/onboarding/4`; `/me/profile`; `/connections`; `/connections/[id]` (Sam ↔ Lily, one side sharing); `/circles` (all, community); `/circles/[id]` as facilitator (Applicants); `/events`; `/events/[id]` as confirmed + opted-in (Mei), unregistered (Ken), I was there sheet, claim pending; unpublished event (not found); `/host`; `/host/events/[id]` Attendance (+ rotate code); `/admin` queue, approve, Roles → Private: matching viewer → Staff access log, Metrics.
 - **Added 2026-11-19** (`tests/states.spec.ts`, all three viewports): Suggest slow → Cancel, `partial`, `ai_timeout`, `no_candidates`; profile assistant `ai_unavailable` fallback, `rate_limited`, slow → Cancel, failed save then retry.
+- **Added 2026-11-21** (operator decision: facilitators are members): `/circles/[id]` as Felix (facilitator) and as Mei (member), `/circles` as Felix, `/discover` as Mei; rendered at 375 × 812 and 1280 × 800 (plus 768 in the specs).
 - **Not tested**: code entry wrong / expired / locked messages; declined claim; event draft form validation and past-date banner; venue editing; follow-up report form; block and report sheets; contact-share revoke dialog. Screen readers (VoiceOver/NVDA) were not used. Real backend responses were not used.
 - **Tool and viewports**: Playwright as above; 375, 768, 1280 inspected.
 - **Evidence**: sweep screenshots in the session scratchpad (not committed); committed baselines in `frontend/tests/__screenshots__/visual.spec.ts/` (27 PNGs); specs `frontend/tests/ui.spec.ts`, `frontend/tests/visual.spec.ts`.
@@ -48,6 +49,10 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | F-020 | `/me/profile` | assistant `rate_limited`: retry time in words, text kept | all | passed | `states.spec.ts` | |
 | F-021 | `/me/profile` | assistant slow → Cancel: text kept, no draft, nothing saved | all | passed | `states.spec.ts` | |
 | F-022 | `/me/profile` | failed save (`?mock_fail=1`): error banner, draft kept; second save succeeds | all | passed | `states.spec.ts` | Draft survives reload (server-held) |
+| F-023 | `/circles/[id]` | facilitator (Felix): "You facilitate this circle" chip; no Join / Ask to join / Leave; Size 3 members; "Felix · Facilitator" not a button; Sam opens the viewer; Applicants 1 | all | passed | `ui.spec.ts` facilitator spec | Added 2026-11-21 |
+| F-024 | `/circles` | facilitator's card: "You facilitate this", 3 members, no join button | all | passed | `ui.spec.ts` facilitator spec | |
+| F-025 | `/circles/[id]` | member (Mei): facilitator labelled in member list; "You're a member" and Leave kept | all | passed | `ui.spec.ts` facilitator spec | |
+| F-026 | `/circles/[id]` | stale page, leave returns 409 `facilitator_cannot_leave`: reload + toast, no error banner | — | not tested | code reading | Mock cannot make someone a facilitator mid-session |
 
 ### 3. Mechanical gate
 
@@ -62,13 +67,15 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | M-007 | Horizontal overflow | `scrollWidth − clientWidth` | passed after fix | sweep | Attendance overflowed 98 px at 375 (fixed, H-004) |
 | M-008 | Demo marker on every screen | DOM check | passed | sweep, 78 renders | UX-012 |
 | M-009 | Console and page errors | Playwright listeners | passed | sweep | After opting gated routes out of instant validation |
+| M-010 | Facilitator circle page overflow and contrast | `scrollWidth > innerWidth`; token check | passed | 2026-11-21 renders | No overflow at 375 or 1280. "· Facilitator" uses muted on paper (5.8:1); the chip uses base-1 (16.0:1) |
 
 ### 3b. Visual regression
 
 - **Commands**: `npm run test:visual` (and `npm run test:ui`); both start `next dev` if nothing is running.
 - **Browser and viewports**: Chromium headless shell 159; projects `phone` 375 × 812, `tablet` 768 × 1024, `laptop` 1280 × 800. Clock frozen at 2026-11-17 10:00 HKT; `maxDiffPixelRatio` 0.01.
 - **Snapshot directory**: `frontend/tests/__screenshots__/visual.spec.ts/` (9 states × 3 viewports).
-- **Last baseline**: first baseline, captured 2026-11-17 by `frontend-eng` after the Human judgment findings below were fixed (no open high-severity finding). Full-page captures include the fixed tab bar / Suggest bar where the page was scrolled to; that is how Playwright stitches full pages, not a layout bug. **Accepted by the operator 2026-11-17** after viewing all 27 in Preview; any later change goes through `*update-visual-baselines`.
+- **2026-11-21 drift, awaiting operator**: after the facilitators-are-members change, `circles-{phone,tablet,laptop}` and `discover-{phone,tablet,laptop}` (and the circle cards in `discover-ai-*` / `discover-unavailable-*` where shown) render member counts 3 / 2 / 1 where the baselines show 2 / 1 / 0. All 27 still pass (diff under 0.01). No snapshot was written; refresh only via `*update-visual-baselines` with operator approval.
+- **Last baseline**: first baseline, captured 2026-11-17 by `frontend-eng` after the Human judgment findings below were fixed (no open high-severity finding). Full-page captures include the fixed tab bar / Suggest bar where the page was scrolled to; that is how Playwright stitches full pages, not a layout bug. **Accepted by the operator 2026-11-17** after viewing all 27 in Preview; any later change goes through `*update-visual-baselines`. **Refreshed 2026-11-21** (operator-approved `*update-visual-baselines`): the 12 `circles-*`, `discover-*`, `discover-ai-*` and `discover-unavailable-*` snapshots, for the facilitator-inclusive member counts (Founders' Table 3, Faith & Work 2, Filipino Founders 1); `circles-laptop` checked by eye.
 
 ### 4. Human judgment gate
 
@@ -82,6 +89,7 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | H-006 | Next.js dev badge covered the rail's "Signed in as" name and appeared in baselines | all | — | 1280 | Dev only; noisy baselines | low | fixed: `devIndicators: false` | sweep vs baselines |
 | H-007 | Rate-limit reason appears twice on phones (banner + line under the fixed Suggest bar) | `/discover` | rate-limited | 375 | Slight repetition | low | fixed (operator decision 2026-11-17): banner hidden below `md`; the line under the Suggest bar stays, and the live region still announces the fallback. Asserted per viewport in `ui.spec.ts` rate limit | `discover-ratelimited-375` |
 | H-008 | Matches the prototype's hierarchy: one accent action, AI cards marked by an azure edge and the "Suggested by AI · why:" label, filter cards plainly labelled; tone is host-like ("Who would you like to meet?") with no ranks or badges | `/discover` | populated, AI | all | — | — | accepted | `discover-ai-1280` |
+| H-010 | Facilitator saw *Ask to join* on their own circle (operator report) | `/circles/[id]` | facilitator | all | Confusing; implied the facilitator was outside their own circle | high | fixed (operator decision 2026-11-21): chip "You facilitate this circle" replaces join/leave; member list labels facilitators. The chip sits in the action row where Join was, so the page keeps one status line; the label is muted text inside the outline chip so names stay primary | `felix-circle-375`, `felix-circle-1280` (scratchpad) |
 | H-009 | Divergence from ux.md §4: added Toast, Sheet, Toggle, Card and Field components | all | — | all | None observed; reuse tokens | low | accepted: operator approved all five on 2026-11-19 (Sheet implied by ux.md §6; the others reuse approved tokens) | frontend.md Open Questions |
 
 ### 5. Findings
@@ -94,6 +102,7 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 6. **H-007** (low, fixed) — rate-limit reason now shown once on phones.
 7. **H-009** (low, accepted) — the five inventory additions were approved by the operator.
 8. **H-006** (low, fixed) — dev badge.
+9. **H-010** (high, fixed 2026-11-21) — `/circles/[id]`, facilitator: no join/leave; "You facilitate this circle" chip; facilitators labelled in the member list.
 
 ### 6. Remaining limitations
 
@@ -116,6 +125,8 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 ## Open Questions
 
 - None open from the human-judgment gate (H-007 resolved 2026-11-17; H-009 accepted 2026-11-19). `@ux.designer` should add Sheet, Toast, Toggle, Card and Field to ux.md §4 at the next revision.
+- ~~Operator: approve or decline refreshing the `circles-*` and `discover-*` baselines.~~ Approved and refreshed 2026-11-21 (§3b).
+- `@ux.designer`: the facilitator chip and "· Facilitator" member label (H-010) are not in ux.md's circle page spec.
 - ~~Operator: look at the 27 first baselines before they are relied on in CI.~~ Resolved 2026-11-17: accepted.
 
 ## Audit
@@ -125,3 +136,5 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 - 2026-11-17 — persona: `frontend-eng` — action: `review-ui` (fix H-007) — rate-limit banner hidden below `md` per operator decision; lint, tsc and Playwright 64 passed / 2 skipped; no baseline affected.
 - 2026-11-19 — persona: `frontend-eng` — action: `review-ui` (operator gate) — operator accepted H-009 (Sheet, Toast, Toggle, Card, Field); no code change.
 - 2026-11-19 — persona: `frontend-eng` — action: `review-ui` (Harden: failure states) — added `tests/states.spec.ts` (8 states × 3 viewports, F-016 to F-022); no app change needed. Full suite 88 passed / 2 skipped; `states.spec.ts` stable over `--repeat-each=2` (48 passed). Lint and tsc pass.
+- 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (facilitators are members, operator decision 2026-11-21) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 1280 × 800 by hand, all three in specs — API: mocked — results: `test:ui` 70 passed / 2 skipped; `test:visual` 27 passed; no snapshot files changed; baseline content drift recorded in §3b.
+- 2026-11-21 — action: `update-visual-baselines` (operator-approved, main session) — 12 snapshots regenerated with `--update-snapshots=all --grep "circles|discover"`; full visual suite 27 passed afterwards.

@@ -38,7 +38,7 @@ def test_ac011_admission_policy_and_leaving(api: ApiFactory) -> None:
     assert felix.delete(f"/circles/{TABLE}/applications/{uid('ravi')}/decline").status_code == 405
     assert felix.post(f"/circles/{TABLE}/applications/{uid('ravi')}/decline").status_code == 204
     members = {m["display_name"] for m in dee.ok("GET", f"/circles/{TABLE}")["members"]}
-    assert members == {"Sam", "Mei", "Dee"}
+    assert members == {"Felix", "Sam", "Mei", "Dee"}  # the facilitator is a member
     assert dee.delete(f"/circles/{TABLE}/membership").status_code == 204  # leaving is immediate
     assert dee.ok("GET", f"/circles/{TABLE}")["my_membership"] == "none"
     assert {c["name"] for c in dee.ok("GET", "/circles", params={"mine": True})} == {
@@ -99,7 +99,7 @@ def test_only_facilitator_or_admin_can_edit_a_circle(api: ApiFactory) -> None:
         {"member_list_visibility": "everyone", "admission_policy": "open"},
     )
     assert updated["member_list_visibility"] == "everyone"
-    assert api("dee").ok("GET", f"/circles/{TABLE}")["member_count"] == 2
+    assert api("dee").ok("GET", f"/circles/{TABLE}")["member_count"] == 3  # Sam, Mei, Felix
     body = {"name": "Makers", "purpose": "For product makers.", "facilitator_id": uid("sam")}
     assert api("felix").error("POST", "/circles", 403, body)
     created = api("ada").ok("POST", "/circles", body, status=201)

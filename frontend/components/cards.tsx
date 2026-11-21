@@ -275,7 +275,6 @@ export function CircleCard({
             <Link href={`/circles/${circle.id}`} className="inline-flex min-h-11 items-center px-2 underline underline-offset-2">Open circle</Link>
           </>
         )}
-        {status === "none" && circle.i_am_facilitator && <Chip tone="base">You facilitate this</Chip>}
       </div>
     </article>
   );

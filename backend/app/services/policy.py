@@ -239,8 +239,45 @@ def facilitated_circle_ids(db: Session, user_id: UUID) -> set[UUID]:
 
 
 def membership_status(db: Session, circle_id: UUID, user_id: UUID) -> str:
+    """The person's own membership row, for staff scope (MD-022). Deliberately does not count
+    facilitation, so treating facilitators as members widens no staff access. A legacy applicant
+    row for one of the circle's facilitators is not an application and reads as `none`."""
     row = db.get(CircleMembership, (circle_id, user_id))
-    return row.status if row else "none"
+    if row is None:
+        return "none"
+    if row.status == "applicant" and user_id in facilitator_ids(db, circle_id):
+        return "none"
+    return row.status
+
+
+def viewer_membership(db: Session, circle_id: UUID, user_id: UUID) -> str:
+    """What the API reports as the person's membership. A facilitator is a member of every
+    circle they facilitate, derived from `circle_facilitators` (operator decision 2026-11-21)."""
+    if user_id in facilitator_ids(db, circle_id):
+        return "member"
+    return membership_status(db, circle_id, user_id)
+
+
+def member_ids(db: Session, circle_ids: list[UUID]) -> dict[UUID, set[UUID]]:
+    """Members per circle: `member` rows plus the circle's facilitators, counted once each."""
+    out: dict[UUID, set[UUID]] = {cid: set() for cid in circle_ids}
+    if not circle_ids:
+        return out
+    rows = list(
+        db.execute(
+            select(CircleMembership.circle_id, CircleMembership.user_id).where(
+                CircleMembership.circle_id.in_(circle_ids), CircleMembership.status == "member"
+            )
+        ).all()
+    )
+    rows += db.execute(
+        select(CircleFacilitator.circle_id, CircleFacilitator.user_id).where(
+            CircleFacilitator.circle_id.in_(circle_ids)
+        )
+    ).all()
+    for circle_id, user_id in rows:
+        out[circle_id].add(user_id)
+    return out
 
 
 def can_manage_circle(db: Session, circle_id: UUID, actor: Actor) -> bool:
@@ -262,7 +299,7 @@ def can_view_member_list(db: Session, circle: Circle, actor: Actor) -> bool:
     if circle.member_list_visibility == "everyone":
         return True
     if circle.member_list_visibility == "members":
-        return membership_status(db, circle.id, actor.id) == "member"
+        return viewer_membership(db, circle.id, actor.id) == "member"
     return False
 
 

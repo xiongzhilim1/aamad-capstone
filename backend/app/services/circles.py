@@ -6,11 +6,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor
-from app.api.errors import ApiError, not_found
+from app.api.errors import ApiError, conflict, not_found
 from app.api.schemas.circles import (
     Applicant,
     CircleCreate,
     CircleDetail,
+    CircleMember,
     CircleUpdate,
     LinkedEvent,
     MembershipResult,
@@ -49,18 +50,21 @@ def detail(db: Session, actor: Actor, circle_id: UUID) -> CircleDetail:
     circle = _circle(db, circle_id)
     card = discovery.circle_cards(db, actor, [circle])[0]
     manage = policy.can_manage_circle(db, circle.id, actor)
+    facilitator_ids = policy.facilitator_ids(db, circle.id)
     members = None
     if policy.can_view_member_list(db, circle, actor):
-        ids = set(
-            db.scalars(
-                select(CircleMembership.user_id).where(
-                    CircleMembership.circle_id == circle.id, CircleMembership.status == "member"
-                )
-            )
-        )
+        ids = policy.member_ids(db, [circle.id])[circle.id]
         if not manage:
             ids -= policy.blocked_ids(db, actor.id)
-        members = sorted(people.refs(db, ids).values(), key=lambda r: r.display_name.lower())
+        members = sorted(
+            (
+                CircleMember(
+                    id=r.id, display_name=r.display_name, is_facilitator=r.id in facilitator_ids
+                )
+                for r in people.refs(db, ids).values()
+            ),
+            key=lambda m: m.display_name.lower(),
+        )
     events = db.scalars(
         select(Event)
         .where(Event.circle_id == circle.id, Event.state == "approved")
@@ -70,10 +74,12 @@ def detail(db: Session, actor: Actor, circle_id: UUID) -> CircleDetail:
     if manage:
         pending = db.scalar(
             select(func.count()).where(
-                CircleMembership.circle_id == circle.id, CircleMembership.status == "applicant"
+                CircleMembership.circle_id == circle.id,
+                CircleMembership.status == "applicant",
+                CircleMembership.user_id.not_in(facilitator_ids),
             )
         )
-    facilitators = people.refs(db, policy.facilitator_ids(db, circle.id)).values()
+    facilitators = people.refs(db, facilitator_ids).values()
     return CircleDetail(
         **card.model_dump(),
         facilitators=sorted(facilitators, key=lambda r: r.display_name.lower()),
@@ -122,8 +128,11 @@ def update(db: Session, actor: Actor, circle_id: UUID, body: CircleUpdate) -> Ci
 
 def join(db: Session, actor: Actor, circle_id: UUID) -> MembershipResult:
     """Writes a membership row only. Never touches the profile, so joining a faith-tagged
-    circle records no faith data about the person (MN-004, US-017 AC4)."""
+    circle records no faith data about the person (MN-004, US-017 AC4). A facilitator is
+    already a member (operator decision 2026-11-21): no row is written."""
     circle = _circle(db, circle_id)
+    if actor.id in policy.facilitator_ids(db, circle.id):
+        return MembershipResult(circle_id=circle.id, membership="member")
     row = db.get(CircleMembership, (circle.id, actor.id))
     if row is None:
         status = "member" if circle.admission_policy == "open" else "applicant"
@@ -135,6 +144,10 @@ def join(db: Session, actor: Actor, circle_id: UUID) -> MembershipResult:
 
 def leave(db: Session, actor: Actor, circle_id: UUID) -> None:
     circle = _circle(db, circle_id)
+    if actor.id in policy.facilitator_ids(db, circle.id):
+        raise conflict(
+            "facilitator_cannot_leave", "You facilitate this circle, so you can't leave it."
+        )
     row = db.get(CircleMembership, (circle.id, actor.id))
     if row is not None:
         db.delete(row)
@@ -146,7 +159,11 @@ def applications(db: Session, actor: Actor, circle_id: UUID) -> list[Applicant]:
         select(CircleMembership, User, Profile)
         .join(User, User.id == CircleMembership.user_id)
         .join(Profile, Profile.user_id == User.id)
-        .where(CircleMembership.circle_id == circle.id, CircleMembership.status == "applicant")
+        .where(
+            CircleMembership.circle_id == circle.id,
+            CircleMembership.status == "applicant",
+            CircleMembership.user_id.not_in(policy.facilitator_ids(db, circle.id)),
+        )
         .order_by(CircleMembership.created_at)
     ).all()
     return [
@@ -158,8 +175,8 @@ def applications(db: Session, actor: Actor, circle_id: UUID) -> list[Applicant]:
 def _applicant(db: Session, actor: Actor, circle_id: UUID, user_id: UUID) -> CircleMembership:
     circle = policy.managed_circle(db, circle_id, actor)
     row = db.get(CircleMembership, (circle.id, user_id))
-    if row is None or row.status != "applicant":
-        raise not_found()
+    if row is None or policy.membership_status(db, circle.id, user_id) != "applicant":
+        raise not_found()  # includes a legacy applicant row of one of the circle's facilitators
     return row
 
 

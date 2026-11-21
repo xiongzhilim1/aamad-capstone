@@ -931,7 +931,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/PersonRef"
+                  "$ref": "#/components/schemas/CircleMember"
                 },
                 "type": "array"
               },
@@ -939,7 +939,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null when the viewer may not see the member list (MD-009).",
+            "description": "Null when the viewer may not see the member list (MD-009). Includes the circle's facilitators, marked `is_facilitator`.",
             "title": "Members"
           },
           "my_membership": {
@@ -992,6 +992,32 @@
           "member_list_visibility"
         ],
         "title": "CircleDetail",
+        "type": "object"
+      },
+      "CircleMember": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_facilitator": {
+            "default": false,
+            "description": "True for the circle's facilitators, who are members of every circle they facilitate (operator decision 2026-11-21).",
+            "title": "Is Facilitator",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "CircleMember",
         "type": "object"
       },
       "CircleUpdate": {
@@ -5402,7 +5428,7 @@
     },
     "/circles/{circle_id}/join": {
       "post": {
-        "description": "Open circles: member at once. Approval circles: applicant until approved (AC-011).",
+        "description": "Open circles: member at once. Approval circles: applicant until approved (AC-011).\nThe circle's facilitators are already members: a no-op returning `member`.",
         "operationId": "join_circle",
         "parameters": [
           {
@@ -5560,6 +5586,7 @@
     },
     "/circles/{circle_id}/membership": {
       "delete": {
+        "description": "A facilitator is a member of their circle and cannot leave it: 409\n`facilitator_cannot_leave` (operator decision 2026-11-21).",
         "operationId": "leave_circle",
         "parameters": [
           {
@@ -5596,6 +5623,16 @@
               }
             },
             "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
           },
           "422": {
             "content": {

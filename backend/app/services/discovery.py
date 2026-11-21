@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor
@@ -13,16 +13,9 @@ from app.services import people, policy
 
 def circle_cards(db: Session, actor: Actor, circles: list[Circle]) -> list[CircleCard]:
     ids = [c.id for c in circles]
-    counts: dict[UUID, int] = {}
+    members = policy.member_ids(db, ids)
     mine: dict[UUID, str] = {}
     if ids:
-        counts = dict(
-            db.execute(
-                select(CircleMembership.circle_id, func.count())
-                .where(CircleMembership.circle_id.in_(ids), CircleMembership.status == "member")
-                .group_by(CircleMembership.circle_id)
-            ).all()
-        )
         mine = dict(
             db.execute(
                 select(CircleMembership.circle_id, CircleMembership.status).where(
@@ -47,8 +40,10 @@ def circle_cards(db: Session, actor: Actor, circles: list[Circle]) -> list[Circl
                 admission_policy=c.admission_policy,
                 meeting_mode=c.meeting_mode,
                 area=c.area,
-                member_count=counts.get(c.id, 0) if show_count else None,
-                my_membership=mine.get(c.id, "none"),
+                member_count=len(members[c.id]) if show_count else None,
+                # a facilitator is a member of the circle (operator decision 2026-11-21);
+                # a legacy applicant row of theirs is ignored
+                my_membership="member" if c.id in facilitated else mine.get(c.id, "none"),
                 i_am_facilitator=c.id in facilitated,
             )
         )

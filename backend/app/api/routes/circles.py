@@ -70,17 +70,20 @@ def update_circle(circle_id: UUID, body: CircleUpdate, actor: CurrentActor, db: 
     summary="Join, or ask to join",
 )
 def join_circle(circle_id: UUID, actor: CurrentActor, db: Db) -> MembershipResult:
-    """Open circles: member at once. Approval circles: applicant until approved (AC-011)."""
+    """Open circles: member at once. Approval circles: applicant until approved (AC-011).
+    The circle's facilitators are already members: a no-op returning `member`."""
     return circles.join(db, actor, circle_id)
 
 
 @router.delete(
     "/{circle_id}/membership",
     status_code=204,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
     summary="Leave, or withdraw my application",
 )
 def leave_circle(circle_id: UUID, actor: CurrentActor, db: Db) -> Response:
+    """A facilitator is a member of their circle and cannot leave it: 409
+    `facilitator_cannot_leave` (operator decision 2026-11-21)."""
     circles.leave(db, actor, circle_id)
     return Response(status_code=204)
 
