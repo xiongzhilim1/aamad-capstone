@@ -389,7 +389,7 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - ~~**OQ-A06** Supabase region.~~ Answered by the operator 2026-11-21: Singapore (`ap-southeast-1`); Supabase lists no Hong Kong region. Co-locate the backend host in Singapore.
 - **OQ-A07** Assistant latency target p95 ≤ 10 s and non-AI p95 ≤ 500 ms are proposed values; confirm or adjust after the first measurement.
 - **OQ-A08** Injection ranking-skew threshold (EC-009): report-only until the first eval run gives a baseline, then the operator sets a gate.
-- **OQ-A09** Demo access: a shared access code is the default; enabling Vercel deployment protection as well is optional.
+- ~~**OQ-A09** Demo access.~~ Answered by the operator 2026-11-21: the demo access code only; no Vercel deployment protection (its free mode requires viewers to have Vercel team accounts). OQ-A05 stays with `@devops.eng` in Deliver.
 
 ## Audit
 
