@@ -13,10 +13,11 @@ Frontend built by `@frontend.eng` (`*develop-fe`, `*style-ui`, `*review-ui`, `*d
 | Profile: listing consent, full profile form with per-field visibility, profile assistant, account | `/me/profile` | US-002, US-003, US-024 | Done |
 | Connections: *Needs your reply* · *Waiting on them* · *Connected* · *Blocked*; connection page with contact sharing and follow-up reports | `/connections`, `/connections/[id]` | US-007 to US-010, US-021 | Done |
 | Circles: list with *All / My / Community / Faith-centred* filter; circle page; facilitator *Applicants* and *Settings* tabs; Private: matching viewer | `/circles`, `/circles/[id]` | US-011, US-016, US-017 | Done |
+| Admin creates a circle: **New circle** on the Circles list (admin only), form with facilitator picker, validation, failures, discard (§9) | `/circles/new` | PRD FR-010, FR-011 (OQ-04 default) | Done (2026-11-21) |
 | Events: list (coming up / past), event page with *Details · Going · After the event*, **I was there** sheet (code or claim), reconnection list | `/events`, `/events/[id]` | US-004, US-014, US-025 | Done |
 | Host tools: own events and circles; event draft form (past dates allowed); submit / withdraw / cancel; *Attendance* (claims, registrants, joined by code, code Copy / Rotate / Turn off); co-hosts | `/host`, `/host/events/new`, `/host/events/[id]` | US-012, US-015, US-018, US-019, US-025 | Done |
 | Admin: *Event queue* (table + detail panel), *Reports*, *Venues*, *Roles* (with Private: matching viewer), *Staff access log*, *Metrics* | `/admin` | US-013, US-020, US-022 | Done |
-| UI tests and visual baselines (Playwright Test, mocked API) | `frontend/tests/` | — | 97 checks pass (70 UI + 27 visual), 2 skipped |
+| UI tests and visual baselines (Playwright Test, mocked API) | `frontend/tests/` | — | 155 checks pass (122 UI + 33 visual), 4 skipped |
 
 ## 2. API client and mock
 
@@ -36,7 +37,7 @@ Frontend built by `@frontend.eng` (`*develop-fe`, `*style-ui`, `*review-ui`, `*d
   | `rate_limited` | `fallback` with `retry_at` 40 min ahead | `fallback` with `retry_at` |
   | `no_candidates` | `fallback` | — |
 
-  `?mock_fail=N` makes the next N write requests return a 500 envelope (failed-save state). `?mock_reset` reseeds. The real 10-per-hour rate limit is also counted.
+  `?mock_fail=N` makes the next N write requests return a 500 envelope (failed-save state). With it, `&mock_fail_status=403|404|422|network` picks the failure instead of the 500 (`network` rejects the fetch; 422 names the `name` field), and `&mock_fail_on=POST%20/circles` limits the failures to one operation, reads included (for example `GET /admin/users`). `?mock_reset` reseeds. The real 10-per-hour rate limit is also counted.
 - **Tag pickers** always render `GET /vocabulary` (labels and limits). No tag list is hard-coded in a screen; the only copy of the lists is in the mock's stand-in for that endpoint.
 - **Sign-in** is two steps: `POST /session/demo-access`, then `GET /session/personas` and `POST /session/persona`. `GET /session` decides where a visitor lands (login, onboarding when `onboarding_completed` is false, or Discover).
 
@@ -63,7 +64,8 @@ frontend/
 │   ├── app-context.tsx       session, toast, vocabulary
 │   ├── use-query.ts          load / reload / write helpers that keep input on failure
 │   └── format.ts, profile.ts, use-media.ts, use-now.ts
-├── tests/                    ui.spec.ts (functional), states.spec.ts (failure and waiting states), visual.spec.ts + __screenshots__ (baselines)
+├── tests/                    ui.spec.ts (functional), states.spec.ts (failure and waiting states), create-circle.spec.ts (§9),
+│                             visual.spec.ts + __screenshots__ (baselines)
 └── playwright.config.ts      375 / 768 / 1280 projects; starts `next dev` when nothing is running
 ```
 
@@ -126,6 +128,15 @@ It is **not** a Discover filter, because `GET /discover` has no community parame
 | UX-012 | Marker in the root layout | sweep of 26 states × 3 viewports |
 | UX-013 | *I was there* for a never-registered persona; code or claim; no names while pending | `ui.spec.ts` UX-013 |
 | UX-014 | Claims, Joined by code, code Copy / Rotate / Turn off | `ui.spec.ts` UX-014 |
+| UX-015 | Facilitator chip, "· Facilitator" labels, counts include facilitators (§8) | `ui.spec.ts` facilitator specs |
+| UX-016 | 409 `facilitator_cannot_leave` → toast + reload (§8) | code reading |
+| UX-017 | New circle only for the admin (outline, shield + word); `/circles/new` refuses non-admins without the form | `create-circle.spec.ts` UX-017 |
+| UX-018 | Every field, API defaults, Topics max 6, label fields only while toggled, Settings help verbatim | `create-circle.spec.ts` UX-018 |
+| UX-019 | Picker: client-side search over `GET /admin/users`, admin pinned "(you)", roles, keyboard, loading / error / no match | `create-circle.spec.ts` UX-019 |
+| UX-020 | Consequence note for another person and for self | `create-circle.spec.ts` UX-020 |
+| UX-021 | Field messages and focus; 422 / 404 on the field; 403 / network banners; input kept | `create-circle.spec.ts` UX-021 |
+| UX-022 | Busy, single submit, toast, `router.replace`, tabs, Back to the list, facilitator's view | `create-circle.spec.ts` UX-022; `tests-live/live.spec.ts` |
+| UX-023 | Cancel untouched leaves; with input asks, focus on Keep editing | `create-circle.spec.ts` UX-023 |
 
 ## 7. Runtime constraints visible in the UI
 
@@ -143,9 +154,28 @@ The operator, signed in as Felix, saw *Ask to join* on his own circle. Decision:
 - **Mock** (`lib/api/mock/handlers.ts`): mirrors the backend. `membership()` is the viewer membership (facilitator → `member`); `ownMembership()` is the row-based status used for staff scope (a facilitator's legacy applicant row reads `none`). `member_count` and `members` use the union of member rows and facilitators, each once, with `is_facilitator`; `members` is sorted by name and drops blocked people for non-managers, as live does. Join by a facilitator is a no-op returning `member`; leave returns 409 `facilitator_cannot_leave`; facilitators are excluded from applications, `pending_applications`, approve and decline (404). The seed is unchanged (`DB_VERSION` stays 3), so Founders' Table now counts 3 (Sam, Mei, Felix), Faith & Work 2, Filipino Founders 1.
 - **Tests** (`tests/ui.spec.ts`, "Facilitators are members of their circle"): Felix's circle page (chip, no join/leave buttons, 3 members, facilitator label not a button, Sam opens the viewer, Applicants count 1); Felix's circle card; Mei sees the facilitator label and keeps Leave. `tests-live/live.spec.ts` asserts no member count or facilitator join state, so it is unchanged.
 
+## 9. Admin creates a circle (ux.md scope addition, approved 2026-11-21)
+
+Built exactly as ux.md §2 "Admin: create a circle", its Recovery-path bullet, §4 note, §5 rows, §6 bullets and UX-017 to UX-023. Uses the existing `POST /circles` (`api.createCircle`, body `CircleCreate`) and `GET /admin/users` (`api.listUsers`); no backend change.
+
+- **Entry** (`app/(app)/circles/circles.tsx`): `LinkButton` (secondary) with the lucide `ShieldCheck` icon (the Admin rail icon) and "New circle", in the `PageHeader` action slot, rendered only when the session user has the `admin` role. `PageHeader` now lets its title block shrink from `md` when an action is present, so the button sits at the right on tablet and laptop and wraps under the lede on phones (ux.md §6). The same applies to the existing *New event* button on Events.
+- **Page** (`app/(app)/circles/new/page.tsx`, `new-circle.tsx`): back link, header and lede, then the form in `max-w-3xl`. A non-admin gets a warning `Banner` "Only the admin can create circles." with *Back to Circles* and no form.
+- **Form**: same controls and copy as Settings except the two select labels the spec changes; client checks for name, purpose and facilitator; first invalid field focused; `noValidate`. Labels are sent as null while their toggle is off.
+- **Facilitator picker**: a `fieldset` with Field's label, help and message styling around a `Button` (a `<label for>` would rename the button to "Facilitator"), plus a `Sheet` with a pinned *Search by name* field (focused on open), a `role="status"` count ("n people match"), rows of ≥ 44 px buttons with name, stage and non-participant roles as base `Chip`s, skeleton rows, `ErrorBanner` with *Try again*, and `EmptyState` with *Clear search*. The list loads on first open and is kept; a 404 on create bumps a version so it reloads. Choosing focuses *Change facilitator*; Escape or Close keeps the previous choice. The consequence note is a `ConsequenceSummary`.
+- **Submit and failures**: busy label "Creating circle…", Cancel and the picker disabled, a ref ignores a second submit. 422 field errors go to `name`, `purpose`, `tags`, `facilitator_id`, `faith_context_label`, `community_label` (by the first segment of `fields[].field`); the backend's "label needs its tag" 422 has no field name, so it is placed on the label field by its message; anything else unplaced shows `ErrorBanner`. 404 → Facilitator field "We couldn't find that person. Choose someone else."; 403 → error `Banner` "Only the admin can create circles. Nothing was saved." with *Back to Circles*; network / 5xx → "Couldn't create the circle. Nothing was saved, and your answers are still here." with *Try again* (re-submits); 401 → `useSession().refresh()`, after which the sign-in gate redirects. Focus moves to the first named field once the busy state clears.
+- **Success**: toast "Circle created. Felix facilitates it." / "Circle created. You facilitate it.", then `router.replace('/circles/{id}')`. The circle list refetches when shown again (its effects re-run when Next.js reveals the kept route).
+- **Discard**: Cancel or the back link with any input opens `ConfirmDialog` "Discard this circle?" / "Nothing has been saved yet." / *Discard* / *Keep editing*. `ConfirmDialog` gained an optional `cancelLabel` (default "Keep as it is"); its cancel button is first, so it takes the initial focus.
+- **Fresh visits**: with `cacheComponents`, Next.js keeps a left route mounted but hidden (React Activity, `node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md`). The page bumps a key in a `useLayoutEffect` cleanup, so the draft is dropped whenever the page is hidden (after create, discard or leaving by the nav).
+- **Component changes** (no new component, variant or token): `TagPicker` gained optional `error` (Field's message style) and `disabled`; `ConfirmDialog` `cancelLabel`; `PageHeader` layout as above.
+- **Mock** (`lib/api/mock/handlers.ts`, `fetch.ts`): `POST /circles` mirrors the backend order: admin guard 403 "Only the admin can do that."; `CircleCreate` rules (strip, name 1–80, purpose 1–400, labels 1–40, tags ≤ 6) as 422 with fields; unknown facilitator 404 "We couldn't find that person."; label without its tag 422 without fields; the facilitator becomes a member through `memberIds` and gains the `facilitator` role. New failure switches `mock_fail_status` and `mock_fail_on` (§2).
+- **Tests**: `tests/create-circle.spec.ts` (18 tests × 3 viewports, keyboard pass at 1280 only); `test:ui` now runs it. `tests/visual.spec.ts` adds `circle-new` (full page) and `circle-new-picker` (viewport size). `tests-live/live.spec.ts` adds a last test: Ada creates a circle naming Felix (uniquely named `Live check circle <ms>`), Felix sees the chip, *Applicants* and *Settings*.
+- **Live database side effect (2026-11-21)**: the live run created one circle, `Live check circle 1795271504788` (id `81c430df-7fc5-4942-909b-e78575dceb1c`, facilitator Felix). `python -m app.seed --reset` removes it. The run used `next dev -p 3200` in live mode, stopped afterwards; the operator's `next start` on :3000 was not touched, and `next build` was not run (it would have replaced that server's `.next`).
+- **H-011 (operator decision 2026-11-21)**: on the circle page, an admin who manages the circle but is not a member, applicant or facilitator (`pending_applications != null && !i_am_facilitator && my_membership === "none"`) gets no Join / Ask to join; the action row shows the muted line "You manage this circle as the admin." Applicants and Settings are unchanged. The mock already sets `pending_applications` only for managers, as `circles.detail()` does, so no mock change. Tests: `ui.spec.ts` (Ada on Founders' Table; Ken still sees Ask to join), `create-circle.spec.ts` UX-022 (after creating for Felix). Circle cards unchanged.
+
 ## Sources
 
-- `project-context/1.define/ux.md` (approved 2026-11-15), `prototypes/discover.html`
+- `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
+- `backend/app/services/circles.py` (`create`, `_check_faith`, `_check_community`), `backend/app/api/schemas/circles.py` (`CircleCreate`), `backend/app/api/deps.py` (`get_admin`), `backend/app/api/errors.py` (validation envelope)
 - `project-context/1.define/sad.md` §3, §6, Control Register (CR-006, CR-009, CR-015, CR-016, CR-017)
 - `project-context/1.define/prd.md` (v1.2), `user-stories/US-001` to `US-025`
 - `project-context/2.build/setup.md`, `backend.md` §2 (API contract), `backend/openapi.json`, `backend/app/seed.py`, `backend/app/domain/vocab.py`, `backend/app/services/discovery.py`, `backend/app/ai/controls.py`
@@ -160,7 +190,9 @@ The operator, signed in as Felix, saw *Ask to join* on his own circle. Decision:
 - **Mock AI text**: suggestion reasons and assistant drafts come from simple rules that cite only fields on both profiles and drop sentences mentioning faith, health or family. They show the UI states; they are not a sample of model output.
 - **Co-host picker** uses the persona list, because there is no user search endpoint for organisers. This is demo-only.
 - **Report actions** (OQ-10) are absent: the *Reports* tab is read-only and says so.
-- **Not built**: palettes B and C; a separate Directory page; admin circle creation UI (`POST /circles` is in the client only).
+- **Not built**: palettes B and C; a separate Directory page. Facilitator-created circles and changing a facilitator stay parked (ux.md OQ-UX08, OQ-UX09).
+- **Create circle copy**: the picker's load error uses the shared `ErrorBanner` ("We couldn't load people.") and every retry is labelled *Try again*, as elsewhere in the app, where ux.md writes "Couldn't load people" and "Retry" (`ux-review.md` H-013). The Applicants tab shows no "(0)" because `Tabs` hides zero counts (H-012).
+- **Mock 422**: the forced 422 (`mock_fail_status=422`) always names the `name` field; it exists to show field placement, not a real rule.
 - New dependencies (exact versions): `openapi-fetch` 0.17.0, `lucide-react` 1.73.0; dev: `openapi-typescript` 7.13.0, `@playwright/test` 1.65.1 (Chromium headless shell installed locally, not committed).
 
 ## Open Questions
@@ -172,6 +204,9 @@ The operator, signed in as Felix, saw *Ask to join* on his own circle. Decision:
 - **For `@ux.designer`** (spec drift, ux.md not patched): the circle page (ux.md §2 item 4, US-011/US-016/US-017) now has a "You facilitate this circle" chip in place of join/leave for facilitators, and a "· Facilitator" label on facilitator entries in the member list (operator decision 2026-11-21, §8). Fold into ux.md at the next revision.
 - **For the operator** (`*update-visual-baselines`): the committed `circles-*` and `discover-*` baselines (phone, tablet, laptop) still show the old circle member counts (2 / 1 / 0; now 3 / 2 / 1). They pass because the change is under `maxDiffPixelRatio` 0.01. Not updated: refreshing them needs operator approval.
 - **Not automated**: the 409 `facilitator_cannot_leave` recovery path needs a stale page (the admin naming a facilitator after load), which the mock cannot produce mid-session; it was checked by reading the code only.
+- ~~**For the operator / `@ux.designer`** (`ux-review.md` H-011): admin sees *Ask to join* on a circle they manage.~~ Resolved 2026-11-21 (§9, H-011). **For `@ux.designer`**: ux.md has no admin-not-member state on the circle page; fold in the muted line. **For the operator**: circle cards in lists still offer Join to the admin (no manage signal on `CircleCard`).
+- ~~**For the operator**: look at the six new `circle-new-*` / `circle-new-picker-*` baselines.~~ Accepted 2026-11-21.
+- **For `@devops.eng`**: `npm run test:ui` now also runs `tests/create-circle.spec.ts`.
 - ux.md OQ-UX04 is kept at its default: Discover does not run suggestions on the first visit.
 
 ## Audit
@@ -186,3 +221,6 @@ The operator, signed in as Felix, saw *Ask to join* on his own circle. Decision:
 - 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: intro line and the `@integration.eng` open question updated. Source: `integration.md`, `frontend/tests-live/live.spec.ts`.
 - 2026-11-21 — persona: `frontend-eng` — action: operator-approved change "facilitators are members" (`*develop-fe`, `*review-ui`, `*document-frontend`) — files: `frontend/lib/api/mock/handlers.ts`, `frontend/app/(app)/circles/[id]/circle.tsx`, `frontend/components/cards.tsx`, `frontend/tests/ui.spec.ts`, `project-context/2.build/frontend.md`, `project-context/2.build/ux-review.md`. No backend code changed; no model calls; no backend endpoint called. Checks: `npm run lint` passed; `npx tsc --noEmit` passed (was failing at handlers.ts:150); `npm run test:ui` 70 passed / 2 skipped; `npm run test:visual` 27 passed, no snapshot written. Runtime resolved: `crewai` (UI is runtime-neutral).
 - 2026-11-21 — persona: `frontend-eng` — action: `sync-docs` — Doc sync: no updates outside this artifact. Checked `setup.md`, `integration.md` (§ live row 9 still true), `backend.md` (already describes the rule) and the root `README.md` (framework README, no app facts); `user-guide.md` and `deploy.md` do not exist. Spec drift (ux.md circle page) reported under Open Questions.
+- 2026-11-21 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (admin create-circle flow, ux.md UX-017 to UX-023, operator-approved 2026-11-21) — files: `frontend/app/(app)/circles/new/page.tsx`, `frontend/app/(app)/circles/new/new-circle.tsx` (new), `frontend/app/(app)/circles/circles.tsx`, `frontend/components/ui.tsx`, `frontend/lib/api/mock/handlers.ts`, `frontend/lib/api/mock/fetch.ts`, `frontend/package.json` (`test:ui`), `frontend/tests/create-circle.spec.ts` (new), `frontend/tests/visual.spec.ts`, `frontend/tests/__screenshots__/visual.spec.ts/circle-new-*.png` (6 new), `frontend/tests-live/live.spec.ts`, `project-context/2.build/frontend.md`, `project-context/2.build/ux-review.md`. No backend change; no model calls. Checks: `npm run lint` passed; `npx tsc --noEmit` passed; `npm run test:ui` 122 passed / 4 skipped; `npm run test:visual` 33 passed (6 new baselines written with `--update-snapshots=missing`, no existing snapshot changed); live: the new live test passed against the backend on :8000 via `next dev -p 3200` (one circle created, §9). Runtime resolved: `crewai` (`AAMAD_TARGET_RUNTIME=crewai`, matches `aamad.config.yml`; UI is runtime-neutral).
+- 2026-11-21 — persona: `frontend-eng` — action: `sync-docs` (operator pre-approved doc updates for this change) — Doc sync: no updates outside this artifact. Checked `setup.md` (§1 tree and §5 `test:ui` / `test:visual` / `test:live` commands still true), `integration.md` (§3.1 is a dated record of the 13-test live run; still true as history, so not edited; the suite now has a 14th test, listed in §9 here for `@integration.eng` to add at their next run), `backend.md` (endpoint rationale table and "circle creation is admin-only" still true) and the root `README.md` (framework README, no app facts); `frontend/README.md`, `deploy.md` and `user-guide.md` do not exist. Spec drift: none; ux-review.md H-011 is an open question, not drift.
+- 2026-11-21 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (H-011, operator decision 2026-11-21) — files: `frontend/app/(app)/circles/[id]/circle.tsx`, `frontend/tests/ui.spec.ts`, `frontend/tests/create-circle.spec.ts`, `project-context/2.build/ux-review.md`, this file — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed, no snapshot changed — no model calls; no commit; `next build` not run and :3000 untouched. Doc sync: no descriptive doc outside these artifacts states the admin's join behaviour (checked `setup.md`, `integration.md`, `user-guide.md` absence of circle-page admin copy by grep).

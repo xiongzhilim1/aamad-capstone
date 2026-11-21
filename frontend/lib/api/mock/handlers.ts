@@ -823,15 +823,38 @@ export const handlers: Handlers = {
       .filter((c) => query.community_tagged == null || c.community_tagged === query.community_tagged)
       .map((c) => circleCard(c, me))
       .filter((c) => !query.mine || c.my_membership !== "none" || c.i_am_facilitator),
+  /** Mirrors backend `circles.create()` and its route: admin guard (403), then the
+   * `CircleCreate` field rules (422 with fields), then the facilitator lookup (404), then the
+   * "label needs its tag" rules (422 without fields). The facilitator becomes a member
+   * through `memberIds` (facilitators are members, 2026-11-21). */
   "POST /circles": ({ db, me, body }) => {
     adminOnly(me);
+    const name = body.name.trim();
+    const purpose = body.purpose.trim();
+    const faithLabel = body.faith_context_label == null ? null : body.faith_context_label.trim();
+    const communityLabel = body.community_label == null ? null : body.community_label.trim();
+    const errors: S["FieldError"][] = [];
+    const text = (field: string, value: string | null, max: number) => {
+      if (value === null) return;
+      if (value.length < 1) errors.push({ field, message: "String should have at least 1 character" });
+      if (value.length > max) errors.push({ field, message: `String should have at most ${max} characters` });
+    };
+    text("name", name, 80);
+    text("purpose", purpose, 400);
+    text("faith_context_label", faithLabel, 40);
+    text("community_label", communityLabel, 40);
+    const tags = body.tags ?? [];
+    if (tags.length > 6) errors.push({ field: "tags", message: `List should have at most 6 items after validation, not ${tags.length}` });
+    if (errors.length) throw invalid(errors);
     user(db, body.facilitator_id);
+    if (faithLabel && !body.faith_tagged) throw new MockError(422, "validation_error", "A faith label needs the faith tag turned on.");
+    if (communityLabel && !body.community_tagged) throw new MockError(422, "validation_error", "A community label needs its tag turned on.");
     const created: MockCircle = {
-      id: newId(), name: body.name, purpose: body.purpose, tags: body.tags ?? [],
+      id: newId(), name, purpose, tags,
       admission_policy: body.admission_policy ?? "approval", member_list_visibility: body.member_list_visibility ?? "members",
       meeting_mode: body.meeting_mode ?? null, area: body.area ?? null,
-      faith_tagged: !!body.faith_tagged, faith_context_label: body.faith_context_label ?? null,
-      community_tagged: !!body.community_tagged, community_label: body.community_label ?? null,
+      faith_tagged: !!body.faith_tagged, faith_context_label: faithLabel,
+      community_tagged: !!body.community_tagged, community_label: communityLabel,
       facilitators: [body.facilitator_id], members: [], applicants: [],
     };
     db.circles.push(created);

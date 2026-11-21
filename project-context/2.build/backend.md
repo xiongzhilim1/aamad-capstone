@@ -260,6 +260,9 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - **Spec drift for `@product-mgr` / `@system.arch` (2026-11-21):** the PRD defines a facilitator (§ personas, "manages a circle's details, admissions and member-list visibility") without saying they are a member, and OQ-04 (facilitator powers) is open. The operator decided a facilitator is a member of every circle they facilitate and cannot leave it. The PRD, the SAD data-model notes and OQ-04 do not yet say so; they were not edited.
 - **OQ-B03** `TRACE_LOG_DIR` in the container, and whether `model-traces.jsonl` should be committed. It is git-ignored for now.
 
+- **Admin self-approval (operator decision 2026-11-21): accepted as is.** The admin can grant themselves the organiser role (`PUT /admin/users/{id}/roles`) and approve an event they drafted; no guard is added for the MVP. Recorded so `@security.eng` treats it as an accepted risk, not an oversight.
+- **Circle cards for the admin (operator decision 2026-11-21):** cards in the Circles list still show Join / Ask to join to the admin; only the circle page hides it (H-011). No `can_manage` field added to `CircleCard`.
+
 ## Audit
 
 - 2026-11-16 — persona: `backend-eng` — action: `*develop-be` (with `*define-runtime`, `*implement-endpoint`, `*stub-nonmvp`, `*document-backend`) — output: `backend/**`, `project-context/2.build/backend.md` — runtime resolved: `crewai` (env `AAMAD_TARGET_RUNTIME`, matches `aamad.config.yml`) — mode: greenfield.

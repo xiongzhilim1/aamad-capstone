@@ -152,6 +152,26 @@ test.describe("Facilitators are members of their circle (operator decision 2026-
     await expect(card.getByRole("button", { name: /join/i })).toHaveCount(0);
   });
 
+  test("H-011: the admin who manages but isn't a member sees no join, a quiet line, and Applicants and Settings", async ({ page }) => {
+    await signIn(page, "Ada (Admin)", `/circles/${IDS.table}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Founders' Table" })).toBeVisible();
+    await expect(page.getByText("You manage this circle as the admin.")).toBeVisible();
+    for (const name of ["Ask to join", "Join circle", "Leave circle", "Withdraw request"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+    await expect(page.getByText("You facilitate this circle")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /Applicants/ })).toContainText("1");
+    await expect(page.getByRole("tab", { name: "Settings" })).toBeVisible();
+  });
+
+  test("H-011: a non-member participant still sees Ask to join and no admin line", async ({ page }) => {
+    await signIn(page, "Ken", `/circles/${IDS.table}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Founders' Table" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ask to join" })).toBeVisible();
+    await expect(page.getByText("You manage this circle as the admin.")).toHaveCount(0);
+    await expect(page.getByRole("tab")).toHaveCount(0);
+  });
+
   test("a member sees the facilitator labelled in the member list", async ({ page }) => {
     await signIn(page, "Mei", `/circles/${IDS.table}`);
     const members = page.locator("section[aria-labelledby=members]");

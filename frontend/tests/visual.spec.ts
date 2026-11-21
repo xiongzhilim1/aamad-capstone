@@ -19,6 +19,13 @@ const cases: [name: string, persona: string, path: string, act?: (p: import("@pl
   ["event-after", "Mei", `/events/${IDS.coffee}`],
   ["host-attendance", "Olivia", `/host/events/${IDS.coffee}`, async (p) => { await p.getByRole("tab", { name: "Attendance" }).click(); }],
   ["admin-queue", "Ada (Admin)", "/admin"],
+  // Admin create-circle flow (ux.md §2, 2026-11-21).
+  ["circle-new", "Ada (Admin)", "/circles/new"],
+  ["circle-new-picker", "Ada (Admin)", "/circles/new", async (p) => {
+    await p.getByRole("button", { name: "Choose a facilitator" }).click();
+    await expect(p.getByRole("dialog", { name: "Choose a facilitator" }).getByRole("listitem").first()).toContainText("(you)");
+    await p.mouse.move(0, 0);
+  }],
 ];
 
 for (const [name, persona, path, act] of cases) {
@@ -28,6 +35,7 @@ for (const [name, persona, path, act] of cases) {
     await page.clock.runFor(1500);
     if (act) await act(page);
     await expect(page.locator("main")).toBeVisible();
-    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    // A modal sheet is captured at viewport size: its backdrop covers only the viewport.
+    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: !name.endsWith("-picker") });
   });
 }

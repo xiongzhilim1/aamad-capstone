@@ -72,6 +72,9 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
   const toast = useToast();
   const [leaving, setLeaving] = useState(false);
   const open = circle.admission_policy === "open";
+  // H-011 (operator decision 2026-11-21): the admin manages every circle (`pending_applications`
+  // is set only when `can_manage_circle`), but is not invited to join one they don't belong to.
+  const adminOnly = !circle.i_am_facilitator && circle.pending_applications != null && circle.my_membership === "none";
 
   const refresh = async (message: string) => {
     const next = await api.getCircle(circle.id);
@@ -116,7 +119,8 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
       {action.error && <ErrorBanner error={action.error} what="do that" />}
       <div className="flex flex-wrap items-center gap-2">
         {circle.i_am_facilitator && <Chip tone="base">You facilitate this circle</Chip>}
-        {!circle.i_am_facilitator && circle.my_membership === "none" && <Button variant="primary" onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
+        {adminOnly && <p className="text-meta text-muted">You manage this circle as the admin.</p>}
+        {!circle.i_am_facilitator && !adminOnly && circle.my_membership === "none" && <Button variant="primary" onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
         {!circle.i_am_facilitator && circle.my_membership === "applicant" && (
           <><Chip>Asked to join · waiting for the facilitator</Chip><Button variant="quiet" onClick={leave} busy={action.pending === "leave"}>Withdraw request</Button></>
         )}

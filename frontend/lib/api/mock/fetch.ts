@@ -75,9 +75,15 @@ export const invalid = (fields: S["FieldError"][]) =>
 export type AiMode = "ok" | "slow" | "partial" | S["AiFallback"]["code"];
 export interface Scenario {
   ai: AiMode;
-  /** Number of upcoming write requests that fail with a 500. */
+  /** Number of upcoming write requests that fail (a 500 unless `failStatus` says otherwise). */
   failWrites: number;
+  /** `?mock_fail_status=`: 403, 404, 422 or "network" instead of the default 500. */
+  failStatus?: FailStatus;
+  /** `?mock_fail_on=`: fail only this operation, e.g. "GET /admin/users" (reads included). */
+  failOn?: string;
 }
+type FailStatus = 403 | 404 | 422 | 500 | "network";
+const FAIL_STATUSES: FailStatus[] = [403, 404, 422, 500, "network"];
 const AI_MODES: AiMode[] = ["ok", "slow", "partial", "ai_unavailable", "ai_timeout", "ai_budget_exhausted",
   "rate_limited", "no_candidates"];
 const SCENARIO_KEY = "pc.mock.scenario";
@@ -99,6 +105,10 @@ function readScenario(): Scenario {
   if (fail !== null && !consumedFail.has(window.location.href)) {
     consumedFail.add(window.location.href);
     scenario.failWrites = Number(fail) || 0;
+    const status = url.get("mock_fail_status");
+    const parsed = (status === "network" ? status : Number(status)) as FailStatus;
+    scenario.failStatus = FAIL_STATUSES.includes(parsed) ? parsed : undefined;
+    scenario.failOn = url.get("mock_fail_on") ?? undefined;
     changed = true;
   }
   if (changed) sessionStorage.setItem(SCENARIO_KEY, JSON.stringify(scenario));
@@ -178,6 +188,22 @@ function json(status: number, body: unknown) {
     headers: body === undefined ? {} : { "content-type": "application/json" },
   });
 }
+/** The failure a reviewer asked for with `?mock_fail=N&mock_fail_status=…`. */
+function forcedFailure(status: FailStatus | undefined): Error {
+  switch (status) {
+    case "network":
+      return new TypeError("Failed to fetch");
+    case 403:
+      return forbidden("Only the admin can do that.");
+    case 404:
+      return notFound();
+    case 422:
+      return invalid([{ field: "name", message: "The server didn't accept this name." }]);
+    default:
+      return new MockError(500, "internal_error", "Something went wrong on our side. Nothing was lost; please try again.");
+  }
+}
+
 function errorResponse(e: MockError) {
   const error: S["ErrorBody"] = { code: e.code, message: e.message, fallback: null, trace_id: traceId(), ...e.extra };
   return json(e.status, { error } satisfies S["ErrorEnvelope"]);
@@ -219,10 +245,13 @@ export async function mockFetch(request: Request): Promise<Response> {
       if (!db.session.demo_access) throw forbidden("Enter the demo access code first.", "demo_access_required");
       if (!DEMO_ONLY.has(route.key) && !me) throw new MockError(401, "not_signed_in", "Choose a persona to continue.");
     }
-    if (method !== "GET" && scenario.failWrites > 0 && !route.key.includes("/session")) {
+    const targeted = scenario.failOn
+      ? route.key === scenario.failOn
+      : method !== "GET" && !route.key.includes("/session");
+    if (scenario.failWrites > 0 && targeted) {
       scenario.failWrites -= 1;
       sessionStorage.setItem(SCENARIO_KEY, JSON.stringify(scenario));
-      throw new MockError(500, "internal_error", "Something went wrong on our side. Nothing was lost; please try again.");
+      throw forcedFailure(scenario.failStatus);
     }
     const handler = handlers[route.key] as (ctx: unknown) => unknown;
     const result = await handler({ db, me, path, query, body, scenario, signal: request.signal });

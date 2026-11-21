@@ -157,7 +157,8 @@ export function ConsequenceSummary({ title = "What this does", items }: { title?
 export function PageHeader({ title, lede, action }: { title: string; lede?: ReactNode; action?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
+      {/* From md the title block shrinks so an action stays on the right; on phones it wraps below. */}
+      <div className={cx("min-w-0", !!action && "md:flex-1")}>
         <h1 className="text-h1">{title}</h1>
         {lede && <p className="mt-1 max-w-2xl text-muted">{lede}</p>}
       </div>
@@ -345,15 +346,18 @@ export function Toggle({
 // --- TagPicker: options always come from GET /vocabulary ---
 
 export function TagPicker<T extends string>({
-  label, options, value, onChange, max, help,
+  label, options, value, onChange, max, help, error, disabled,
 }: {
   label: string; options: { value: string; label: string }[]; value: T[];
   onChange: (next: T[]) => void; max?: number; help?: ReactNode;
+  /** Field-level message, styled as in Field. */
+  error?: string;
+  disabled?: boolean;
 }) {
   const id = useId();
   const full = max !== undefined && value.length >= max;
   return (
-    <fieldset aria-describedby={`${id}-help`}>
+    <fieldset aria-describedby={cx(`${id}-help`, error && `${id}-error`)} disabled={disabled}>
       <legend className="font-semibold">{label}</legend>
       <p id={`${id}-help`} className="text-meta text-muted">
         {help} {max !== undefined && `Choose up to ${max}. ${value.length} chosen.`}
@@ -376,6 +380,12 @@ export function TagPicker<T extends string>({
         })}
       </div>
       {full && <p role="status" className="mt-1.5 text-meta text-muted">That&apos;s the most you can choose. Remove one to add another.</p>}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 flex items-start gap-1.5 text-body font-semibold text-danger">
+          <CircleAlert aria-hidden size={16} className="mt-1 flex-none" />
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -464,10 +474,10 @@ export function Sheet({
 
 /** Destructive actions only (ux.md §4). */
 export function ConfirmDialog({
-  open, onClose, onConfirm, title, children, confirmLabel, busy,
+  open, onClose, onConfirm, title, children, confirmLabel, cancelLabel = "Keep as it is", busy,
 }: {
   open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: ReactNode;
-  confirmLabel: string; busy?: boolean;
+  confirmLabel: string; cancelLabel?: string; busy?: boolean;
 }) {
   const dialog = useDialog(open, onClose);
   const id = useId();
@@ -478,7 +488,8 @@ export function ConfirmDialog({
           <h2 id={id} className="text-lead">{title}</h2>
           <div className="mt-2 space-y-2">{children}</div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button variant="quiet" onClick={onClose}>Keep as it is</Button>
+            {/* First in the dialog, so it takes the initial focus: the safe choice. */}
+            <Button variant="quiet" onClick={onClose}>{cancelLabel}</Button>
             <Button variant="danger" onClick={onConfirm} busy={busy}>{confirmLabel}</Button>
           </div>
         </div>

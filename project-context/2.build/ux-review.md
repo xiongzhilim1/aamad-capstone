@@ -5,7 +5,7 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 
 ## Input Requirements
 
-**UX specification**: `project-context/1.define/ux.md` (approved 2026-11-15)
+**UX specification**: `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21)
 **PRD / stories**: `project-context/1.define/prd.md` (v1.2), `user-stories/US-001` to `US-025`
 **frontend.md**: `project-context/2.build/frontend.md`
 **Renderer**: Playwright 1.65.1, Chromium headless shell 159 (`next dev` on :3100, mocked API)
@@ -19,9 +19,10 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
   `/login` (access code); `/discover` (populated, AI populated, loading after 5 s, AI unavailable, rate-limited, empty filters); `/onboarding/1`, `/onboarding/3` (assistant draft from text that mentions church), `/onboarding/4`; `/me/profile`; `/connections`; `/connections/[id]` (Sam ↔ Lily, one side sharing); `/circles` (all, community); `/circles/[id]` as facilitator (Applicants); `/events`; `/events/[id]` as confirmed + opted-in (Mei), unregistered (Ken), I was there sheet, claim pending; unpublished event (not found); `/host`; `/host/events/[id]` Attendance (+ rotate code); `/admin` queue, approve, Roles → Private: matching viewer → Staff access log, Metrics.
 - **Added 2026-11-19** (`tests/states.spec.ts`, all three viewports): Suggest slow → Cancel, `partial`, `ai_timeout`, `no_candidates`; profile assistant `ai_unavailable` fallback, `rate_limited`, slow → Cancel, failed save then retry.
 - **Added 2026-11-21** (operator decision: facilitators are members): `/circles/[id]` as Felix (facilitator) and as Mei (member), `/circles` as Felix, `/discover` as Mei; rendered at 375 × 812 and 1280 × 800 (plus 768 in the specs).
+- **Added 2026-11-21** (admin create-circle flow, ux.md §2 "Admin: create a circle", UX-017 to UX-023; `tests/create-circle.spec.ts`, all three viewports): `/circles` as Ada, Mei, Olivia, Felix; `/circles/new` as Ada (empty, validation, picker populated / loading / error / no match, Felix chosen, self chosen, faith toggle on, 403, 404, 422, network, busy, discard dialog) and as non-admins (refusal); the created circle as Ada and as Felix. Rendered by hand at 375 × 812, 768 × 1024 and 1280 × 800 and inspected. One live run (real backend, Postgres) of the create step.
 - **Not tested**: code entry wrong / expired / locked messages; declined claim; event draft form validation and past-date banner; venue editing; follow-up report form; block and report sheets; contact-share revoke dialog. Screen readers (VoiceOver/NVDA) were not used. Real backend responses were not used.
 - **Tool and viewports**: Playwright as above; 375, 768, 1280 inspected.
-- **Evidence**: sweep screenshots in the session scratchpad (not committed); committed baselines in `frontend/tests/__screenshots__/visual.spec.ts/` (27 PNGs); specs `frontend/tests/ui.spec.ts`, `frontend/tests/visual.spec.ts`.
+- **Evidence**: sweep screenshots in the session scratchpad (not committed); committed baselines in `frontend/tests/__screenshots__/visual.spec.ts/` (33 PNGs since 2026-11-21); specs `frontend/tests/ui.spec.ts`, `frontend/tests/states.spec.ts`, `frontend/tests/create-circle.spec.ts`, `frontend/tests/visual.spec.ts`, `frontend/tests-live/live.spec.ts`.
 
 ### 2. Functional gate
 
@@ -53,6 +54,18 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | F-024 | `/circles` | facilitator's card: "You facilitate this", 3 members, no join button | all | passed | `ui.spec.ts` facilitator spec | |
 | F-025 | `/circles/[id]` | member (Mei): facilitator labelled in member list; "You're a member" and Leave kept | all | passed | `ui.spec.ts` facilitator spec | |
 | F-026 | `/circles/[id]` | stale page, leave returns 409 `facilitator_cannot_leave`: reload + toast, no error banner | — | not tested | code reading | Mock cannot make someone a facilitator mid-session |
+| F-027 | `/circles` | admin sees **New circle** (secondary outline, shield icon + word, no accent); Mei, Olivia, Felix see nothing | all | passed | `create-circle.spec.ts` UX-017 | Added 2026-11-21 |
+| F-028 | `/circles/new` | non-admin: "Only the admin can create circles." + Back to Circles; no form | all | passed | `create-circle.spec.ts` UX-017 | |
+| F-029 | `/circles/new` | fields, defaults (approval, Members only, Not set), Topics stop at 6, label field only while its toggle is on, toggle help identical to Settings tab | all | passed | `create-circle.spec.ts` UX-018 | |
+| F-030 | `/circles/new` picker | admin pinned first "(you)", rest alphabetical, roles as chips, stage muted; case-insensitive trimmed search; "n people match"; Escape returns focus | all | passed | `create-circle.spec.ts` UX-019 | |
+| F-031 | `/circles/new` picker | loading (clock held), error "We couldn't load people." + Try again, no match + Clear search | all | passed | `create-circle.spec.ts` UX-019 | `?mock_fail=1&mock_fail_on=GET /admin/users` |
+| F-032 | `/circles/new` | consequence note for another person (Applicants, Settings, logged Private: matching, "They won't get a message") and for self | all | passed | `create-circle.spec.ts` UX-020 | |
+| F-033 | `/circles/new` | empty submit: three field messages, focus on Name, then Purpose, then Facilitator; 422 on Name; 404 on Facilitator (focus on Change); 403 banner + Back to Circles; network banner + Try again succeeds; input kept each time | all | passed | `create-circle.spec.ts` UX-021 | `?mock_fail_status=` |
+| F-034 | `/circles/new` → `/circles/{id}` | busy "Creating circle…", Cancel and Change disabled, Enter while busy ignored (one circle created); toast names Felix; About · Applicants · Settings; Back → `/circles` (4 cards); Felix sees "You facilitate this", chip, Applicants, Settings | all | passed | `create-circle.spec.ts` UX-022 | |
+| F-035 | `/circles/new` | self as facilitator: "Circle created. You facilitate it."; chip; no join; 1 member | all | passed | `create-circle.spec.ts` UX-022 | |
+| F-036 | `/circles/new` | Cancel untouched leaves at once; with input Cancel and back link ask "Discard this circle?" with focus on Keep editing; Discard → `/circles`; next visit starts empty | all | passed | `create-circle.spec.ts` UX-023 | Draft reset when the page is hidden (Next.js Activity) |
+| F-037 | `/circles/new` (live) | Ada creates a circle naming Felix: `POST /circles` 201, toast, new page; Felix sees the chip, Applicants, Settings | 1280 | passed | `tests-live/live.spec.ts` last test | Real backend on :8000; one circle left in the live DB (frontend.md §9) |
+| F-038 | `/circles/new` | server 422 "label needs its tag" (no field name) shown on the label field | — | not tested | code reading | Unreachable from the UI (labels are sent as null when the tag is off); the mock mirrors the rule |
 
 ### 3. Mechanical gate
 
@@ -63,17 +76,21 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | M-003 | Contrast spot check | WCAG 2.x formula on tokens | passed | values below | ink/paper 15.1; muted/paper 5.8; muted/surface 6.1; muted/tint 5.5; white/accent 5.2; white/base-1 16.0; rail group label 10.7; danger 6.6; success 6.4; warn ink 12.4; disabled text 4.55; input border 3.04 (non-text); focus ring/paper 4.9 |
 | M-004 | Target size ≥ 24 × 24 | DOM measurement of every visible control | passed after fix | sweep output | Card title links were 22–23 px high (fixed, H-003). Remaining exception: links inside a sentence ("Find people in Discover"), allowed by WCAG 2.5.8 |
 | M-005 | Automated a11y scan | — | not tested | — | No axe run. Landmarks, labels and roles were checked by the specs' role-based locators only |
-| M-006 | Visual regression | Playwright Test `toHaveScreenshot` | passed | `tests/visual.spec.ts`, 27 baselines | Two consecutive green runs |
+| M-006 | Visual regression | Playwright Test `toHaveScreenshot` | passed | `tests/visual.spec.ts`, 27 baselines (33 from 2026-11-21) | Two consecutive green runs; 33 passed on 2026-11-21 |
 | M-007 | Horizontal overflow | `scrollWidth − clientWidth` | passed after fix | sweep | Attendance overflowed 98 px at 375 (fixed, H-004) |
 | M-008 | Demo marker on every screen | DOM check | passed | sweep, 78 renders | UX-012 |
 | M-009 | Console and page errors | Playwright listeners | passed | sweep | After opting gated routes out of instant validation |
+| M-011 | Keyboard, create circle | Playwright keyboard only | passed | `create-circle.spec.ts` UX-019 keyboard (1280) | Tab to Choose → Enter → search focused → type → Tab → Enter → focus on Change; Escape keeps the choice. Form fields themselves are native controls |
+| M-012 | Create circle contrast, targets, overflow | token reuse; screenshots | passed (by eye) | 2026-11-21 renders | No new colour or token. Picker rows ≥ 44 px (`min-h-11`); no horizontal overflow seen at 375; not measured by script |
 | M-010 | Facilitator circle page overflow and contrast | `scrollWidth > innerWidth`; token check | passed | 2026-11-21 renders | No overflow at 375 or 1280. "· Facilitator" uses muted on paper (5.8:1); the chip uses base-1 (16.0:1) |
 
 ### 3b. Visual regression
 
 - **Commands**: `npm run test:visual` (and `npm run test:ui`); both start `next dev` if nothing is running.
 - **Browser and viewports**: Chromium headless shell 159; projects `phone` 375 × 812, `tablet` 768 × 1024, `laptop` 1280 × 800. Clock frozen at 2026-11-17 10:00 HKT; `maxDiffPixelRatio` 0.01.
-- **Snapshot directory**: `frontend/tests/__screenshots__/visual.spec.ts/` (9 states × 3 viewports).
+- **Snapshot directory**: `frontend/tests/__screenshots__/visual.spec.ts/` (11 states × 3 viewports since 2026-11-21).
+- **2026-11-21 new baselines (create circle)**: `circle-new-{phone,tablet,laptop}` (empty form, full page) and `circle-new-picker-{phone,tablet,laptop}` (picker open, viewport-size capture because the modal backdrop covers only the viewport). Written with `--update-snapshots=missing` after the Human judgment pass below found no high-severity issue; no existing snapshot was rewritten, and all 27 existing ones still pass. The existing baselines all use non-admin personas on `/circles` (Mei), so the New circle button changes none of them. The operator looked at and accepted the six new files on 2026-11-21.
+- **2026-11-21 H-011 (admin on a circle they manage but don't belong to)**: no snapshot affected; every circle baseline uses a non-admin persona (Mei on `/circles`) or `/circles/new`. `test:visual` 33 passed with no file changed.
 - **2026-11-21 drift, awaiting operator**: after the facilitators-are-members change, `circles-{phone,tablet,laptop}` and `discover-{phone,tablet,laptop}` (and the circle cards in `discover-ai-*` / `discover-unavailable-*` where shown) render member counts 3 / 2 / 1 where the baselines show 2 / 1 / 0. All 27 still pass (diff under 0.01). No snapshot was written; refresh only via `*update-visual-baselines` with operator approval.
 - **Last baseline**: first baseline, captured 2026-11-17 by `frontend-eng` after the Human judgment findings below were fixed (no open high-severity finding). Full-page captures include the fixed tab bar / Suggest bar where the page was scrolled to; that is how Playwright stitches full pages, not a layout bug. **Accepted by the operator 2026-11-17** after viewing all 27 in Preview; any later change goes through `*update-visual-baselines`. **Refreshed 2026-11-21** (operator-approved `*update-visual-baselines`): the 12 `circles-*`, `discover-*`, `discover-ai-*` and `discover-unavailable-*` snapshots, for the facilitator-inclusive member counts (Founders' Table 3, Faith & Work 2, Filipino Founders 1); `circles-laptop` checked by eye.
 
@@ -90,6 +107,13 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 | H-007 | Rate-limit reason appears twice on phones (banner + line under the fixed Suggest bar) | `/discover` | rate-limited | 375 | Slight repetition | low | fixed (operator decision 2026-11-17): banner hidden below `md`; the line under the Suggest bar stays, and the live region still announces the fallback. Asserted per viewport in `ui.spec.ts` rate limit | `discover-ratelimited-375` |
 | H-008 | Matches the prototype's hierarchy: one accent action, AI cards marked by an azure edge and the "Suggested by AI · why:" label, filter cards plainly labelled; tone is host-like ("Who would you like to meet?") with no ranks or badges | `/discover` | populated, AI | all | — | — | accepted | `discover-ai-1280` |
 | H-010 | Facilitator saw *Ask to join* on their own circle (operator report) | `/circles/[id]` | facilitator | all | Confusing; implied the facilitator was outside their own circle | high | fixed (operator decision 2026-11-21): chip "You facilitate this circle" replaces join/leave; member list labels facilitators. The chip sits in the action row where Join was, so the page keeps one status line; the label is muted text inside the outline chip so names stay primary | `felix-circle-375`, `felix-circle-1280` (scratchpad) |
+| H-011 | After creating, the admin's new circle page showed the accent **Ask to join** (the admin is not a member unless they chose themselves). This was the circle page for an admin on any circle they manage but don't belong to | `/circles/{id}` | admin, not a member or applicant | all | The first thing the admin saw after creating was an invitation to join | low | fixed (operator decision 2026-11-21): no Join / Ask to join; the action row shows one muted line, "You manage this circle as the admin." (`text-meta text-muted`), above Applicants and Settings, which stay. Chosen over showing nothing because ux.md's circle-page pattern keeps one status in the action row (the facilitator chip, "You're a member", the applicant chip), and an empty row would leave the admin wondering why no action is offered; chosen over a chip because the admin is not a participant in the circle, so it is plain muted text like ux.md's other explanatory lines ("Only members can see who is in this circle.", "Registering for an event doesn't make you a member."), not a status pill. Signal: `pending_applications != null` (set only when `can_manage_circle`, backend `circles.detail()` and the mock) and `!i_am_facilitator` and `my_membership === "none"`; an admin who is a member or applicant keeps the usual chip and Leave / Withdraw. Circle **cards** on lists are unchanged (they carry no manage signal) | `h011-{phone,tablet,laptop}.png` (scratchpad), `ui.spec.ts` H-011, `create-circle.spec.ts` UX-022 |
+| H-012 | ux.md says the admin lands on "About · Applicants (0) · Settings"; the Tabs component shows counts only when above 0, so the tab reads "Applicants" | `/circles/{id}` | just created | all | None; zero is implied | low | accepted: existing Tabs behaviour, unchanged | `create-circle.spec.ts` UX-022 |
+| H-013 | Picker error reads "We couldn't load people." with *Try again* (the shared ErrorBanner wording) where ux.md says "Couldn't load people" with Retry; the create failure banner also uses *Try again* | `/circles/new` | picker error, network | all | None; same meaning, consistent with every other retry in the app | low | accepted | `phone-09-picker-error.png` |
+| H-014 | The seeded admin's display name is "Ada (Admin)", so the pinned row reads "Ada (Admin) (you)" | `/circles/new` | picker | all | Slightly repetitive | low | accepted: seed data (backend and mock), not UI | `circle-new-picker-*` |
+| H-015 | A server 404 or 422 tried to focus the field while the controls were still disabled (busy), so focus was lost | `/circles/new` | 404 | all | Keyboard and screen-reader users lost their place after a refused create | medium | fixed: focus moves after the busy state clears | `create-circle.spec.ts` UX-021 404 |
+| H-016 | Full-page capture of the open picker dimmed only the top of the page, which would make a misleading baseline | `/circles/new` | picker | all | Baseline only | low | fixed: picker baselines are viewport-size | `circle-new-picker-*` |
+| H-017 | Hierarchy matches the spec: one accent (Create circle) per view; New circle is outline with the Admin shield; on phones New circle wraps under the lede, Create/Cancel are full width; at 768 and 1280 the button sits at the header's right and selects pair in two columns; picker is a bottom sheet on phones with search pinned above the scrolling list | `/circles`, `/circles/new` | populated | all | — | — | accepted | `circle-new-*` baselines, scratchpad renders |
 | H-009 | Divergence from ux.md §4: added Toast, Sheet, Toggle, Card and Field components | all | — | all | None observed; reuse tokens | low | accepted: operator approved all five on 2026-11-19 (Sheet implied by ux.md §6; the others reuse approved tokens) | frontend.md Open Questions |
 
 ### 5. Findings
@@ -103,10 +127,15 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 7. **H-009** (low, accepted) — the five inventory additions were approved by the operator.
 8. **H-006** (low, fixed) — dev badge.
 9. **H-010** (high, fixed 2026-11-21) — `/circles/[id]`, facilitator: no join/leave; "You facilitate this circle" chip; facilitators labelled in the member list.
+10. **H-015** (medium, fixed 2026-11-21) — `/circles/new`: focus after a refused create now lands on the named field.
+11. **H-011** (low, fixed 2026-11-21) — `/circles/[id]`, admin not a member: no join; muted line "You manage this circle as the admin."
+12. **H-012, H-013, H-014** (low, accepted) — zero count hidden on Applicants; shared retry wording; "Ada (Admin) (you)".
+13. **H-016** (low, fixed) — picker baselines captured at viewport size.
 
 ### 6. Remaining limitations
 
-- Open human-judgment findings: none.
+- Open human-judgment findings: none. H-011 covers the circle page only; an admin still sees *Join circle* / *Ask to join* on circle **cards** in lists (`CircleCard` has no manage signal), outside the operator's decision.
+- Create circle: no screen reader; no axe scan; tab order of the whole form was not walked, only the picker path; browser Back and tab close are not guarded (ux.md assumption).
 - **Not tested**: automated accessibility scan (M-005); keyboard on screens other than Discover; screen readers; the states listed under §1 *Not tested*; any real backend response (integration).
 - The mock's AI reasons are rule-based stand-ins; reason length, wrapping and tone with real model output are untested.
 
@@ -114,7 +143,7 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 
 - `project-context/1.define/ux.md`, `prototypes/discover.html`, `prd.md`, `user-stories/`
 - `project-context/2.build/frontend.md`
-- `frontend/tests/ui.spec.ts`, `frontend/tests/visual.spec.ts`, `frontend/tests/__screenshots__/visual.spec.ts/`
+- `frontend/tests/ui.spec.ts`, `frontend/tests/states.spec.ts`, `frontend/tests/create-circle.spec.ts`, `frontend/tests/visual.spec.ts`, `frontend/tests-live/live.spec.ts`, `frontend/tests/__screenshots__/visual.spec.ts/`
 - `.claude/skills/product-design/accessibility.md`, `.claude/skills/visual-regression/SKILL.md`
 
 ## Assumptions
@@ -127,6 +156,10 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 - None open from the human-judgment gate (H-007 resolved 2026-11-17; H-009 accepted 2026-11-19). `@ux.designer` should add Sheet, Toast, Toggle, Card and Field to ux.md §4 at the next revision.
 - ~~Operator: approve or decline refreshing the `circles-*` and `discover-*` baselines.~~ Approved and refreshed 2026-11-21 (§3b).
 - `@ux.designer`: the facilitator chip and "· Facilitator" member label (H-010) are not in ux.md's circle page spec.
+- ~~Operator / `@ux.designer`: should the admin see *Ask to join* on a circle they manage but don't belong to (H-011)?~~ Resolved 2026-11-21: no; muted line instead (§4).
+- `@ux.designer` (spec drift, ux.md not patched): the circle page spec has no admin-not-member state; add "You manage this circle as the admin." in place of join (H-011). ux.md UX-022 / §2 success still describe only the tabs.
+- Operator: should circle **cards** in lists also hide Join for the admin? Needs a manage signal on `CircleCard` (backend) or a role check on the client; not changed.
+- ~~Operator: look at the six new `circle-new-*` baselines (§3b).~~ Accepted 2026-11-21.
 - ~~Operator: look at the 27 first baselines before they are relied on in CI.~~ Resolved 2026-11-17: accepted.
 
 ## Audit
@@ -138,3 +171,5 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 - 2026-11-19 — persona: `frontend-eng` — action: `review-ui` (Harden: failure states) — added `tests/states.spec.ts` (8 states × 3 viewports, F-016 to F-022); no app change needed. Full suite 88 passed / 2 skipped; `states.spec.ts` stable over `--repeat-each=2` (48 passed). Lint and tsc pass.
 - 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (facilitators are members, operator decision 2026-11-21) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 1280 × 800 by hand, all three in specs — API: mocked — results: `test:ui` 70 passed / 2 skipped; `test:visual` 27 passed; no snapshot files changed; baseline content drift recorded in §3b.
 - 2026-11-21 — action: `update-visual-baselines` (operator-approved, main session) — 12 snapshots regenerated with `--update-snapshots=all --grep "circles|discover"`; full visual suite 27 passed afterwards.
+- 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (admin create-circle flow, ux.md UX-017 to UX-023) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 768 × 1024, 1280 × 800 rendered and inspected by hand — API: mocked, plus one live run against the backend on :8000 — results: `test:ui` 122 passed / 4 skipped (keyboard-only tests run at 1280); `test:visual` 33 passed; 6 new baselines written (`circle-new-*`, `circle-new-picker-*`), no existing snapshot changed; live create step passed (F-037). Findings H-011 to H-017.
+- 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (H-011 fix, operator decision 2026-11-21; operator accepted the six `circle-new-*` baselines) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 768 × 1024, 1280 × 800 rendered (Ada on Founders' Table) and inspected at 375 and 1280 — API: mocked; no live run (same `pending_applications` signal as the backend) — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed; no snapshot file changed. No model calls.

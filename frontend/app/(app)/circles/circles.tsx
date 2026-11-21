@@ -1,9 +1,11 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { CircleCard } from "@/components/cards";
-import { Button, EmptyState, ErrorBanner, FilterChip, PageHeader, SkeletonCards } from "@/components/ui";
+import { Button, EmptyState, ErrorBanner, FilterChip, LinkButton, PageHeader, SkeletonCards } from "@/components/ui";
 import { api } from "@/lib/api/client";
+import { useSession } from "@/lib/app-context";
 import { useQuery } from "@/lib/use-query";
 
 type Show = "all" | "mine" | "faith" | "community";
@@ -13,6 +15,8 @@ type Show = "all" | "mine" | "faith" | "community";
  * (newer than ux.md; see frontend.md). They are found here and never in AI suggestions.
  */
 export function Circles() {
+  const { user } = useSession();
+  const isAdmin = !!user?.roles.includes("admin");
   const [show, setShow] = useState<Show>("all");
   const query =
     show === "mine" ? { mine: true } : show === "faith" ? { faith_tagged: true } : show === "community" ? { community_tagged: true } : {};
@@ -24,7 +28,14 @@ export function Circles() {
 
   return (
     <>
-      <PageHeader title="Circles" lede="Small groups that keep meeting. Joining a circle never adds anything to your profile." />
+      <PageHeader
+        title="Circles"
+        lede="Small groups that keep meeting. Joining a circle never adds anything to your profile."
+        // Admin only (ux.md §2, UX-017): an admin tool on its object, marked by the Admin shield, never the accent.
+        action={isAdmin ? (
+          <LinkButton href="/circles/new"><ShieldCheck aria-hidden size={18} />New circle</LinkButton>
+        ) : undefined}
+      />
       <fieldset className="mt-4">
         <legend className="font-semibold">Show</legend>
         <div className="mt-2 flex flex-wrap gap-2">

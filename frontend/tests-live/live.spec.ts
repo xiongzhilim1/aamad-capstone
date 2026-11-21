@@ -221,3 +221,31 @@ test("admin area is refused to a member", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByText("Only the admin can open this area.")).toBeVisible();
 });
+
+test("admin: create a circle naming Felix; Felix then sees Applicants and Settings", async ({ page, browser }) => {
+  const name = `Live check circle ${Date.now()}`;
+  const api = recordApi(page);
+  await signIn(page, "Ada (Admin)");
+  await page.goto("/circles");
+  await visible(page.getByRole("link", { name: "New circle" })).click();
+  await page.waitForURL(/\/circles\/new$/);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "What the circle is for" }).fill("Created by the live integration check.");
+  await page.getByRole("button", { name: "Choose a facilitator" }).click();
+  const sheet = page.getByRole("dialog", { name: "Choose a facilitator" });
+  await sheet.getByRole("searchbox", { name: "Search by name" }).fill("felix");
+  await sheet.getByRole("button", { name: /^Felix/ }).click();
+  await visible(page.getByRole("button", { name: "Create circle" })).click();
+  await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/);
+  expect(api.find((r) => r.method === "POST" && r.path === "/api/circles")?.status).toBe(201);
+  await expect(page.getByRole("status").filter({ hasText: "Circle created. Felix facilitates it." })).toBeVisible();
+  await expect(visible(page.getByRole("heading", { level: 1, name }))).toBeVisible();
+  const circleUrl = page.url();
+
+  const felix = await (await browser.newContext()).newPage();
+  await signIn(felix, "Felix");
+  await felix.goto(circleUrl);
+  await expect(visible(felix.getByText("You facilitate this circle"))).toBeVisible();
+  await expect(visible(felix.getByRole("tab", { name: /Applicants/ }))).toBeVisible();
+  await expect(visible(felix.getByRole("tab", { name: "Settings" }))).toBeVisible();
+});
