@@ -8861,7 +8861,7 @@
     },
     "/session/demo-access": {
       "post": {
-        "description": "Sets the session cookie with demo access. Wrong codes are rate limited.",
+        "description": "Sets the session cookie with demo access. Wrong codes are rate limited per visitor.",
         "operationId": "enter_demo_access",
         "requestBody": {
           "content": {

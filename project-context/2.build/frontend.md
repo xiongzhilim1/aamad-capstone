@@ -1,6 +1,6 @@
 # Frontend — Peers & Circles (capstone MVP)
 
-Frontend built by `@frontend.eng` (`*develop-fe`, `*style-ui`, `*review-ui`, `*document-frontend`) following the product-design skill in Implement mode. It implements every screen in `ux.md` §2 against a **mocked, typed API client**. The real backend is not wired; that is `@integration.eng`'s job. The rendered review is in `ux-review.md`.
+Frontend built by `@frontend.eng` (`*develop-fe`, `*style-ui`, `*review-ui`, `*document-frontend`) following the product-design skill in Implement mode. It implements every screen in `ux.md` §2 against a **mocked, typed API client**. The real backend is wired and verified in live mode; see `integration.md`. The rendered review is in `ux-review.md`.
 
 ## 1. What was built
 
@@ -157,7 +157,7 @@ It is **not** a Discover filter, because `GET /discover` has no community parame
 
 - **For `@ux.designer`** (component inventory, not patched in ux.md): built pieces that are not in the approved list: a **Toast** (polite live region for confirmations), a **Sheet** (bottom sheet on phones, centred dialog wider; used for Filters, I was there, report, matching fields), **Toggle** (checkbox with help text), **Card**, **Field**. They reuse approved tokens. **Accepted by the operator 2026-11-19**; ux.md §4 is not patched here, so `@ux.designer` should add them to the inventory at the next revision.
 - ~~**For `@ux.designer`**: on phones the rate-limit reason shows twice.~~ Resolved by the operator 2026-11-17: the banner is hidden below `md`; the line under the Suggest bar stays. This narrows ux.md §6 ("always persistent") on phones only. ux.md is not patched; `@ux.designer` should fold it in at the next revision.
-- **For `@integration.eng`**: set `NEXT_PUBLIC_API_MODE=live` and `BACKEND_URL`; confirm the 500-envelope shape for unhandled errors matches what the mock returns (`code: "internal_error"`); confirm `GET /me/profile/draft` returns 404 when there is no draft (the assistant treats any error as "no draft").
+- ~~**For `@integration.eng`**~~ Resolved 2026-11-21 (`integration.md` §3.2: the 500 shape matches; the draft endpoint returns 404): set `NEXT_PUBLIC_API_MODE=live` and `BACKEND_URL`; confirm the 500-envelope shape for unhandled errors matches what the mock returns (`code: "internal_error"`); confirm `GET /me/profile/draft` returns 404 when there is no draft (the assistant treats any error as "no draft").
 - **For `@devops.eng`**: CI runs lint, tsc and build only. The Playwright job (`npm run test:ui`, `npm run test:visual`, `npx playwright install --with-deps chromium`) is left for `*configure-cicd`.
 - ux.md OQ-UX04 is kept at its default: Discover does not run suggestions on the first visit.
 
@@ -170,3 +170,4 @@ It is **not** a Discover filter, because `GET /discover` has no community parame
 - 2026-11-17 — persona: `frontend-eng` — action: `sync-docs` — operator approved all six descriptive updates; applied to `project-context/2.build/setup.md` (§1, §3, §4, §5, §8). No new spec drift.
 - 2026-11-17 — persona: `frontend-eng` — action: H-007 fix — `components/ui.tsx` (Banner accepts `className`), `app/(app)/discover/discover.tsx` (rate-limit banner `max-md:hidden`), `tests/ui.spec.ts` (per-viewport assertion). Lint, tsc, Playwright 64 passed / 2 skipped. `sync-docs`: no descriptive doc states the old behaviour; nothing to propose. Spec drift reported above (ux.md §6, phones).
 - 2026-11-19 — persona: `frontend-eng` — action: Harden (failure states) — added `frontend/tests/states.spec.ts`; `test:ui` now runs it too. No app change. Playwright 88 passed / 2 skipped. `sync-docs`: setup.md §5 command still accurate; nothing to propose.
+- 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: intro line and the `@integration.eng` open question updated. Source: `integration.md`, `frontend/tests-live/live.spec.ts`.

@@ -222,7 +222,7 @@ export async function mockFetch(request: Request): Promise<Response> {
     if (method !== "GET" && scenario.failWrites > 0 && !route.key.includes("/session")) {
       scenario.failWrites -= 1;
       sessionStorage.setItem(SCENARIO_KEY, JSON.stringify(scenario));
-      throw new MockError(500, "internal_error", "Something went wrong on our side. Nothing was lost.");
+      throw new MockError(500, "internal_error", "Something went wrong on our side. Nothing was lost; please try again.");
     }
     const handler = handlers[route.key] as (ctx: unknown) => unknown;
     const result = await handler({ db, me, path, query, body, scenario, signal: request.signal });

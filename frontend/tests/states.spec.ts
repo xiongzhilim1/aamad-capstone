@@ -110,7 +110,7 @@ test.describe("Profile assistant states", () => {
     await expect(page.getByRole("heading", { name: "Draft, not saved yet" })).toBeVisible();
     await page.getByRole("button", { name: "Save these" }).click();
     await expect(page.getByText("We couldn't save these.")).toBeVisible();
-    await expect(page.getByText(/Something went wrong on our side\. Nothing was lost\./)).toBeVisible();
+    await expect(page.getByText(/Something went wrong on our side\. Nothing was lost; please try again\./)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Draft, not saved yet" })).toBeVisible();
 
     await page.getByRole("button", { name: "Save these" }).click();

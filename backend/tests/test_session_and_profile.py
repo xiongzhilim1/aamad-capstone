@@ -32,6 +32,25 @@ def test_wrong_access_codes_are_rate_limited(api: ApiFactory) -> None:
     assert limited["code"] == "rate_limited" and limited["retry_at"]
 
 
+def test_wrong_code_lockout_is_per_visitor_behind_the_proxy(api: ApiFactory) -> None:
+    """integration.md D-1: one visitor's wrong codes do not lock out the others."""
+    guesser, other = api(), api()
+    guess = {"X-Forwarded-For": "203.0.113.7, 10.0.0.2"}
+    for _ in range(10):
+        r = guesser.http.post("/session/demo-access", json={"access_code": "guess"}, headers=guess)
+        assert r.status_code == 403
+    r = guesser.http.post(
+        "/session/demo-access", json={"access_code": "test-demo-code"}, headers=guess
+    )
+    assert r.status_code == 429
+    r = other.http.post(
+        "/session/demo-access",
+        json={"access_code": "test-demo-code"},
+        headers={"X-Forwarded-For": "198.51.100.9, 10.0.0.2"},
+    )
+    assert r.status_code == 200
+
+
 def test_actor_comes_from_the_session_never_from_input(api: ApiFactory) -> None:
     """MN-011, CR-011, EC-016: a forged actor id is rejected or ignored on every channel."""
     mei = api("mei")

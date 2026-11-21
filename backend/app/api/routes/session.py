@@ -76,6 +76,21 @@ def _state(db: Db, data: SessionData | None) -> SessionState:
     )
 
 
+def _visitor(request: Request) -> str:
+    """The visitor's address for the wrong-code limit (integration.md D-1).
+
+    Browser traffic arrives through the Next.js rewrite, so `request.client` is the frontend
+    server for every visitor and one shared count would lock everyone out. The leftmost
+    `X-Forwarded-For` entry is the visitor as the edge saw it. A client can forge it, which
+    only weakens a 10-per-hour limit on a code that guards synthetic data (operator decision
+    2026-11-21).
+    """
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else "unknown"
+
+
 @router.post(
     "/session/demo-access",
     response_model=SessionState,
@@ -85,8 +100,8 @@ def _state(db: Db, data: SessionData | None) -> SessionState:
 def enter_demo_access(
     body: DemoAccessRequest, request: Request, response: Response, db: Db
 ) -> SessionState:
-    """Sets the session cookie with demo access. Wrong codes are rate limited."""
-    client = request.client.host if request.client else "unknown"
+    """Sets the session cookie with demo access. Wrong codes are rate limited per visitor."""
+    client = _visitor(request)
     retry_at = _attempts.blocked_until(client)
     if retry_at is not None:
         raise ApiError(429, "rate_limited", "Too many tries. Try again later.", retry_at=retry_at)

@@ -53,7 +53,7 @@ backend/
 │   ├── main.py              app factory; startup crew check (CR-008); error handlers
 │   ├── settings.py          env-based config
 │   ├── security.py          signed session cookie; event-code hashing
-│   ├── seed.py              synthetic seed (python -m app.seed [--reset])
+│   ├── seed.py              synthetic seed (python -m app.seed [--reset [--wipe-traces]]; --reset keeps model_traces)
 │   ├── domain/vocab.py      closed tag lists and enumerated states
 │   ├── api/
 │   │   ├── schemas/         the contract (request and response models)
@@ -262,3 +262,4 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - 2026-11-17 — persona: `backend-eng` — action: `*implement-endpoint` (update) — community-tagged circles: two columns on `circles` (migration `0002_community_circles`), `community_tagged` and `community_label` on the circle schemas, a `community_tagged` filter on `GET /circles`, exclusion from the suggestion candidate set, one seeded example; `backend/openapi.json` re-exported; 80 tests pass. No model call made.
 - 2026-11-17 — persona: `backend-eng` — action: `sync-docs` — Doc sync: no updates (setup.md states no fact this change made false).
 - 2026-11-21 — operator decisions OQ-B01 and OQ-B02 applied in the main session (no persona epic): `vocab.py` (4 tags, `REASON_MAX_WORDS` 35), `discovery.py` field description, `test_guardrails.py`, `openapi.json` and `frontend/lib/api/schema.d.ts` regenerated, frontend mock vocabulary. Prompts unchanged, so no model call and no eval needed. `uv run pytest -q` 80 passed; frontend tsc, lint, Playwright 61 passed / 2 skipped, visual 27 passed.
+- 2026-11-21 — operator decisions from `integration.md` D-1 and D-2 applied in the main session: wrong-code limit per visitor (`X-Forwarded-For`), `seed --reset` keeps `model_traces`. pytest 82 passed. No model call.

@@ -1,6 +1,8 @@
 """Synthetic seed data (US-001, MD-017). Every record is made up; no real person or venue.
 
-`uv run python -m app.seed` seeds an empty database. `--reset` wipes every table first.
+`uv run python -m app.seed` seeds an empty database. `--reset` wipes every table first but
+keeps the model-call log (`model_traces`), which the spend cap and the AI rate limit count
+from; add `--wipe-traces` to clear that too (integration.md D-2).
 Ids are deterministic (uuid5 of a short key) so tests and demos can refer to them.
 """
 
@@ -9,7 +11,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -28,6 +30,7 @@ from app.db.models import (
     EventCheckinCode,
     EventHost,
     FollowUpReportRow,
+    ModelTrace,
     Profile,
     ProfileFieldRow,
     Registration,
@@ -260,16 +263,29 @@ def seed(db: Session) -> None:
     db.flush()
 
 
-def reset(db: Session) -> None:
+def reset(db: Session, keep_traces: bool = False) -> None:
+    """Wipe and reseed. With `keep_traces`, model-call rows survive the wipe.
+
+    Persona ids are deterministic (`sid`), so kept rows still point at the same users.
+    """
+    table = ModelTrace.__table__
+    kept = [dict(row) for row in db.execute(select(table)).mappings()] if keep_traces else []
     wipe(db)
     seed(db)
+    if kept:
+        users = set(db.scalars(select(User.id)))
+        rows = [row for row in kept if row["user_id"] in users]
+        if rows:
+            db.execute(insert(ModelTrace), rows)
 
 
 def main() -> int:
     with new_session() as db:
         if "--reset" in sys.argv:
-            reset(db)
-            print("database wiped and seeded with synthetic data")
+            keep = "--wipe-traces" not in sys.argv
+            reset(db, keep_traces=keep)
+            kept = "kept" if keep else "wiped"
+            print(f"database wiped and seeded with synthetic data; model-call log {kept}")
         elif is_empty(db):
             seed(db)
             print("seeded synthetic data")

@@ -10,6 +10,7 @@
     "gen:api": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
     "test:ui": "playwright test tests/ui.spec.ts tests/states.spec.ts",
     "test:visual": "playwright test tests/visual.spec.ts",
+    "test:live": "playwright test -c playwright.live.config.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

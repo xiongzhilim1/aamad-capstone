@@ -7,7 +7,7 @@ Project skeleton produced by `@project.mgr` (`*setup-project`, `*install-depende
 ```
 aamad-capstone/
 ├── frontend/                 Next.js 16 (App Router) + TypeScript + Tailwind v4   → @frontend.eng
-│   ├── app/                  ux.md screens; lib/api typed client + mock; tests/ Playwright
+│   ├── app/                  ux.md screens; lib/api typed client + mock; tests/ Playwright (mock); tests-live/ live smoke suite
 │   ├── next.config.ts        /api/* → BACKEND_URL rewrite (SAD §3, §6)
 │   ├── AGENTS.md             written by Next.js; points agents at the bundled docs
 │   └── .env.example          BACKEND_URL, NEXT_PUBLIC_API_MODE
@@ -76,7 +76,10 @@ cd backend && uv sync && cd ..
 docker compose up db                           # Postgres on :5432
 cd backend && uv run alembic upgrade head && uv run python -m app.seed   # schema + synthetic seed
 cd backend && uv run uvicorn app.main:app --reload --port 8000
-cd frontend && npm run dev                     # http://localhost:3000, /api → :8000
+cd frontend && npm run dev                     # http://localhost:3000, mock API unless NEXT_PUBLIC_API_MODE=live
+# live mode against the local backend (BACKEND_URL is fixed at build time):
+cd frontend && NEXT_PUBLIC_API_MODE=live BACKEND_URL=http://localhost:8000 npm run build && npx next start -p 3000
+cd frontend && DEMO_ACCESS_CODE=... npm run test:live   # live smoke suite (tests-live/)
 
 # checks
 cd backend && uv run ruff check . && uv run mypy app && uv run pytest -q
@@ -135,3 +138,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-15 — persona: `project-mgr` — action: CI fix — added `next typegen` before `tsc` in CI and in the local check command.
 - 2026-11-16 — persona: `backend-eng` — action: `sync-docs` — operator approved all five items: §1 tree (main.py, migrations), §3 (`pyyaml`, `types-pyyaml`), §4 (three new env names), §5 (migrate and seed step). Source: `backend/app/main.py`, `backend/migrations/`, `backend/pyproject.toml`, `backend/.env.example`, `backend/app/seed.py`.
 - 2026-11-17 — persona: `frontend-eng` — action: `sync-docs` — operator approved all six items: §1 tree (app, .env.example), §3 frontend dependencies, §4 `NEXT_PUBLIC_API_MODE`, §5 Playwright check, §8 item 2 wording. Source: `frontend/package.json`, `frontend/.env.example`, `frontend/lib/api/http.ts`.
+- 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: §1 tree (`tests-live/`), §5 live-mode run and `test:live`. Source: `frontend/lib/api/http.ts`, `frontend/.env.example`, `frontend/package.json`, `frontend/playwright.live.config.ts`.

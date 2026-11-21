@@ -1,0 +1,28 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Live integration smoke (@integration.eng): the real frontend in live mode against the real
+ * FastAPI backend, through the /api rewrite. Nothing is mocked. It does not start any server:
+ *
+ *   backend:  uv run python -m app.seed --reset && uv run uvicorn app.main:app --port 8000
+ *   frontend: NEXT_PUBLIC_API_MODE=live BACKEND_URL=http://localhost:8000 npm run build
+ *             && NEXT_PUBLIC_API_MODE=live BACKEND_URL=http://localhost:8000 npx next start -p 3000
+ *   run:      DEMO_ACCESS_CODE=<code from backend/.env> npm run test:live
+ *
+ * The tests change shared database state, so they run one at a time on a freshly reseeded
+ * database. Suggest and Summarise accept either a model answer or a fallback, so the run costs
+ * nothing when the backend has no ANTHROPIC_API_KEY.
+ */
+export default defineConfig({
+  testDir: "./tests-live",
+  timeout: 60_000,
+  fullyParallel: false,
+  workers: 1,
+  reporter: [["list"]],
+  use: {
+    baseURL: process.env.LIVE_BASE_URL ?? "http://localhost:3000",
+    trace: "retain-on-failure",
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1280, height: 800 },
+  },
+});

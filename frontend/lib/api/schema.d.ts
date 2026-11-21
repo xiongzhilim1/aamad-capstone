@@ -1076,7 +1076,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the demo access code
-         * @description Sets the session cookie with demo access. Wrong codes are rate limited.
+         * @description Sets the session cookie with demo access. Wrong codes are rate limited per visitor.
          */
         post: operations["enter_demo_access"];
         delete?: never;
