@@ -7,10 +7,10 @@ Project skeleton produced by `@project.mgr` (`*setup-project`, `*install-depende
 ```
 aamad-capstone/
 ├── frontend/                 Next.js 16 (App Router) + TypeScript + Tailwind v4   → @frontend.eng
-│   ├── app/                  scaffold pages (placeholder; replaced per ux.md)
+│   ├── app/                  ux.md screens; lib/api typed client + mock; tests/ Playwright
 │   ├── next.config.ts        /api/* → BACKEND_URL rewrite (SAD §3, §6)
 │   ├── AGENTS.md             written by Next.js; points agents at the bundled docs
-│   └── .env.example          BACKEND_URL
+│   └── .env.example          BACKEND_URL, NEXT_PUBLIC_API_MODE
 ├── backend/                  FastAPI + CrewAI, Python 3.12, uv                    → @backend.eng
 │   ├── app/main.py           app factory; routes in app/api/routes (contract in backend/openapi.json)
 │   ├── app/ai/               the two crew wrappers go here (SAD §4 Runtime Integration Layer)
@@ -53,14 +53,14 @@ aamad-capstone/
 | `pyyaml` | (locked in `uv.lock`) | direct dependency: loads the crew YAML config |
 | dev: `pytest` 9.2.0, `httpx` 0.28.1, `ruff` 0.17.5, `mypy` 2.4.1, `types-pyyaml` | | tests, lint, types |
 
-Not installed (left for the owning persona): a UI component library or icon set (`@frontend.eng`, per ux.md), a typed OpenAPI client generator (`@integration.eng`).
+Added by `@frontend.eng`: `lucide-react` 1.73.0 (icons), `openapi-fetch` 0.17.0, and dev `openapi-typescript` 7.13.0 (typed client from `backend/openapi.json`) and `@playwright/test` 1.65.1. No UI component library.
 
 ## 4. Environment
 
 Names only; real values never committed (`.env` and `.env.*` are git-ignored except `.env.example`).
 
 - `backend/.env.example`: `ANTHROPIC_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`, `DEMO_ACCESS_CODE`, `ALLOWED_ORIGINS`, `AI_SPEND_CAP_USD` (20), `AI_MODEL_SUGGEST` / `AI_MODEL_ASSIST` (`claude-sonnet-5-5`), `AAMAD_TARGET_RUNTIME`, `AI_EFFORT` (`low`), `COOKIE_SECURE` (`true`), `TRACE_LOG_DIR`.
-- `frontend/.env.example`: `BACKEND_URL` (server-side, used by the rewrite).
+- `frontend/.env.example`: `BACKEND_URL` (server-side, used by the rewrite) and `NEXT_PUBLIC_API_MODE` (`mock` or `live`, not a secret).
 - Root `.env.example`: `AAMAD_TARGET_RUNTIME=crewai`.
 
 ## 5. Local development
@@ -81,6 +81,7 @@ cd frontend && npm run dev                     # http://localhost:3000, /api →
 # checks
 cd backend && uv run ruff check . && uv run mypy app && uv run pytest -q
 cd frontend && npm run lint && npx next typegen && npx tsc --noEmit && npm run build
+cd frontend && npx playwright install chromium && npm run test:ui && npm run test:visual
 ```
 
 If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `uv run` in `backend/` (uv otherwise warns and uses `backend/.venv` anyway).
@@ -106,7 +107,7 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 ## 8. Spec drift for `@system.arch` (reported, not patched)
 
 1. **Model provider path**: the SAD says the crews call the model "through CrewAI's model layer (LiteLLM)". CrewAI 1.15.41 offers a native Anthropic provider via the `anthropic` extra, which was installed instead of LiteLLM (fewer layers). OQ-A03 still applies and now reads: verify that `anthropic` 0.73.0 inside CrewAI can call `claude-sonnet-5-5` without `temperature`, and whether it passes structured outputs and `effort`; if the pinned SDK is too old, decide between upgrading it or calling it outside CrewAI.
-2. **Frontend env name**: SAD §4 lists `NEXT_PUBLIC_API_BASE_URL`. Because the browser calls relative `/api/*` (SAD §3/§6 rewrite), the frontend needs only a server-side `BACKEND_URL`; no `NEXT_PUBLIC_` variable exists.
+2. **Frontend env name**: SAD §4 lists `NEXT_PUBLIC_API_BASE_URL`. Because the browser calls relative `/api/*` (SAD §3/§6 rewrite), the frontend needs only a server-side `BACKEND_URL` for the backend address; its one public variable, `NEXT_PUBLIC_API_MODE`, only switches between mock and live.
 
 ## Sources
 
@@ -133,3 +134,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-15 — persona: `project-mgr` — action: `*document-setup` (update) — Docker verified: compose db healthy; backend image builds and serves /healthz.
 - 2026-11-15 — persona: `project-mgr` — action: CI fix — added `next typegen` before `tsc` in CI and in the local check command.
 - 2026-11-16 — persona: `backend-eng` — action: `sync-docs` — operator approved all five items: §1 tree (main.py, migrations), §3 (`pyyaml`, `types-pyyaml`), §4 (three new env names), §5 (migrate and seed step). Source: `backend/app/main.py`, `backend/migrations/`, `backend/pyproject.toml`, `backend/.env.example`, `backend/app/seed.py`.
+- 2026-11-17 — persona: `frontend-eng` — action: `sync-docs` — operator approved all six items: §1 tree (app, .env.example), §3 frontend dependencies, §4 `NEXT_PUBLIC_API_MODE`, §5 Playwright check, §8 item 2 wording. Source: `frontend/package.json`, `frontend/.env.example`, `frontend/lib/api/http.ts`.

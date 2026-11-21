@@ -1,0 +1,318 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, Lock } from "lucide-react";
+import { useState } from "react";
+import { CircleLabels } from "@/components/cards";
+import {
+  Banner, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBanner, Field, NotFoundPanel, Select, Sheet,
+  SkeletonCards, TabPanel, Tabs, TagPicker, Textarea, TextInput, Toggle,
+} from "@/components/ui";
+import { api } from "@/lib/api/client";
+import type { CircleDetail, S } from "@/lib/api/types";
+import { useToast, useVocab } from "@/lib/app-context";
+import { formatDay, plural } from "@/lib/format";
+import { useAction, useQuery } from "@/lib/use-query";
+
+const VISIBILITY_TEXT: Record<S["MemberListVisibility"], string> = {
+  everyone: "Anyone signed in can see who is in this circle.",
+  members: "Only members can see who is in this circle.",
+  facilitators: "Only the facilitator can see who is in this circle.",
+};
+
+export function CircleDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const q = useQuery(`circle:${id}`, () => api.getCircle(id));
+  const [tab, setTab] = useState<"about" | "applicants" | "settings">("about");
+
+  return (
+    <div className="max-w-3xl">
+      <Link href="/circles" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
+        <ArrowLeft aria-hidden size={18} /> Circles
+      </Link>
+      <div className="mt-2">
+        {q.error?.notFound ? (
+          <NotFoundPanel backHref="/circles" backLabel="Back to Circles" />
+        ) : q.error ? (
+          <ErrorBanner error={q.error} what="load this circle" onRetry={q.reload} />
+        ) : q.loading || !q.data ? (
+          <SkeletonCards count={2} label="Loading circle" />
+        ) : (
+          <>
+            <h1 className="break-words text-h1">{q.data.name}</h1>
+            <div className="mt-2"><CircleLabels circle={q.data} /></div>
+            {q.data.i_am_facilitator || q.data.pending_applications != null ? (
+              <div className="mt-4">
+                <Tabs label="Circle sections" value={tab} onChange={setTab} tabs={[
+                  { id: "about", label: "About" },
+                  { id: "applicants", label: "Applicants", count: q.data.pending_applications ?? 0 },
+                  { id: "settings", label: "Settings" },
+                ]} />
+                <TabPanel id={tab}>
+                  {tab === "about" && <About circle={q.data} onChange={q.setData} />}
+                  {tab === "applicants" && <Applicants circle={q.data} onChanged={q.reload} />}
+                  {tab === "settings" && <Settings key={JSON.stringify(q.data)} circle={q.data} onChange={q.setData} />}
+                </TabPanel>
+              </div>
+            ) : (
+              <div className="mt-4"><About circle={q.data} onChange={q.setData} /></div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: CircleDetail) => void }) {
+  const { label } = useVocab();
+  const action = useAction();
+  const toast = useToast();
+  const [leaving, setLeaving] = useState(false);
+  const open = circle.admission_policy === "open";
+
+  const refresh = async (message: string) => {
+    const next = await api.getCircle(circle.id);
+    onChange(next);
+    toast(message);
+  };
+  const join = async () => {
+    const r = await action.run("join", () => api.joinCircle(circle.id));
+    if (r) await refresh(r.membership === "member" ? `You joined ${circle.name}.` : `Asked to join ${circle.name}. The facilitator will reply.`);
+  };
+  const leave = async () => {
+    const wasMember = circle.my_membership === "member";
+    const ok = await action.run("leave", async () => (await api.leaveCircle(circle.id), true));
+    setLeaving(false);
+    if (ok) await refresh(wasMember ? `You left ${circle.name}.` : "Request withdrawn.");
+  };
+
+  return (
+    <div className="space-y-5">
+      <p className="break-words text-lead">{circle.purpose}</p>
+      <dl className="grid gap-x-4 gap-y-1 md:grid-cols-[auto_1fr]">
+        <dt className="font-semibold">How to join</dt><dd>{open ? "Open: join straight away." : "The facilitator approves each request."}</dd>
+        <dt className="font-semibold">Where</dt><dd>{circle.area ? label(circle.area) : "Not set"}{circle.meeting_mode && ` · ${label(circle.meeting_mode)}`}</dd>
+        <dt className="font-semibold">Facilitator</dt><dd>{circle.facilitators.map((f) => f.display_name).join(", ")}</dd>
+        {circle.member_count != null && (<><dt className="font-semibold">Size</dt><dd>{plural(circle.member_count, "member")}</dd></>)}
+      </dl>
+      {(circle.tags?.length ?? 0) > 0 && (
+        <ul aria-label="Topics" className="flex flex-wrap gap-1.5">{circle.tags!.map((t) => <li key={t}><Chip>{label(t)}</Chip></li>)}</ul>
+      )}
+
+      {action.error && <ErrorBanner error={action.error} what="do that" />}
+      <div className="flex flex-wrap items-center gap-2">
+        {circle.my_membership === "none" && <Button variant="primary" onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
+        {circle.my_membership === "applicant" && (
+          <><Chip>Asked to join · waiting for the facilitator</Chip><Button variant="quiet" onClick={leave} busy={action.pending === "leave"}>Withdraw request</Button></>
+        )}
+        {circle.my_membership === "member" && (
+          <><Chip tone="base">You&apos;re a member</Chip><Button variant="quiet" onClick={() => setLeaving(true)}>Leave circle</Button></>
+        )}
+      </div>
+      <ConfirmDialog open={leaving} onClose={() => setLeaving(false)} onConfirm={leave} title={`Leave ${circle.name}?`} confirmLabel="Leave circle" busy={action.pending === "leave"}>
+        <p>You stop being a member straight away. Nobody is told why.</p>
+      </ConfirmDialog>
+
+      <section aria-labelledby="members">
+        <h2 id="members" className="text-title">Members</h2>
+        <p className="text-meta text-muted">{VISIBILITY_TEXT[circle.member_list_visibility]}</p>
+        {circle.members ? (
+          circle.members.length ? (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {circle.members.map((m) => <li key={m.id}><MemberChip circle={circle} person={m} /></li>)}
+            </ul>
+          ) : <p className="mt-2 text-muted">No members yet.</p>
+        ) : (
+          <p className="mt-2 flex items-center gap-2 text-muted"><Lock aria-hidden size={16} /> The member list isn&apos;t shown to you.</p>
+        )}
+      </section>
+
+      {(circle.linked_events?.length ?? 0) > 0 && (
+        <section aria-labelledby="gatherings">
+          <h2 id="gatherings" className="text-title">Gatherings</h2>
+          <p className="text-meta text-muted">Registering for an event doesn&apos;t make you a member.</p>
+          <ul className="mt-2 space-y-2">
+            {circle.linked_events!.map((e) => (
+              <li key={e.id}><Link href={`/events/${e.id}`} className="underline underline-offset-2">{e.title}</Link> <span className="text-meta text-muted">{formatDay(e.starts_at)}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Facilitators may view a member's "Private: matching" fields; every view is logged (CR-016). */
+function MemberChip({ circle, person }: { circle: CircleDetail; person: S["PersonRef"] }) {
+  const [open, setOpen] = useState(false);
+  if (!circle.i_am_facilitator) return <Chip tone="outline">{person.display_name}</Chip>;
+  return (
+    <>
+      <Button variant="secondary" className="min-h-9 py-1" onClick={() => setOpen(true)}>{person.display_name}</Button>
+      <MatchingFieldsSheet open={open} onClose={() => setOpen(false)} circleId={circle.id} person={person} />
+    </>
+  );
+}
+
+export function MatchingFieldsSheet({
+  open, onClose, circleId, person,
+}: { open: boolean; onClose: () => void; circleId: string | null; person: S["PersonRef"] }) {
+  const { label } = useVocab();
+  const q = useQuery(open ? `matching:${circleId}:${person.id}` : null, () =>
+    circleId ? api.getMemberMatchingFields(circleId, person.id) : api.getUserMatchingFields(person.id));
+  const entries = Object.entries(q.data?.fields ?? {});
+  return (
+    <Sheet open={open} onClose={onClose} title={`${person.display_name}: Private: matching fields`}>
+      <div className="space-y-3">
+        <Banner tone="info" live={false}>This view is logged with your name and the time. {person.display_name} chose to keep these off their card; don&apos;t share them.</Banner>
+        {q.error && <ErrorBanner error={q.error} what="show these fields" />}
+        {q.loading && <p role="status" className="text-muted">Loading…</p>}
+        {q.data && (entries.length ? (
+          <dl className="grid gap-x-4 gap-y-1 md:grid-cols-[auto_1fr]">
+            {entries.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="font-semibold">{label(k)}</dt>
+                <dd>{Array.isArray(v) ? v.map((x) => label(x)).join(", ") : v ? label(v) : "Not set"}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="text-muted">{person.display_name} has no Private: matching fields.</p>)}
+      </div>
+    </Sheet>
+  );
+}
+
+function Applicants({ circle, onChanged }: { circle: CircleDetail; onChanged: () => void }) {
+  const { label } = useVocab();
+  const q = useQuery(`applicants:${circle.id}`, () => api.listApplications(circle.id));
+  const action = useAction();
+  const toast = useToast();
+  const [viewing, setViewing] = useState<S["PersonRef"] | null>(null);
+
+  const decide = async (user: S["Applicant"], approve: boolean) => {
+    const ok = await action.run(user.user_id, async () => {
+      if (approve) await api.approveApplication(circle.id, user.user_id);
+      else await api.declineApplication(circle.id, user.user_id);
+      return true;
+    });
+    if (!ok) return;
+    toast(approve ? `${user.display_name} is now a member.` : `Declined. ${user.display_name} isn't told why.`);
+    q.reload();
+    onChanged();
+  };
+
+  if (q.error) return <ErrorBanner error={q.error} what="load applicants" onRetry={q.reload} />;
+  if (q.loading || !q.data) return <SkeletonCards count={2} label="Loading applicants" />;
+  if (!q.data.length) return <EmptyState title="No one is waiting">New requests to join appear here.</EmptyState>;
+  return (
+    <div className="space-y-3">
+      {action.error && <ErrorBanner error={action.error} what="answer that request" />}
+      {q.data.map((a) => (
+        <Card key={a.user_id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lead">{a.display_name}</h3>
+            <p className="text-meta text-muted">{label(a.stage)} · asked {formatDay(a.applied_at)}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="quiet" onClick={() => setViewing({ id: a.user_id, display_name: a.display_name })}>Private: matching fields</Button>
+            <Button onClick={() => decide(a, true)} busy={action.pending === a.user_id}>Approve</Button>
+            <Button variant="quiet" onClick={() => decide(a, false)} disabled={!!action.pending}>Decline</Button>
+          </div>
+        </Card>
+      ))}
+      {viewing && <MatchingFieldsSheet open onClose={() => setViewing(null)} circleId={circle.id} person={viewing} />}
+    </div>
+  );
+}
+
+function Settings({ circle, onChange }: { circle: CircleDetail; onChange: (c: CircleDetail) => void }) {
+  const { vocab } = useVocab();
+  const action = useAction();
+  const toast = useToast();
+  const [form, setForm] = useState({
+    name: circle.name, purpose: circle.purpose, tags: circle.tags ?? [], admission_policy: circle.admission_policy,
+    member_list_visibility: circle.member_list_visibility, area: circle.area ?? null, meeting_mode: circle.meeting_mode ?? null,
+    faith_tagged: !!circle.faith_tagged, faith_context_label: circle.faith_context_label ?? "",
+    community_tagged: !!circle.community_tagged, community_label: circle.community_label ?? "",
+  });
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const err = (f: string) => action.error?.fieldMessage(f);
+
+  const save = async () => {
+    const next = await action.run("save", () => api.updateCircle(circle.id, {
+      ...form,
+      faith_context_label: form.faith_tagged ? form.faith_context_label.trim() || null : null,
+      community_label: form.community_tagged ? form.community_label.trim() || null : null,
+    }));
+    if (!next) return;
+    onChange(next);
+    toast("Circle saved.");
+  };
+  const tagOptions = [...vocab.interests, ...vocab.challenges];
+
+  return (
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+      <Field label="Name" error={err("name")}>{(p) => <TextInput {...p} maxLength={80} value={form.name} onChange={(e) => set("name", e.target.value)} />}</Field>
+      <Field label="What the circle is for" error={err("purpose")} help={`${form.purpose.length} of 400 characters.`}>
+        {(p) => <Textarea {...p} maxLength={400} value={form.purpose} onChange={(e) => set("purpose", e.target.value)} />}
+      </Field>
+      <TagPicker label="Topics" options={tagOptions} value={form.tags} onChange={(v) => set("tags", v)} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="How people join">
+          {(p) => (
+            <Select {...p} value={form.admission_policy} onChange={(e) => set("admission_policy", e.target.value as S["AdmissionPolicy"])}>
+              <option value="open">Open: anyone can join</option>
+              <option value="approval">I approve each request</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Who sees the member list">
+          {(p) => (
+            <Select {...p} value={form.member_list_visibility} onChange={(e) => set("member_list_visibility", e.target.value as S["MemberListVisibility"])}>
+              <option value="everyone">Anyone signed in</option>
+              <option value="members">Members only</option>
+              <option value="facilitators">Only me</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Area" optional>
+          {(p) => (
+            <Select {...p} value={form.area ?? ""} onChange={(e) => set("area", (e.target.value || null) as S["Area"] | null)}>
+              <option value="">Not set</option>
+              {vocab.areas.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
+          )}
+        </Field>
+        <Field label="Meets" optional>
+          {(p) => (
+            <Select {...p} value={form.meeting_mode ?? ""} onChange={(e) => set("meeting_mode", (e.target.value || null) as S["MeetingMode"] | null)}>
+              <option value="">Not set</option>
+              {vocab.meeting_modes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
+          )}
+        </Field>
+      </div>
+      <fieldset className="space-y-3 rounded-card border border-line p-3">
+        <legend className="px-1 font-semibold">Labels (optional)</legend>
+        <Toggle checked={form.faith_tagged} onChange={(v) => set("faith_tagged", v)} label="Faith-centred circle"
+          help="Shown on the circle. Joining never adds faith to anyone's profile." />
+        {form.faith_tagged && (
+          <Field label="Faith label" optional error={err("faith_context_label")}>
+            {(p) => <TextInput {...p} maxLength={40} value={form.faith_context_label} onChange={(e) => set("faith_context_label", e.target.value)} />}
+          </Field>
+        )}
+        <Toggle checked={form.community_tagged} onChange={(v) => set("community_tagged", v)} label="Community circle"
+          help="For people who share a background. Found by browsing only; never used in suggestions." />
+        {form.community_tagged && (
+          <Field label="Community label" optional help="For example, Filipino." error={err("community_label")}>
+            {(p) => <TextInput {...p} maxLength={40} value={form.community_label} onChange={(e) => set("community_label", e.target.value)} />}
+          </Field>
+        )}
+      </fieldset>
+      {action.error && !action.error.fields.length && <ErrorBanner error={action.error} what="save the circle" />}
+      <Button type="submit" variant="primary" busy={action.pending === "save"}>Save circle</Button>
+    </form>
+  );
+}

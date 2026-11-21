@@ -6,20 +6,28 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "gen:api": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
+    "test:ui": "playwright test tests/ui.spec.ts tests/states.spec.ts",
+    "test:visual": "playwright test tests/visual.spec.ts",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "lucide-react": "1.73.0",
     "next": "16.4.6",
+    "openapi-fetch": "0.17.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
