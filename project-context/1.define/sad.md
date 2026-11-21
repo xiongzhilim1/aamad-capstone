@@ -386,7 +386,7 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - ~~**OQ-A04** Per-user rate limit.~~ Accepted 2026-11-14: 10 suggest and 10 summarise actions per hour. **Review trigger**: revisit if the rate-limit hit rate exceeds 5% of sessions in the aggregate view.
 - ~~**OQ-11**~~ Resolved 2026-11-14: *matching only* fields are visible to the suggestion model, the admin, and own-circle facilitators (MD-022). This is enforced by CR-016. CR-002 and CR-015 are unchanged, because they govern the model and other participants.
 - **OQ-A05** Backend container host (Render, Fly.io or Railway): `@devops.eng` decides in Deliver.
-- **OQ-A06** Supabase region: Singapore is suggested for HK; confirm when the project is created, and co-locate the backend host.
+- ~~**OQ-A06** Supabase region.~~ Answered by the operator 2026-11-21: Singapore (`ap-southeast-1`); Supabase lists no Hong Kong region. Co-locate the backend host in Singapore.
 - **OQ-A07** Assistant latency target p95 ≤ 10 s and non-AI p95 ≤ 500 ms are proposed values; confirm or adjust after the first measurement.
 - **OQ-A08** Injection ranking-skew threshold (EC-009): report-only until the first eval run gives a baseline, then the operator sets a gate.
 - **OQ-A09** Demo access: a shared access code is the default; enabling Vercel deployment protection as well is optional.

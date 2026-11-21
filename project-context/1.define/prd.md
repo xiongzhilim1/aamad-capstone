@@ -226,7 +226,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 - OQ-05 Whether events are public without login or invite-only.
 - OQ-06 Request expiry and retry, and what the sender sees after a decline.
 - OQ-07 Circle success criterion.
-- OQ-08 Capstone deadline and demo format.
+- ~~OQ-08 Capstone deadline and demo format.~~ Answered by the operator 2026-11-21: deadline the weekend of 28–29 Nov 2026 (earlier if possible); the demo is a live-deployed app.
 - OQ-10 Admin actions available on a report.
 - OQ-M01 External market and competitor research.
 - OQ-M03 The trigger for moving from the beachhead to all entrepreneurs.
