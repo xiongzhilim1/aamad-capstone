@@ -1397,7 +1397,7 @@ export interface components {
          * Challenge
          * @enum {string}
          */
-        Challenge: "validating_idea" | "finding_customers" | "pricing" | "cash_flow" | "raising_capital" | "hiring_team" | "finding_cofounder" | "time_management" | "scaling_operations" | "going_digital" | "licensing_regulation";
+        Challenge: "validating_idea" | "finding_customers" | "pricing" | "cash_flow" | "raising_capital" | "hiring_team" | "finding_cofounder" | "time_management" | "scaling_operations" | "going_digital" | "licensing_regulation" | "burnout_wellbeing" | "family_business_balance";
         /** CheckinCodeIssued */
         CheckinCodeIssued: {
             /** Active */
@@ -2090,7 +2090,7 @@ export interface components {
          * Industry
          * @enum {string}
          */
-        Industry: "food_beverage" | "retail" | "technology" | "professional_services" | "education" | "health_wellness" | "creative_media" | "finance_fintech" | "logistics_trade" | "manufacturing" | "hospitality_tourism" | "nonprofit_social" | "other";
+        Industry: "food_beverage" | "retail" | "technology" | "professional_services" | "education" | "health_wellness" | "creative_media" | "finance_fintech" | "logistics_trade" | "manufacturing" | "hospitality_tourism" | "nonprofit_social" | "property_construction" | "beauty_fashion" | "other";
         /**
          * Interest
          * @enum {string}
@@ -2595,7 +2595,7 @@ export interface components {
             person?: components["schemas"]["PersonCard"] | null;
             /**
              * Reason
-             * @description At most 25 words; cites only fields shown on the card.
+             * @description Aim for 25 words; over 35 is dropped. Cites only fields on the card.
              */
             reason: string;
         };

@@ -117,10 +117,12 @@ def test_faith_reasons_need_both_opt_ins() -> None:
     )
 
 
-def test_reasons_are_capped_at_25_words_and_lists_at_10() -> None:
-    long_reason = " ".join(["marketing"] * 26)
+def test_reasons_are_capped_at_35_words_and_lists_at_10() -> None:
+    long_reason = " ".join(["marketing"] * 36)
     _, dropped = run(item("p01", long_reason, ["interests"]))
     assert dropped == {"p01": "reason_length"}
+    kept, _ = run(item("p01", " ".join(["marketing"] * 30), ["interests"]))
+    assert kept == ["p01"]  # over the 25-word target but under the cap: kept (OQ-B01)
     people = {f"p{i:02d}": PersonContext({"stage": "new", "interests": ["marketing"]})
               for i in range(1, 13)}  # fmt: skip
     ctx = SuggestionContext(CTX.viewer_fields, people, {})

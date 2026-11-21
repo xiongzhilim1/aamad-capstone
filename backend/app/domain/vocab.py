@@ -45,6 +45,8 @@ class Challenge(StrEnum):
     scaling_operations = "scaling_operations"
     going_digital = "going_digital"
     licensing_regulation = "licensing_regulation"
+    burnout_wellbeing = "burnout_wellbeing"
+    family_business_balance = "family_business_balance"
 
 
 class LookingFor(StrEnum):
@@ -73,6 +75,8 @@ class Industry(StrEnum):
     manufacturing = "manufacturing"
     hospitality_tourism = "hospitality_tourism"
     nonprofit_social = "nonprofit_social"
+    property_construction = "property_construction"
+    beauty_fashion = "beauty_fashion"
     other = "other"
 
 
@@ -191,7 +195,10 @@ SUMMARY_MAX = 200  # "bio" cap, CR-003
 FREE_TEXT_MAX = 1500  # assistant free text cap, CR-003
 FAITH_CONTEXT_MAX = 80
 TAGS_MAX = 8
-REASON_MAX_WORDS = 25
+# OQ-B01 (operator, 2026-11-21): the prompt asks for short reasons (target <= 25 words; the
+# task prompt says 20); the guardrail drops only reasons over 35 words, so a few extra words
+# no longer cost a good match. Reasons are never truncated.
+REASON_MAX_WORDS = 35
 
 
 _LABELS = {
@@ -212,6 +219,10 @@ _LABELS = {
     "finding_cofounder": "Finding a co-founder",
     "licensing_regulation": "Licensing & regulation",
     "in_person": "In person",
+    "property_construction": "Property & construction",
+    "beauty_fashion": "Beauty & fashion",
+    "burnout_wellbeing": "Burnout & wellbeing",
+    "family_business_balance": "Balancing family and business",
 }
 
 

@@ -512,7 +512,9 @@
           "time_management",
           "scaling_operations",
           "going_digital",
-          "licensing_regulation"
+          "licensing_regulation",
+          "burnout_wellbeing",
+          "family_business_balance"
         ],
         "title": "Challenge",
         "type": "string"
@@ -2400,6 +2402,8 @@
           "manufacturing",
           "hospitality_tourism",
           "nonprofit_social",
+          "property_construction",
+          "beauty_fashion",
           "other"
         ],
         "title": "Industry",
@@ -3537,7 +3541,7 @@
             ]
           },
           "reason": {
-            "description": "At most 25 words; cites only fields shown on the card.",
+            "description": "Aim for 25 words; over 35 is dropped. Cites only fields on the card.",
             "title": "Reason",
             "type": "string"
           }

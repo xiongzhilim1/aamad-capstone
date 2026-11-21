@@ -346,6 +346,8 @@ const LABELS: Record<string, string> = {
   hospitality_tourism: "Hospitality & tourism", nonprofit_social: "Non-profit & social enterprise",
   hong_kong_island: "Hong Kong Island", cofounder: "Co-founder", finding_cofounder: "Finding a co-founder",
   licensing_regulation: "Licensing & regulation", in_person: "In person",
+  property_construction: "Property & construction", beauty_fashion: "Beauty & fashion",
+  burnout_wellbeing: "Burnout & wellbeing", family_business_balance: "Balancing family and business",
 };
 export const label = (value: string) =>
   LABELS[value] ?? (value.charAt(0).toUpperCase() + value.slice(1)).replaceAll("_", " ");
@@ -357,12 +359,12 @@ export const INTERESTS: S["Interest"][] = ["marketing", "sales", "branding", "pr
   "community_building"];
 export const CHALLENGES: S["Challenge"][] = ["validating_idea", "finding_customers", "pricing", "cash_flow",
   "raising_capital", "hiring_team", "finding_cofounder", "time_management", "scaling_operations", "going_digital",
-  "licensing_regulation"];
+  "licensing_regulation", "burnout_wellbeing", "family_business_balance"];
 export const LOOKING_FOR: S["LookingFor"][] = ["peer_support", "accountability_partner", "mentor", "mentee",
   "cofounder", "collaborators", "customer_intros", "investor_intros", "learning_group", "fellowship"];
 export const INDUSTRIES: S["Industry"][] = ["food_beverage", "retail", "technology", "professional_services",
   "education", "health_wellness", "creative_media", "finance_fintech", "logistics_trade", "manufacturing",
-  "hospitality_tourism", "nonprofit_social", "other"];
+  "hospitality_tourism", "nonprofit_social", "property_construction", "beauty_fashion", "other"];
 export const PROFILE_FIELDS: S["ProfileField"][] = ["looking_for", "interests", "challenges", "industry", "summary",
   "area", "meeting_mode", "time_windows", "faith_context"];
 

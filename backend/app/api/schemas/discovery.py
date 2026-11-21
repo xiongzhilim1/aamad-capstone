@@ -15,7 +15,9 @@ class SuggestionItem(ApiModel):
     """One AI suggestion. Exactly one of `person` or `circle` is set, matching `kind`."""
 
     kind: Literal["person", "circle"]
-    reason: str = Field(description="At most 25 words; cites only fields shown on the card.")
+    reason: str = Field(
+        description="Aim for 25 words; over 35 is dropped. Cites only fields on the card."
+    )
     cited_fields: list[str] = Field(
         description="Profile field names the reason relies on, e.g. `interests`, `stage`."
     )
