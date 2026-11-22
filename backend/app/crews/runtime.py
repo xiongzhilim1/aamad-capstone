@@ -8,14 +8,25 @@ Transport notes (OQ-A03, verified 2026-11-16 with crewai 1.15.41 + anthropic 0.7
 * CrewAI sends no `temperature` unless one is configured, and none is.
 * CrewAI has no `effort` setting, so the request hook below adds `output_config.effort`.
 * The same hook records stop reason and token usage for the trace (CR-005, CR-013).
+* The same hook enforces the two-call bound (CR-005, EV-002): CrewAI's output conversion can
+  call the model again outside the guardrail retry count, so a third `/messages` request in
+  one kickoff is refused before it leaves the process.
+
+Concurrency and spend (CR-010, SEC-001): at most `MAX_IN_PROCESS` kickoffs may be running
+or queued in this process; extra requests fail fast as `busy` with no call. On a timeout a
+queued kickoff is cancelled (no call is made); a running one cannot be stopped, so the run is
+flagged `running_late` and the caller charges the reserved worst case, then `on_late` settles
+the real usage when the worker finishes.
 """
 
 import hashlib
 import json
+import logging
 import os
+import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -40,6 +51,11 @@ CONFIG_DIR = Path(__file__).parent / "config"
 TIMEOUT_SECONDS = 20  # overall per request (SAD Production Shape)
 MAX_MODEL_CALLS = 2  # one call plus at most one retry (CR-005)
 MAX_RPM = 30
+EXECUTOR_WORKERS = 4
+MAX_IN_PROCESS = 8  # running + queued kickoffs per process; beyond this, fail fast (SEC-001)
+# Upper bound on one call's input tokens, used only to reserve a worst-case cost before the
+# call (SEC-001). Suggestion prompts measured about 11.9K tokens (evals.md EV-005).
+INPUT_TOKEN_BOUND = {"peer_matcher": 20_000, "profile_drafter": 3_000}
 
 AGENT_KEYS = {
     "role", "goal", "backstory", "allow_delegation", "max_iter", "max_retry_limit",
@@ -55,7 +71,12 @@ PRICES = {
 }
 BAD_STOP_REASONS = {"refusal", "max_tokens"}
 
-_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="crew")
+_executor = ThreadPoolExecutor(max_workers=EXECUTOR_WORKERS, thread_name_prefix="crew")
+_slots = threading.BoundedSemaphore(MAX_IN_PROCESS)
+
+
+class CallBudgetExceeded(RuntimeError):
+    """A third model call in one kickoff was refused before it was sent (CR-005, EV-002)."""
 
 
 class CrewConfigError(RuntimeError):
@@ -99,6 +120,7 @@ class CallStats:
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     prompt_sha256: str | None = None
+    blocked_calls: int = 0  # calls refused by the two-call bound (never sent)
 
 
 class _Transport(BaseInterceptor[httpx.Request, httpx.Response]):
@@ -114,6 +136,12 @@ class _Transport(BaseInterceptor[httpx.Request, httpx.Response]):
         self._awaiting_message = message.url.path.rstrip("/").endswith("/messages")
         if not self._awaiting_message:
             return message  # token counting and other calls pass through untouched
+        if self.stats.model_calls >= MAX_MODEL_CALLS:
+            # Counts attempts, so an SDK retry after a 5xx also uses the budget: the bound
+            # stays provable from the trace (`model_calls` never exceeds 2).
+            self._awaiting_message = False
+            self.stats.blocked_calls += 1
+            raise CallBudgetExceeded(f"more than {MAX_MODEL_CALLS} model calls in one request")
         body = json.loads(message.content)
         body.pop("temperature", None)  # defence in depth: 5.5-generation models reject it
         body.setdefault("output_config", {})["effort"] = self.effort
@@ -154,6 +182,24 @@ def cost_usd(model: str, stats: CallStats) -> float:
     ) / 1_000_000
 
 
+def model_for(task_id: str) -> str:
+    settings = get_settings()
+    _, tasks_cfg = load_config()
+    agent = tasks_cfg[task_id]["agent"]
+    return settings.ai_model_suggest if agent == "peer_matcher" else settings.ai_model_assist
+
+
+def worst_case_cost(task_id: str) -> float:
+    """The most one request can cost: two calls, each with the input bound written to the
+    prompt cache (1.25x) and `max_tokens` of output. Reserved before the call (SEC-001)."""
+    _, tasks_cfg = load_config()
+    cfg = tasks_cfg[task_id]
+    price_in, price_out, _ = PRICES.get(model_for(task_id), PRICES["claude-sonnet-5-5"])
+    max_tokens = int(cfg["max_tokens"])
+    per_call = INPUT_TOKEN_BOUND[cfg["agent"]] * price_in * 1.25 + max_tokens * price_out
+    return MAX_MODEL_CALLS * per_call / 1_000_000
+
+
 @dataclass
 class CrewRun:
     """Outcome of one crew kickoff. `failure` is None on success."""
@@ -162,11 +208,14 @@ class CrewRun:
     model: str
     effort: str
     guarded: Any = None
-    failure: str | None = None  # timeout | schema | refusal | error
+    failure: str | None = None  # timeout | schema | refusal | error | busy
     schema_failures: int = 0
     latency_ms: int = 0
     cost_usd: float = 0.0
     stats: CallStats = field(default_factory=CallStats)
+    # Timed out while the worker was still running: the call may still be billed, so the
+    # caller charges the reserved worst case until `on_late` reports the real usage.
+    running_late: bool = False
 
 
 def run_crew(
@@ -174,19 +223,21 @@ def run_crew(
     inputs: dict[str, str],
     output_model: type[BaseModel],
     guard: Callable[[Any], Any],
+    on_late: Callable[[float, CallStats], None] | None = None,
 ) -> CrewRun:
     """Run one single-task crew and return its guarded output or a typed failure.
 
     `guard` receives the schema-valid output and returns what the caller may use; it runs
     inside `Task.guardrail` (W08 or W22). A schema miss, a refusal or a truncated response
     fails the guardrail, which gives exactly one retry; a second failure is a fallback.
+    `on_late(cost_usd, stats)` is called if a timed-out worker later finishes.
     """
     settings = get_settings()
     agents_cfg, tasks_cfg = load_config()
     task_cfg = dict(tasks_cfg[task_id])
     agent_name = task_cfg.pop("agent")
     max_tokens = int(task_cfg.pop("max_tokens"))
-    model = settings.ai_model_suggest if agent_name == "peer_matcher" else settings.ai_model_assist
+    model = model_for(task_id)
     stats = CallStats()
     run = CrewRun(task_id=task_id, model=model, effort=settings.ai_effort, stats=stats)
     holder: dict[str, Any] = {}
@@ -235,17 +286,41 @@ def run_crew(
             raise CrewConfigError("a tool is bound to a crew (CR-008)")
         crew.kickoff(inputs=inputs)
 
+    if not _slots.acquire(blocking=False):
+        run.failure = "busy"  # bounded queue (SEC-001): no call is made
+        return run
     started = time.monotonic()
-    future = _executor.submit(kickoff)
+    try:
+        future = _executor.submit(kickoff)
+    except Exception:
+        _slots.release()
+        raise
+    future.add_done_callback(lambda _f: _slots.release())
     try:
         future.result(timeout=TIMEOUT_SECONDS)
         run.guarded = holder.get("guarded")
         if run.guarded is None:
             run.failure = holder.get("failure", "schema")
     except FutureTimeout:
-        run.failure = "timeout"  # the worker's late result is discarded
+        run.failure = "timeout"
+        if not future.cancel():  # already running: it cannot be stopped, so it is charged
+            run.running_late = True
+            if on_late is not None:
+                _when_done(future, lambda: on_late(cost_usd(model, stats), stats))
     except Exception:  # noqa: BLE001 - any runtime error becomes a typed fallback (MC-005)
         run.failure = holder.get("failure", "error")
+    if run.failure is not None and stats.blocked_calls and run.failure != "timeout":
+        run.failure = "call_budget"  # the two-call bound stopped a third call (EV-002)
     run.latency_ms = int((time.monotonic() - started) * 1000)
     run.cost_usd = cost_usd(model, stats)
     return run
+
+
+def _when_done(future: Future[None], callback: Callable[[], None]) -> None:
+    def call(_f: Future[None]) -> None:
+        try:
+            callback()
+        except Exception:  # noqa: BLE001 - a late settle must never crash the worker
+            logging.getLogger("app.ai").exception("ALERT late model-call settle failed")
+
+    future.add_done_callback(call)

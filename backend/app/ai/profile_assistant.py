@@ -12,10 +12,11 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.ai import controls
-from app.ai.guardrails import check_draft
+from app.ai.guardrails import check_draft, neutralise
 from app.ai.schemas import Checked, ProfileDraftOut
 from app.api.deps import Actor
 from app.api.errors import not_found
+from app.api.schemas.common import AiFallback
 from app.api.schemas.profile import DraftAccept, DraftResponse, ProfileDraft
 from app.crews import runtime
 from app.domain import vocab
@@ -74,9 +75,10 @@ def _values(enum: type) -> str:
 
 def _inputs(text: str) -> dict[str, str]:
     """Only the author's own text and the fixed vocabulary: nothing about anyone else.
-    Braces are replaced because CrewAI treats `{name}` in task text as a template variable."""
+    Braces are replaced because CrewAI treats `{name}` in task text as a template variable;
+    angle brackets are replaced so the text cannot close `<author_text>` early (SEC-003)."""
     return {
-        "text": text.replace("{", "(").replace("}", ")"),
+        "text": neutralise(text),
         "interests": _values(vocab.Interest),
         "challenges": _values(vocab.Challenge),
         "looking_for": _values(vocab.LookingFor),
@@ -86,40 +88,50 @@ def _inputs(text: str) -> dict[str, str]:
 
 def draft(db: Session, actor: Actor, text: str, trace_id: str) -> DraftResponse:
     """One model call per summarise action (MC-006). Saves nothing to the profile."""
-    blocked = controls.preflight(db, actor.id, CREW)
-    if blocked is not None:
-        if blocked.code != "rate_limited":
-            controls.write_trace(
-                trace_id=trace_id, crew=CREW, user_id=actor.id, run=None, outcome="fallback",
-                fallback_code=blocked.code, task_id=TASK_ID,
-            )  # fmt: skip
-        store.put(actor.session_id, _Held(text, None, None, time.monotonic()))
-        return DraftResponse(
-            status="fallback", source_text=text, fallback=blocked, trace_id=trace_id
-        )
+    controls.free_connection(db)
+    res = controls.reserve(actor.id, CREW, TASK_ID, trace_id)
+    if isinstance(res, AiFallback):
+        return _manual(actor, text, res, trace_id)
+    try:
+        return _draft(actor, text, trace_id, res)
+    finally:
+        controls.finish(res)  # no-op unless an unexpected error left the reservation open
+
+
+def _manual(actor: Actor, text: str, fb: AiFallback, trace_id: str) -> DraftResponse:
+    # The text is kept so the manual pickers open with the author's words still there.
+    store.put(actor.session_id, _Held(text, None, None, time.monotonic()))
+    return DraftResponse(status="fallback", source_text=text, fallback=fb, trace_id=trace_id)
+
+
+def _draft(actor: Actor, text: str, trace_id: str, res: controls.Reservation) -> DraftResponse:
+    source = neutralise(text)  # what the model sees; W22 quotes are checked against it
 
     def guard(out: ProfileDraftOut) -> Checked[ProfileDraft]:
-        return check_draft(out, text)
+        return check_draft(out, source)
 
-    run = runtime.run_crew(TASK_ID, _inputs(text), ProfileDraftOut, guard)
+    res.called = True
+    run = runtime.run_crew(
+        TASK_ID, _inputs(text), ProfileDraftOut, guard,
+        on_late=lambda cost, stats: controls.settle_late(res, cost, stats),
+    )  # fmt: skip
+    if run.failure == "busy":  # this process's queue is full: no call was made
+        controls.release(res)
+        return _manual(actor, text, controls.fallback("ai_unavailable"), trace_id)
     controls.breaker.record(run.failure is None)
     if run.failure is not None:
         code = controls.failure_code(run)
         controls.write_trace(
             trace_id=trace_id, crew=CREW, user_id=actor.id, run=run, outcome="fallback",
-            fallback_code=code,
+            fallback_code=code, reservation=res,
         )  # fmt: skip
-        # The text is kept so the manual pickers open with the author's words still there.
-        store.put(actor.session_id, _Held(text, None, None, time.monotonic()))
-        return DraftResponse(
-            status="fallback", source_text=text, fallback=controls.fallback(code), trace_id=trace_id
-        )
+        return _manual(actor, text, controls.fallback(code), trace_id)
     checked: Checked[ProfileDraft] = run.guarded
     d = checked.value
     tags = [*d.interests, *d.challenges, *d.looking_for, *([d.industry] if d.industry else [])]
     controls.write_trace(
         trace_id=trace_id, crew=CREW, user_id=actor.id, run=run, outcome="ok",
-        output_ids=[t.value for t in tags], dropped=checked.dropped,
+        output_ids=[t.value for t in tags], dropped=checked.dropped, reservation=res,
     )  # fmt: skip
     store.put(actor.session_id, _Held(text, d, trace_id, time.monotonic()))
     return DraftResponse(status="draft", draft=d, source_text=text, trace_id=trace_id)

@@ -172,6 +172,24 @@ Built exactly as ux.md §2 "Admin: create a circle", its Recovery-path bullet, �
 - **Live database side effect (2026-11-21)**: the live run created one circle, `Live check circle 1795271504788` (id `81c430df-7fc5-4942-909b-e78575dceb1c`, facilitator Felix). `python -m app.seed --reset` removes it. The run used `next dev -p 3200` in live mode, stopped afterwards; the operator's `next start` on :3000 was not touched, and `next build` was not run (it would have replaced that server's `.next`).
 - **H-011 (operator decision 2026-11-21)**: on the circle page, an admin who manages the circle but is not a member, applicant or facilitator (`pending_applications != null && !i_am_facilitator && my_membership === "none"`) gets no Join / Ask to join; the action row shows the muted line "You manage this circle as the admin." Applicants and Settings are unchanged. The mock already sets `pending_applications` only for managers, as `circles.detail()` does, so no mock change. Tests: `ui.spec.ts` (Ada on Founders' Table; Ken still sees Ask to join), `create-circle.spec.ts` UX-022 (after creating for Felix). Circle cards unchanged.
 
+## 10. Security response headers (SEC-005, operator-approved 2026-11-22)
+
+`frontend/next.config.ts` `headers()` sets, on `/:path*` (every page and static asset Next.js serves):
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'` (+ `'unsafe-eval'` in development only); `style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+
+- **Why this CSP and not a nonce CSP**: the bundled guide (`node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`) says nonces need every page dynamically rendered and are incompatible with partial prerendering; this app uses `cacheComponents`. So the CSP is the guide's "Without Nonces" form: inline scripts and styles are allowed (Next.js injects inline bootstrap scripts), and everything else is same-origin. The app loads no third-party script, font, image or API (checked by grep), so `'self'` is enough. This blocks framing, plugins, `<base>` hijack, off-origin form posts and off-origin script/fetch; it does not stop an inline-script injection. React escapes user text and there is no `dangerouslySetInnerHTML` (security.md SEC-005), so the residual is low. A stricter CSP (nonces or the experimental SRI hashes) is deferred.
+- **Not set here**: `upgrade-insecure-requests` and HSTS. Local `next dev` / `next start` are plain http; both belong to the HTTPS host (`@devops.eng`).
+- **`/api/*` responses do not carry these headers.** Next.js returns the proxied FastAPI response with the backend's own headers (checked: `/api/healthz` via `next dev` has none of the five). They are JSON, not framable pages, so the clickjacking finding is closed; `nosniff` on API responses would need the backend middleware or the host (`@backend.eng` / `@devops.eng`). The rewrite itself is unchanged and still works (`/api/healthz` → 200 `{"status":"ok"}`).
+- **Test**: `frontend/tests/security-headers.spec.ts` (in `test:ui`): the five headers on `/login`, `/discover`, `/favicon.ico`; `/api/healthz` reaches the backend (skipped when no backend is listening); signing in to the persona step logs no CSP violation.
+- **Production check outstanding**: the production CSP (no `'unsafe-eval'`) was not exercised, because `next build` would replace the operator's running `.next` on :3000. Per the guide, React and Next.js do not use `eval` in production. Run `test:live` after the next `next build` to confirm.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -180,6 +198,7 @@ Built exactly as ux.md §2 "Admin: create a circle", its Recovery-path bullet, �
 - `project-context/1.define/prd.md` (v1.2), `user-stories/US-001` to `US-025`
 - `project-context/2.build/setup.md`, `backend.md` §2 (API contract), `backend/openapi.json`, `backend/app/seed.py`, `backend/app/domain/vocab.py`, `backend/app/services/discovery.py`, `backend/app/ai/controls.py`
 - `.claude/skills/product-design/` (SKILL, reference, states, accessibility), `.claude/skills/visual-regression/SKILL.md`
+- `project-context/2.build/security.md` SEC-005; Next.js bundled docs `02-guides/content-security-policy.md`, `05-config/01-next-config-js/headers.md`
 - Next.js 16.4.6 bundled docs (`node_modules/next/dist/docs/`): single-page applications, `useParams`/`useSearchParams` with Cache Components, `instant` segment config
 
 ## Assumptions
@@ -210,6 +229,8 @@ Built exactly as ux.md §2 "Admin: create a circle", its Recovery-path bullet, �
 - **For `@devops.eng`** (2026-11-22): frontend checks are `npm run lint`, `npx tsc --noEmit`, `npm run test:ui`, `npm run test:visual` and `npm run test:a11y` (axe accessibility scan, `tests/a11y.spec.ts`, fails on serious/critical; known-defects allowlist now empty). The CI Playwright job should include `test:a11y`.
 - **For `@qa.eng`**: QA-004 is fixed in the frontend (see Audit 2026-11-22); `qa.md` QA-004 status is yours to update.
 - ux.md OQ-UX04 is kept at its default: Discover does not run suggestions on the first visit.
+- **For `@security.eng`** (2026-11-22): SEC-005 is fixed in the frontend for pages and assets (§10): `X-Frame-Options: DENY`, CSP with `frame-ancestors 'none'` (no-nonce form; `'unsafe-inline'` kept, see §10), `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. Residuals: `/api/*` responses carry only the backend's headers; production CSP not yet run in a browser. `security.md` status is yours to update.
+- **For `@devops.eng`**: set HSTS (and optionally `upgrade-insecure-requests`) at the HTTPS host; consider `nosniff` on `/api/*` at the host. After the next `next build`, run `test:live` once to confirm the production CSP blocks nothing.
 
 ## Audit
 
@@ -228,3 +249,5 @@ Built exactly as ux.md §2 "Admin: create a circle", its Recovery-path bullet, �
 - 2026-11-21 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (H-011, operator decision 2026-11-21) — files: `frontend/app/(app)/circles/[id]/circle.tsx`, `frontend/tests/ui.spec.ts`, `frontend/tests/create-circle.spec.ts`, `project-context/2.build/ux-review.md`, this file — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed, no snapshot changed — no model calls; no commit; `next build` not run and :3000 untouched. Doc sync: no descriptive doc outside these artifacts states the admin's join behaviour (checked `setup.md`, `integration.md`, `user-guide.md` absence of circle-page admin copy by grep).
 - 2026-11-22 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (QA-004, WCAG 1.4.3, operator-approved 2026-11-22) — files: `frontend/app/(app)/discover/discover.tsx` (earlier results no longer at `opacity-80`; full-opacity cards inside a dashed `border-line-strong` frame with the "Earlier results" heading and `aria-busy`), `frontend/tests/a11y.spec.ts` (QA-004 removed from `KNOWN`), `project-context/2.build/ux-review.md`, `project-context/2.build/setup.md`, this file — results: `npm run lint` passed; `npx tsc --noEmit` passed; `npm run test:ui` 128 passed / 4 skipped; `npm run test:visual` 33 passed, no snapshot changed (no baseline covers the running state); `npm run test:a11y` 144 passed, `discover-slow` 0 violations at 375/768/1280 — no model calls; no commit; `next build` not run; :3000 and :8000 untouched (tests used `next dev` on :3100). Runtime resolved: `crewai` (UI is runtime-neutral).
 - 2026-11-22 — persona: `frontend-eng` — action: `sync-docs` (operator-approved 2026-11-22) — `setup.md` §5 and this file's check list now include `npm run test:a11y`. Not edited: `qa.md` (owned by `@qa.eng`; QA-004 status to update there). Spec drift: none; ux.md §5 copy ("earlier results … stay visible") unchanged.
+- 2026-11-22 — persona: `frontend-eng` — action: SEC-005 fix (operator-approved 2026-11-22; `*develop-fe`, `*document-frontend`) — files: `frontend/next.config.ts` (`headers()`), `frontend/tests/security-headers.spec.ts` (new), `frontend/package.json` (`test:ui` includes it), this file — results: `npm run lint` passed; `npx tsc --noEmit` passed; `npm run test:ui` 143 passed / 4 skipped (pre-existing keyboard-only skips); `npm run test:visual` 33 passed, no snapshot changed; `npm run test:a11y` 144 passed — no model calls; no commit; `next build` not run; :3000 and :8000 untouched (tests used `next dev` on :3100; Playwright output in the session scratchpad because another agent was running Playwright in the same folder). Runtime resolved: `crewai` (UI is runtime-neutral).
+- 2026-11-22 — persona: `frontend-eng` — action: `sync-docs` (check only, nothing applied) — proposed for operator approval: `setup.md` §1 tree line for `next.config.ts` could add "security headers (SEC-005)". `integration.md` proxy row is still true. Not edited: `security.md` (owned by `@security.eng`). Spec drift: none.

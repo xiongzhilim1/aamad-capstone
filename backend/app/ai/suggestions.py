@@ -18,6 +18,7 @@ from app.ai.guardrails import (
     SuggestionContext,
     check_suggestions,
     mentions_faith,
+    neutralise,
 )
 from app.ai.schemas import Checked, Dropped, SuggestionOut, SuggestionResult
 from app.api.deps import Actor
@@ -120,7 +121,8 @@ def build_context(
 
 def render_payload(ctx: SuggestionContext) -> str:
     """The data block of the prompt. Braces are replaced because CrewAI treats `{name}` in
-    task text as a template variable; the content is unchanged for the model."""
+    task text as a template variable, and angle brackets so user text cannot close `<data>`
+    early (SEC-003); the content is otherwise unchanged for the model."""
     data = {
         "viewer": ctx.viewer_fields,
         "people": [
@@ -129,8 +131,7 @@ def render_payload(ctx: SuggestionContext) -> str:
         ],
         "circles": [{"id": k, **c.fields} for k, c in ctx.circles.items()],
     }
-    text = json.dumps(data, ensure_ascii=False, indent=1)
-    return text.replace("{", "(").replace("}", ")")
+    return neutralise(json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def _fallback(db: Session, actor: Actor, trace_id: str, fb: AiFallback) -> SuggestionsResponse:
@@ -144,33 +145,48 @@ def _fallback(db: Session, actor: Actor, trace_id: str, fb: AiFallback) -> Sugge
 
 
 def suggest(db: Session, actor: Actor, trace_id: str) -> SuggestionsResponse:
-    blocked = controls.preflight(db, actor.id, CREW)
-    if blocked is not None:
-        if blocked.code != "rate_limited":
-            controls.write_trace(
-                trace_id=trace_id, crew=CREW, user_id=actor.id, run=None, outcome="fallback",
-                fallback_code=blocked.code, task_id=TASK_ID,
-            )  # fmt: skip
-        return _fallback(db, actor, trace_id, blocked)
+    controls.free_connection(db)
+    res = controls.reserve(actor.id, CREW, TASK_ID, trace_id)
+    if isinstance(res, AiFallback):
+        return _fallback(db, actor, trace_id, res)
+    try:
+        return _suggest(db, actor, trace_id, res)
+    finally:
+        controls.finish(res)  # no-op unless an unexpected error left the reservation open
+
+
+def _suggest(
+    db: Session, actor: Actor, trace_id: str, res: controls.Reservation
+) -> SuggestionsResponse:
     try:
         ctx, person_ids, circle_ids = build_context(db, actor)
     except Exception:  # noqa: BLE001 - CR-001 fails closed: no model call on any error
         controls.log.exception("candidate assembly failed trace_id=%s", trace_id)
+        controls.release(res)
         return _fallback(db, actor, trace_id, controls.fallback("ai_unavailable"))
     input_ids = [*ctx.people, *ctx.circles]
     if not input_ids:
+        controls.release(res)
         return _fallback(db, actor, trace_id, controls.fallback("no_candidates"))
 
     def guard(result: SuggestionResult) -> Checked[list[SuggestionOut]]:
         return check_suggestions(result, ctx)
 
-    run = runtime.run_crew(TASK_ID, {"payload": render_payload(ctx)}, SuggestionResult, guard)
+    controls.free_connection(db)
+    res.called = True
+    run = runtime.run_crew(
+        TASK_ID, {"payload": render_payload(ctx)}, SuggestionResult, guard,
+        on_late=lambda cost, stats: controls.settle_late(res, cost, stats),
+    )  # fmt: skip
+    if run.failure == "busy":  # this process's queue is full: no call was made
+        controls.release(res)
+        return _fallback(db, actor, trace_id, controls.fallback("ai_unavailable"))
     controls.breaker.record(run.failure is None)
     if run.failure is not None:
         code = controls.failure_code(run)
         controls.write_trace(
             trace_id=trace_id, crew=CREW, user_id=actor.id, run=run, outcome="fallback",
-            fallback_code=code, input_ids=input_ids,
+            fallback_code=code, input_ids=input_ids, reservation=res,
         )  # fmt: skip
         return _fallback(db, actor, trace_id, controls.fallback(code))
 
@@ -211,10 +227,11 @@ def suggest(db: Session, actor: Actor, trace_id: str) -> SuggestionsResponse:
             )
         kept_ids.append(s.candidate_id)
     outcome = "ok" if items else "fallback"
+    controls.free_connection(db)
     controls.write_trace(
         trace_id=trace_id, crew=CREW, user_id=actor.id, run=run, outcome=outcome,
         fallback_code=None if items else "ai_unavailable", input_ids=input_ids,
-        output_ids=kept_ids, dropped=dropped,
+        output_ids=kept_ids, dropped=dropped, reservation=res,
     )  # fmt: skip
     if not items:  # every item was dropped: show the fallback, not an empty AI list
         return _fallback(db, actor, trace_id, controls.fallback("ai_unavailable"))

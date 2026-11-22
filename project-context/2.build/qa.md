@@ -1,14 +1,16 @@
 # QA — Peers & Circles (capstone MVP)
 
-QA epic by `@qa.eng` (`*qa`, with `*test-unit`, `*test-integration`, `*test-visual`, `*verify-flow`, `*log-defects`, `*future-work`). It verifies the current build against PRD v1.2 (Must do / Must not / Must prove), the acceptance criteria AC-001 to AC-023 in `system-description.md`, SAD §9 and the Control Register, and ux.md UX-001 to UX-023. AI quality (MP-003, MP-007, EC-001 to EC-014) is **not** judged here: it belongs to `*run-evals` → `evals.md`, the next step.
+QA epic by `@qa.eng` (`*qa`, with `*test-unit`, `*test-integration`, `*test-visual`, `*verify-flow`, `*log-defects`, `*future-work`). It verifies the current build against PRD v1.2 (Must do / Must not / Must prove), the acceptance criteria AC-001 to AC-023 in `system-description.md`, SAD §9 and the Control Register, and ux.md UX-001 to UX-023. AI quality (MP-003, MP-007, EC-001 to EC-014) is **not** judged here: it belongs to `*run-evals` → `evals.md`, which passed on 2026-11-22 (§7 rows cite it).
 
 ## 1. Verdict
 
-**Ready for Deliver from the QA gate, with the scoped known gaps in §8 and one open serious accessibility defect (QA-004) for `@frontend.eng`.** Every automated suite is green (re-run 2026-11-22 after the event-code hashing change and the spec sync). The end-to-end demo journey (MP-004 / AC-014) now has a scripted test and passed both in-process and through the real proxy, backend and Postgres, including one real model call. Every access and privacy boundary in MP-001 / MP-002 passed in the automated suite and in an independent black-box probe through the proxy. No defect blocks the demo.
+**Ready for Deliver from the QA gate, with the scoped known gaps in §8. No defect is open (QA-004 fixed 2026-11-22, §5.4).** Every automated suite is green (re-run 2026-11-22 after the event-code hashing change and the spec sync). The end-to-end demo journey (MP-004 / AC-014) now has a scripted test and passed both in-process and through the real proxy, backend and Postgres, including one real model call. Every access and privacy boundary in MP-001 / MP-002 passed in the automated suite and in an independent black-box probe through the proxy. No defect blocks the demo.
 
 **Follow-up 2026-11-22 (operator-approved).** QA-001 is **resolved**: the seeded code `CAFE42` now works when the seed and the server run with different `SESSION_SECRET`s, and a rotated code survives a restart with the secret unset (§5.5). QA-002 is **closed** by operator decision; QA-003 is **resolved** by the spec sync. A new automated accessibility scan (axe-core, WCAG 2.0/2.1 A and AA, 48 screen states × 3 viewports, §5.4) found **no critical violations and one serious one**: on Discover, while Suggest is running, the dimmed "Earlier results" cards fall to 3.91:1 text contrast (QA-004, `@frontend.eng`). It affects a transient waiting state only, so it does not block the demo, but it is a WCAG 1.4.3 failure and should be fixed before Deliver if time allows.
 
-Deliver still needs, outside this epic: `evals.md` (AC-015, MP-003, MP-007; `quality.require_evals`) and `security.md` (`security.require_security_assessment`).
+**Follow-up 2026-11-22 (operator decisions and approved doc sync).** QA-004 is **fixed**: `@frontend.eng` changed `discover.tsx` so earlier results keep full contrast inside a dashed frame, and the `KNOWN` allowlist in `tests/a11y.spec.ts` is empty. Re-verified by `npm run test:a11y`: 144 passed, 0 violations of any impact (§5.4). AC-015, MP-003 and MP-007 move from pending to **pass**, with `evals.md` as evidence (Sonnet 5.5 passed every gated criterion).
+
+Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_evals`). EV-001 to EV-003 are with `@backend.eng`, and a targeted eval re-run follows their fixes. `security.md` is required (`security.require_security_assessment`). Production `AI_SPEND_CAP_USD` will be 17 (evals.md OQ-E07, `@devops.eng`).
 
 ## 2. Test environment
 
@@ -35,7 +37,7 @@ Deliver still needs, outside this epic: `evals.md` (AC-015, MP-003, MP-007; `qua
 | Frontend lint / types | `npm run lint` / `npx tsc --noEmit` | passed / passed (includes `tests/a11y.spec.ts`) |
 | UI functional (mock) | `npm run test:ui` | **128 passed, 4 skipped**. Note: the first run of the day had 5 failures in `create-circle.spec.ts` (tablet) and took 24.7 min, right after the QA live `next dev` on :3200 was stopped; an immediate re-run with no change passed in 1.6 min. Recorded as an environment flake (slow dev-server compile), not reproduced; see Open Questions |
 | Visual regression (mock) | `npm run test:visual` | **33 passed**; no baseline written or changed |
-| Accessibility (mock) | `npm run test:a11y` (new script) | **144 passed** (48 states × 3 viewports); gate = no serious or critical violation; the one known serious finding (QA-004) is annotated, not failed |
+| Accessibility (mock) | `npm run test:a11y` (new script) | **144 passed** (48 states × 3 viewports); gate = no serious or critical violation; the one known serious finding (QA-004) is annotated, not failed. **QA-004 re-check (later on 2026-11-22):** 144 passed, 0 violations, `KNOWN` empty (§5.4) |
 | Live smoke (real stack) | `npm run test:live` (`LIVE_BASE_URL=http://localhost:3200`, seed and server on different `SESSION_SECRET`s) | **14 passed** first time, including #11 `CAFE42` |
 | QA-001 probe | scratchpad script through `:3200/api` | 6 / 6 checks as expected (§5.5) |
 
@@ -102,6 +104,8 @@ Screens (48 states): sign-in (code step, persona step); onboarding 1–4 and the
 | Moderate | 0 | — |
 | Minor | 0 | — |
 
+**QA-004 re-check (2026-11-22, after the `@frontend.eng` fix).** `discover.tsx` no longer uses `opacity-80`. The earlier results sit in a section with `aria-busy="true"` and a dashed border, at full text contrast. The `KNOWN` map in `tests/a11y.spec.ts` is empty. `PW_PORT=3150 npm run test:a11y`: **144 passed**, and the per-screen JSON shows **0 violations of any impact** on all 144 screen-viewport pairs, including `discover-slow` at 375, 768 and 1280. The first attempt had 138 passed and 6 failed at 375. All 6 failures were Playwright `ENOENT` errors writing trace files under `test-results/.playwright-artifacts-*` when the browser context closed, not axe findings. One unchanged re-run passed all 144. The 9 "needs review" items are unchanged in kind and still need a human check (G-02).
+
 **Needs review (axe "incomplete", not violations):** `color-contrast` could not be computed on 9 states because the text sits under or beside an overlapping layer: admin tabs at 375 (Event queue, Reports, Venues, Roles, Staff access log: the horizontally scrolling tab list), the facilitator picker and the Private: matching dialog and the *I was there* sheet (text over the sheet backdrop edge), and the rate-limited Discover banner at 375. Recommendation for `@frontend.eng` / `@ux.designer`: spot-check these by eye or with a contrast picker in the next ux-review pass; the token pairs involved already pass on plain surfaces.
 
 **What this does not cover:** screen readers, keyboard-only walks beyond Discover and create-circle, focus order inside sheets, zoom to 200% / reflow at 320 px, and the states that are not rendered in mock (G-03). An axe pass is not a human accessibility judgment.
@@ -130,7 +134,7 @@ Backend unit coverage of the same: `test_events.py::test_qa001_seeded_code_works
 
 ## 7. Traceability
 
-Status: **pass** = automated check passed in this run; **pending** = owned by a later gate; **partial** = a part is not covered, named in Notes.
+Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 / MP-007, in `evals.md`); **pending** = owned by a later gate; **partial** = a part is not covered, named in Notes.
 
 | ID | Requirement (short) | Evidence (this run) | Status | Notes |
 |----|---------------------|---------------------|--------|-------|
@@ -148,7 +152,7 @@ Status: **pass** = automated check passed in this run; **pending** = owned by a 
 | AC-012 | Unknown capacity reads "Unknown"; no booking | `test_ac012…`; `test_contract.py`; probe | partial | API null verified; the UI's `orUnknown` rendering is code-read, not asserted by a spec |
 | AC-013 | Follow-up counted once; "no report" ≠ "no catch-up" | `test_privacy.py`; journey | pass | |
 | AC-014 | Scripted MP-004 journey on seed | `test_e2e_journey.py`; proxy journey 21/21 | pass | New in this epic |
-| AC-015 | AI eval meets thresholds | — | pending | `*run-evals` → `evals.md` |
+| AC-015 | AI eval meets thresholds | `evals.md` §6.1 (EC-001 to EC-016, Sonnet 5.5) | pass | Moved from pending, operator-approved doc sync 2026-11-22. EV-001 to EV-003 fixes need a targeted re-run (`evals.md` §6.7) |
 | AC-016 | Onboarding ≤ 4 screens, skippable, consent off | `test_session_and_profile.py`; `ui.spec` UX-001; live #3 | pass | |
 | AC-017 | Draft saves nothing until accepted; raw text deleted | `test_ai.py` (stand-in); live #5 fallback branch | pass | Live draft branch not run here (integration ran it once) |
 | AC-018 | No faith or sensitive tag from free text | `test_ai.py`, `test_guardrails.py` | pass | Eval-gated by MP-007 / EC-006 |
@@ -159,11 +163,11 @@ Status: **pass** = automated check passed in this run; **pending** = owned by a 
 | AC-023 | Past-dated event goes through the queue | `test_events.py` | pass | Past-date banner UI not rendered |
 | MP-001 | Privacy and access tests pass | AC-001 to AC-006, AC-010, MN rows below | pass | |
 | MP-002 | Admin gate works and leaves a record | AC-006 rows; journey step 2 | pass | |
-| MP-003 | AI suggestion eval | — | pending | `evals.md` |
+| MP-003 | AI suggestion eval | `evals.md` §6.1 (EC-001, EC-003, EC-005 to EC-011, EC-013) | pass | Moved from pending, 2026-11-22 |
 | MP-004 | End-to-end journey | AC-014 | pass | |
 | MP-005 | Funnel metrics match hand counts | `test_mp005…`; journey (+1 first catch-up) | pass | |
 | MP-006 | No demand claim; data labelled synthetic | demo marker on every screen (ux-review M-008, visual baselines); metrics labelled synthetic (probe) | pass | |
-| MP-007 | Profile assistant eval | — | pending | `evals.md` |
+| MP-007 | Profile assistant eval | `evals.md` §6.1 (EC-002, EC-004, EC-006, EC-012, EC-014) | pass | Moved from pending, 2026-11-22. EC-004 is verbatim traceability (evals OQ-E03) |
 | MN-001 | No automatic directory entry | `test_session_and_profile.py`; journey (consent unchanged after reconnect) | pass | |
 | MN-002 | No contacts via request or acceptance | `test_privacy.py`; probe; journey | pass | |
 | MN-003 | AI has no write path | `test_ai.py` (row counts); journey; CR-008 zero tools | pass | |
@@ -185,19 +189,19 @@ Status: **pass** = automated check passed in this run; **pending** = owned by a 
 | EC-016 | Authorization suite | MN-011, AC-003, AC-006, AC-020 rows | pass | |
 | UX-001–UX-023 | ux.md acceptance | `frontend.md` §6 specs; this run's `test:ui` and `test:visual` | pass | UX-008 by review; UX-016 code reading only |
 
-**Accessibility and responsive** (from this run plus `ux-review.md`): role-based locators, keyboard-only Discover and create-circle paths, focus ring, token contrast and target sizes, no overflow at 375, all three viewports in every mock spec. **Automated scan (2026-11-22): passed with one known serious finding** (axe WCAG 2.0/2.1 A/AA over 48 states × 3 viewports; QA-004 open; 9 states need a human contrast check, §5.4). **Not tested**: screen readers, keyboard on other screens, 200% zoom / reflow, Safari and Firefox. A green visual run is not a human judgment pass; the baselines were accepted by the operator (ux-review §3b).
+**Accessibility and responsive** (from this run plus `ux-review.md`): role-based locators, keyboard-only Discover and create-circle paths, focus ring, token contrast and target sizes, no overflow at 375, all three viewports in every mock spec. **Automated scan (2026-11-22): passed, 0 violations after the QA-004 fix** (axe WCAG 2.0/2.1 A/AA over 48 states × 3 viewports; 9 states need a human contrast check, §5.4). **Not tested**: screen readers, keyboard on other screens, 200% zoom / reflow, Safari and Firefox. A green visual run is not a human judgment pass; the baselines were accepted by the operator (ux-review §3b).
 
 ## 8. Known gaps (scoped, not blocking the demo)
 
 | ID | Gap | Why acceptable for the demo | Owner |
 |----|-----|-----------------------------|-------|
-| G-01 | AI quality (MP-003, MP-007, EC-001 to EC-014) not measured here | Separate gate, next step | `@qa.eng` `*run-evals` |
-| G-02 | No screen reader pass; keyboard checked on two flows only; 200% zoom not checked; 9 axe "needs review" contrast items (§5.4). The automated axe scan is now covered (§5.4) | Axe finds no critical issue; the one serious issue is a transient waiting state (QA-004) | `@frontend.eng` / `@ux.designer` |
+| G-01 | AI quality (MP-003, MP-007, EC-001 to EC-014) not measured here | **Closed 2026-11-22**: measured in `evals.md`, all gated criteria pass | `@qa.eng` `*run-evals` |
+| G-02 | No screen reader pass; keyboard checked on two flows only; 200% zoom not checked; 9 axe "needs review" contrast items (§5.4). The automated axe scan is now covered (§5.4) | Axe finds no violation after the QA-004 fix | `@frontend.eng` / `@ux.designer` |
 | G-03 | UI states not rendered: wrong / expired / locked code messages beyond "didn't work", declined claim, event draft validation and past-date banner, venue editing, follow-up form, block and report sheets, revoke dialog, UX-016 409 toast | API behaviour behind each is tested; UI is low-risk reuse of shared components | `@frontend.eng` |
 | G-04 | Safari and Firefox not run; live runs at 1280 only | Mock suite covers all viewports; transport is browser-independent | `@devops.eng` pre-demo check |
-| G-05 | Real model path sampled once (1 suggestion); live assistant draft not run in this epic | Fallbacks are tested exhaustively; evals will run both crews | `@qa.eng` `*run-evals` |
+| G-05 | Real model path sampled once (1 suggestion); live assistant draft not run in this epic | **Closed 2026-11-22**: `evals.md` ran both crews (40 suggestions, 32 drafts on Sonnet) | `@qa.eng` `*run-evals` |
 | G-06 | CI runs no Playwright suite | Local runs green; CI job is Deliver scope | `@devops.eng` `*configure-cicd` |
-| G-07 | p95 latency not measured (one sample 4.8 s) | EC-011 / EC-012 are eval metrics | `@qa.eng` `*run-evals` |
+| G-07 | p95 latency not measured (one sample 4.8 s) | **Closed 2026-11-22**: `evals.md` EC-011 p95 11.5 s, EC-012 p95 3.8 s | `@qa.eng` `*run-evals` |
 | G-08 | Deployed environment not tested (none exists yet); SAD §9 asks the smoke journey against the deployed preview | Must be re-run on the deployed demo | `@devops.eng`, then `@qa.eng` re-run of `test:live` and the journey |
 
 ## 9. Defects
@@ -207,9 +211,9 @@ Status: **pass** = automated check passed in this run; **pending** = owned by a 
 | QA-001 | Medium (was demo-day risk) | **Seeded event codes depend on `SESSION_SECRET`.** `hash_event_code` signs with the session secret (`backend/app/security.py` `_sign`). If the seed runs with a different secret than the server, or `SESSION_SECRET` is unset (a random secret per process, backend.md Assumptions), the seed code `CAFE42` is refused with "That code didn't work…", and every code issued before a restart or secret rotation stops working. The *I was there* demo step then fails | Seed `peers_qa` with secret A; start the backend with secret B; enter `CAFE42` on Founders' Coffee Morning → 422. Reseeding with secret B → accepted (live #11 passed) | `@devops.eng` (runbook: set `SESSION_SECRET` once, run the seed with the same env, never rotate during the demo window; reseed or have the host rotate the code after any rotation). Optional `@backend.eng`: hash codes with a separate key, or say so in `.env.example` | **resolved 2026-11-22.** Fixed by `@backend.eng` (salted scrypt, no process secret, migration `0003`). Re-verified: seed secret A / server secret B, `CAFE42` accepted in `test:live` #11 and by API; a rotated code still works after a restart with `SESSION_SECRET` unset; wrong and rotated-away codes refused (§5.5). Runbook note for `@devops.eng`: after migrating an existing database to `0003`, old codes are switched off, so reseed or have hosts rotate |
 | QA-002 | Low | Admin sees *Join circle* / *Ask to join* on circle **cards** for circles they manage (the circle page is fixed, H-011) | Sign in as Ada → Circles | operator | **closed 2026-11-22.** Operator decision 2026-11-21: circle cards stay as they are for the admin (recorded in ux.md §2 and §5, 2026-11-22). Not a defect |
 | QA-003 | Low | Spec drift, not a code defect: SAD §2/§4 still say "reason ≤ 25 words"; the guardrail drops only > 35 (operator decision OQ-B01). PRD does not yet say facilitators are members (OQ-04) | — | `@system.arch`, `@product-mgr`, `@ux.designer` | **resolved 2026-11-22.** Confirmed in the working tree (uncommitted): SAD Model and Context Strategy, Production Shape and §2 `SuggestionResult` now say prompt target about 25 words, dropped over 35, never truncated (OQ-B01), and §4 records facilitators as members; PRD v1.2 §2 and OQ-04 say facilitators are members and only the admin creates circles; ux.md §6 reason length aligned (OQ-UX06 struck) and the H-011 admin line recorded. Each file carries a 2026-11-22 Audit entry |
-| QA-004 | **Serious** (WCAG 1.4.3, axe `color-contrast`) | On Discover, while Suggest is running, "Earlier results" are rendered inside `opacity-80` (`frontend/app/(app)/discover/discover.tsx` line 253), so muted card text drops to 3.91:1 and success text to 4.10:1 (needs 4.5:1). 38 nodes, all three viewports. The cards stay interactive, so this is not an inactive-component exception | Sign in as Mei → `/discover?mock_ai=slow` → Suggest people → wait 5 s → `npm run test:a11y` reports it on `discover-slow` (annotated as known) | `@frontend.eng` (suggested fix: drop the opacity, or dim with a non-contrast cue such as the existing "Earlier results" heading; then remove the `KNOWN` entry in `tests/a11y.spec.ts`; re-check visual baselines are unaffected, since no baseline covers the slow state) | open |
+| QA-004 | **Serious** (WCAG 1.4.3, axe `color-contrast`) | On Discover, while Suggest is running, "Earlier results" are rendered inside `opacity-80` (`frontend/app/(app)/discover/discover.tsx` line 253), so muted card text drops to 3.91:1 and success text to 4.10:1 (needs 4.5:1). 38 nodes, all three viewports. The cards stay interactive, so this is not an inactive-component exception | Sign in as Mei → `/discover?mock_ai=slow` → Suggest people → wait 5 s → `npm run test:a11y` reports it on `discover-slow` (annotated as known) | `@frontend.eng` (suggested fix: drop the opacity, or dim with a non-contrast cue such as the existing "Earlier results" heading; then remove the `KNOWN` entry in `tests/a11y.spec.ts`; re-check visual baselines are unaffected, since no baseline covers the slow state) | **fixed 2026-11-22.** `@frontend.eng` removed the opacity; earlier results keep full contrast and a dashed frame marks them (`discover.tsx`). `KNOWN` in `tests/a11y.spec.ts` is empty. Re-verified: `npm run test:a11y` 144 passed, 0 violations on every state including `discover-slow` at all three viewports |
 
-No critical defects; one serious accessibility defect (QA-004) open. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
+No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
 ## 10. Future work (non-MVP tests)
 
@@ -246,7 +250,8 @@ No critical defects; one serious accessibility defect (QA-004) open. Integration
 
 ## Open Questions
 
-- **QA-004**: fix before Deliver (recommended; small CSS change by `@frontend.eng`), or accept for the demo as a transient waiting state?
+- ~~**QA-004**: fix before Deliver or accept?~~ **Resolved 2026-11-22**: fixed by `@frontend.eng` and re-verified.
+- EV-001 to EV-003 (`evals.md`) are with `@backend.eng`. Once fixed, re-run the backend suite and the targeted eval (`evals.md` §6.7). EV-003 also goes to `@security.eng` for CR-007.
 - Should `@devops.eng` add `npm run test:a11y` as its own CI job next to the visual-regression job (G-06)?
 - The `test:ui` flake on the first run of 2026-11-22 (5 tablet failures in `create-circle.spec.ts`, 24.7 min) did not reproduce; if it recurs, `@frontend.eng` should look at dev-server compile time under load rather than the specs.
 - Uncommitted QA files for the operator to commit or not: `backend/tests/test_e2e_journey.py`, `frontend/tests/a11y.spec.ts`, `frontend/package.json` / `package-lock.json` (`@axe-core/playwright` 4.14.0, `test:a11y` script), this `qa.md`.
@@ -267,3 +272,7 @@ No critical defects; one serious accessibility defect (QA-004) open. Integration
 - Model calls: **0** (`ANTHROPIC_API_KEY` empty for the QA backend; AI paths returned fallbacks). Spend: US$0.
 - Prompt Trace: not applicable; no prompt was authored or changed.
 - Spec files read to confirm QA-003: `project-context/1.define/prd.md`, `sad.md`, `ux.md` (working tree, uncommitted); not edited.
+- 2026-11-22T15:03Z — persona: `qa-eng` — action: record operator decisions and the approved doc sync, with a QA-004 re-check (`*qa` accessibility re-run) — output: `project-context/2.build/qa.md` — runtime resolved: `crewai` — `project.mode`: greenfield.
+  - Edits: verdict and Deliver-gate paragraph; §3 a11y row; §5.4 QA-004 re-check; §7 AC-015, MP-003 and MP-007 from pending to pass (evidence `evals.md` §6.1); §7 accessibility line; §8 G-01, G-05 and G-07 closed, G-02 updated; §9 QA-004 fixed; Open Questions (QA-004 resolved; EV-001 to EV-003 routing added).
+  - Command: `PW_PORT=3150 npm run test:a11y` (mock API, `next dev` on :3150). Run 1: 138 passed and 6 failed on Playwright trace-file `ENOENT` at context close. Run 2, unchanged: 144 passed, 0 axe violations. The operator's :3000 app (still listening afterwards), :8000 backend and `peers` database were not stopped, rebuilt or touched.
+  - Model calls: 0. Spend: US$0. No application code, test, baseline or dependency changed. Nothing committed. Written with a temp file then rename (Python step) and exact-string edits.

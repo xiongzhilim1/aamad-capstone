@@ -205,7 +205,8 @@ def spend_usd(db: Session) -> Decimal:
 
 def ai_health(db: Session) -> AiHealth:
     """Built from trace metadata only; never touches profile content (SAD Production Shape)."""
-    traces = db.scalars(select(ModelTrace)).all()
+    # In-flight reservations are left out of the rates; their reserved cost is in `spent`.
+    traces = db.scalars(select(ModelTrace).where(ModelTrace.outcome != "pending")).all()
     attempted = [t for t in traces if t.model_calls > 0]
     total = len(traces)
     latencies = sorted(t.latency_ms for t in attempted)

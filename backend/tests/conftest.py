@@ -124,8 +124,10 @@ def fake_crew(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[dict[str, A
     ) -> list[dict[str, Any]]:
         calls: list[dict[str, Any]] = []
 
-        def run(task_id: str, inputs: dict[str, str], output_model: type, guard: Any) -> CrewRun:
-            calls.append({"task_id": task_id, "inputs": inputs})
+        def run(
+            task_id: str, inputs: dict[str, str], output_model: type, guard: Any, **kw: Any
+        ) -> CrewRun:
+            calls.append({"task_id": task_id, "inputs": inputs, **kw})
             stats = CallStats(
                 model_calls=1, stop_reason="end_turn", input_tokens=100, output_tokens=50
             )
