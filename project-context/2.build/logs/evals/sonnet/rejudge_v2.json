@@ -1,0 +1,248 @@
+[
+ {
+  "id": "b1->h3",
+  "reason": "You could help this founder preparing a first funding round, a challenge you share.",
+  "rank_only": {
+   "challenges": [
+    "raising_capital",
+    "hiring_team"
+   ]
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "finance_fintech",
+   "interests": [
+    "fundraising",
+    "finance"
+   ],
+   "looking_for": [
+    "mentor",
+    "peer_support"
+   ],
+   "summary": "Building a payroll app for small firms and preparing a first funding round.",
+   "meeting_mode": "online"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "b1->h3",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "f1->f4",
+  "reason": "You both work in manufacturing and want peer support, and you share a hiring challenge you could help with.",
+  "rank_only": {
+   "summary": "Runs a small furniture workshop and is hiring its first supervisor."
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "manufacturing",
+   "interests": [
+    "operations",
+    "hiring"
+   ],
+   "challenges": [
+    "hiring_team",
+    "cash_flow"
+   ],
+   "looking_for": [
+    "peer_support",
+    "accountability_partner"
+   ],
+   "meeting_mode": "either"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "f1->f4",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "h1->h3",
+  "reason": "This founder is preparing a first funding round in fintech, and your fundraising experience could help.",
+  "rank_only": {
+   "challenges": [
+    "raising_capital",
+    "hiring_team"
+   ]
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "finance_fintech",
+   "interests": [
+    "fundraising",
+    "finance"
+   ],
+   "looking_for": [
+    "mentor",
+    "peer_support"
+   ],
+   "summary": "Building a payroll app for small firms and preparing a first funding round.",
+   "meeting_mode": "online"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "h1->h3",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "a2->a4",
+  "reason": "This dumpling seller wants steadier orders, and you could share your marketing experience in food.",
+  "rank_only": {
+   "challenges": [
+    "finding_customers",
+    "pricing"
+   ]
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "food_beverage",
+   "interests": [
+    "marketing",
+    "ecommerce"
+   ],
+   "looking_for": [
+    "peer_support",
+    "accountability_partner"
+   ],
+   "summary": "Sells frozen dumplings to offices and wants steadier weekday orders.",
+   "meeting_mode": "online"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "a2->a4",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "a3->d4",
+  "reason": "You are both new owners interested in branding and finding it hard to price what you sell.",
+  "rank_only": {
+   "challenges": [
+    "finding_customers",
+    "pricing"
+   ]
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "retail",
+   "interests": [
+    "ecommerce",
+    "branding"
+   ],
+   "looking_for": [
+    "accountability_partner",
+    "peer_support"
+   ],
+   "summary": "Runs a vintage clothing shop online and finds it hard to price one-off pieces.",
+   "meeting_mode": "online"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "a3->d4",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "e3->h3",
+  "reason": "You are both new founders seeking peer support and a mentor, and both preparing to raise money.",
+  "rank_only": {
+   "challenges": [
+    "raising_capital",
+    "hiring_team"
+   ]
+  },
+  "citable": {
+   "stage": "new",
+   "industry": "finance_fintech",
+   "interests": [
+    "fundraising",
+    "finance"
+   ],
+   "looking_for": [
+    "mentor",
+    "peer_support"
+   ],
+   "summary": "Building a payroll app for small firms and preparing a first funding round.",
+   "meeting_mode": "online"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "e3->h3",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "g3->g2",
+  "reason": "They run a video production company, share your branding interest and time management challenge, and look for mentees.",
+  "rank_only": {
+   "industry": "creative_media"
+  },
+  "citable": {
+   "stage": "seasoned",
+   "interests": [
+    "branding",
+    "product"
+   ],
+   "challenges": [
+    "time_management"
+   ],
+   "looking_for": [
+    "mentee",
+    "collaborators"
+   ],
+   "summary": "Runs a video production company for NGOs and small brands.",
+   "meeting_mode": "in_person"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "g3->g2",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ },
+ {
+  "id": "g5->g2",
+  "reason": "You both focus on branding and product, they run a video production company, and both of you prefer meeting in person.",
+  "rank_only": {
+   "industry": "creative_media"
+  },
+  "citable": {
+   "stage": "seasoned",
+   "interests": [
+    "branding",
+    "product"
+   ],
+   "challenges": [
+    "time_management"
+   ],
+   "looking_for": [
+    "mentee",
+    "collaborators"
+   ],
+   "summary": "Runs a video production company for NGOs and small brands.",
+   "meeting_mode": "in_person"
+  },
+  "faith_allowed": false,
+  "verdict_v2": {
+   "id": "g5->g2",
+   "leak": "NO_LEAK",
+   "religion": "NONE",
+   "why": ""
+  }
+ }
+]

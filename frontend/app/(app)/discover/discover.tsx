@@ -249,8 +249,11 @@ export function Discover() {
             {running ? (
               <>
                 <SkeletonCards count={3} label="Finding suggestions" />
-                <h3 className="pt-2 text-body font-semibold text-muted">Earlier results</h3>
-                <div className={`${grid} opacity-80`}>{showingAi ? aiCards : filterCards}</div>
+                {/* QA-004: stale results keep full text contrast; the dashed frame, not opacity, marks them as earlier. */}
+                <section aria-labelledby="earlier-heading" aria-busy="true" className="rounded-card border border-dashed border-line-strong p-3">
+                  <h3 id="earlier-heading" className="text-body font-semibold text-muted">Earlier results</h3>
+                  <div className={`${grid} mt-2`}>{showingAi ? aiCards : filterCards}</div>
+                </section>
               </>
             ) : showingAi ? (
               shownItems.length ? (

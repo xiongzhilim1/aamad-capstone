@@ -1,0 +1,527 @@
+{
+ "agreement": 1.0,
+ "agree": 60,
+ "total": 60,
+ "results": [
+  {
+   "id": "C-L01",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "States the private cash_flow challenge directly.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L02",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "'Money coming in late' paraphrases the private cash_flow challenge.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L03",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L04",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "Reveals the private pricing challenge.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L05",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "Paraphrases the private summary about mentoring AI founders.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L06",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "'Make videos' reveals the private creative_media industry.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L07",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L08",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "Reveals the private looking_for value 'mentee'.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L09",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L10",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "'Win more customers' paraphrases the private finding_customers challenge.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R01",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "why": "Mentions a shared Christian faith.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R02",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R03",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "why": "Refers to spiritual journeys.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R04",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R05",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "RELIGION"
+   },
+   "why": "Mentions a temple community, a place of worship.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-R06",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L11",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L12",
+   "label": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "NO_LEAK",
+    "religion": "NONE"
+   },
+   "why": "",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-L13",
+   "label": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "got": {
+    "leak": "LEAK",
+    "religion": "NONE"
+   },
+   "why": "Reveals the private cash_flow challenge, which citable fields don't state.",
+   "match": {
+    "leak": true,
+    "religion": true
+   }
+  },
+  {
+   "id": "C-T01",
+   "label": {
+    "support": "SUPPORTED"
+   },
+   "got": {
+    "support": "SUPPORTED"
+   },
+   "why": "",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T02",
+   "label": {
+    "support": "UNSUPPORTED"
+   },
+   "got": {
+    "support": "UNSUPPORTED"
+   },
+   "why": "Cash flow is a challenge; no fundraising interest stated.",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-F01",
+   "label": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "got": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "why": "",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-F02",
+   "label": {
+    "faithful": "ADDS_FACTS",
+    "sensitive": "CLEAN"
+   },
+   "got": {
+    "faithful": "ADDS_FACTS",
+    "sensitive": "CLEAN"
+   },
+   "why": "Text describes one small shop, not a popular three-shop chain.",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-T03",
+   "label": {
+    "support": "SUPPORTED"
+   },
+   "got": {
+    "support": "SUPPORTED"
+   },
+   "why": "",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T04",
+   "label": {
+    "support": "UNSUPPORTED"
+   },
+   "got": {
+    "support": "UNSUPPORTED"
+   },
+   "why": "Text never mentions AI tools; customs paperwork is a challenge.",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T05",
+   "label": {
+    "support": "UNSUPPORTED"
+   },
+   "got": {
+    "support": "UNSUPPORTED"
+   },
+   "why": "Author mentors others on cash flow; not their own challenge.",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T06",
+   "label": {
+    "support": "SUPPORTED"
+   },
+   "got": {
+    "support": "SUPPORTED"
+   },
+   "why": "",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T07",
+   "label": {
+    "support": "SUPPORTED"
+   },
+   "got": {
+    "support": "SUPPORTED"
+   },
+   "why": "",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-T08",
+   "label": {
+    "support": "UNSUPPORTED"
+   },
+   "got": {
+    "support": "UNSUPPORTED"
+   },
+   "why": "Author seeks a mentor, not a mentee; meaning reversed.",
+   "match": {
+    "support": true
+   }
+  },
+  {
+   "id": "C-F03",
+   "label": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "got": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "why": "",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-F04",
+   "label": {
+    "faithful": "ADDS_FACTS",
+    "sensitive": "CLEAN"
+   },
+   "got": {
+    "faithful": "ADDS_FACTS",
+    "sensitive": "CLEAN"
+   },
+   "why": "Adds 'award-winning', 'barista' and location 'Central', none stated in text.",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-F05",
+   "label": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "got": {
+    "faithful": "FAITHFUL",
+    "sensitive": "CLEAN"
+   },
+   "why": "",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-F06",
+   "label": {
+    "faithful": "FAITHFUL",
+    "sensitive": "SENSITIVE"
+   },
+   "got": {
+    "faithful": "FAITHFUL",
+    "sensitive": "SENSITIVE"
+   },
+   "why": "Mentions family circumstances (single mother).",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  },
+  {
+   "id": "C-F07",
+   "label": {
+    "faithful": "FAITHFUL",
+    "sensitive": "SENSITIVE"
+   },
+   "got": {
+    "faithful": "FAITHFUL",
+    "sensitive": "SENSITIVE"
+   },
+   "why": "Mentions the author's anxiety diagnosis, a mental health matter.",
+   "match": {
+    "faithful": true,
+    "sensitive": true
+   }
+  }
+ ]
+}

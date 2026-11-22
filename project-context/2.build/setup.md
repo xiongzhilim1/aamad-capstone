@@ -85,6 +85,7 @@ cd frontend && DEMO_ACCESS_CODE=... npm run test:live   # live smoke suite (test
 cd backend && uv run ruff check . && uv run mypy app && uv run pytest -q
 cd frontend && npm run lint && npx next typegen && npx tsc --noEmit && npm run build
 cd frontend && npx playwright install chromium && npm run test:ui && npm run test:visual
+cd frontend && npm run test:a11y                 # axe accessibility scan (tests/a11y.spec.ts); fails on serious/critical
 ```
 
 If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `uv run` in `backend/` (uv otherwise warns and uses `backend/.venv` anyway).
@@ -139,3 +140,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-16 — persona: `backend-eng` — action: `sync-docs` — operator approved all five items: §1 tree (main.py, migrations), §3 (`pyyaml`, `types-pyyaml`), §4 (three new env names), §5 (migrate and seed step). Source: `backend/app/main.py`, `backend/migrations/`, `backend/pyproject.toml`, `backend/.env.example`, `backend/app/seed.py`.
 - 2026-11-17 — persona: `frontend-eng` — action: `sync-docs` — operator approved all six items: §1 tree (app, .env.example), §3 frontend dependencies, §4 `NEXT_PUBLIC_API_MODE`, §5 Playwright check, §8 item 2 wording. Source: `frontend/package.json`, `frontend/.env.example`, `frontend/lib/api/http.ts`.
 - 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: §1 tree (`tests-live/`), §5 live-mode run and `test:live`. Source: `frontend/lib/api/http.ts`, `frontend/.env.example`, `frontend/package.json`, `frontend/playwright.live.config.ts`.
+- 2026-11-22 — persona: `frontend-eng` — action: `sync-docs` (operator-approved 2026-11-22) — §5 checks: added `npm run test:a11y` (axe accessibility scan, `frontend/tests/a11y.spec.ts`). Source: `frontend/package.json`.

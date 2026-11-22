@@ -22,8 +22,6 @@ const OUT = join(__dirname, "..", "test-results", "a11y");
  * not failed, so the gate stays meaningful for every other screen. Remove the entry once fixed.
  */
 const KNOWN: Record<string, { rules: string[]; defect: string }> = {
-  // Earlier results are dimmed with opacity-80 while Suggest runs: muted text drops to 3.91:1.
-  "discover-slow": { rules: ["color-contrast"], defect: "QA-004" },
 };
 
 type Act = (p: Page) => Promise<void>;
