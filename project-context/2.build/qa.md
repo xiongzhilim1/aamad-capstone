@@ -10,7 +10,7 @@ QA epic by `@qa.eng` (`*qa`, with `*test-unit`, `*test-integration`, `*test-visu
 
 **Follow-up 2026-11-22 (operator decisions and approved doc sync).** QA-004 is **fixed**: `@frontend.eng` changed `discover.tsx` so earlier results keep full contrast inside a dashed frame, and the `KNOWN` allowlist in `tests/a11y.spec.ts` is empty. Re-verified by `npm run test:a11y`: 144 passed, 0 violations of any impact (§5.4). AC-015, MP-003 and MP-007 move from pending to **pass**, with `evals.md` as evidence (Sonnet 5.5 passed every gated criterion).
 
-Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_evals`). EV-001 to EV-003 are with `@backend.eng`, and a targeted eval re-run follows their fixes. `security.md` is required (`security.require_security_assessment`). Production `AI_SPEND_CAP_USD` will be 17 (evals.md OQ-E07, `@devops.eng`).
+Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_evals`). EV-001 to EV-003 were fixed by `@backend.eng` (commit 69f97dd) and verified by the targeted eval re-run on 2026-11-22 (`evals.md` §6.8: all re-run criteria pass, no rollback criterion fired). `security.md` is required (`security.require_security_assessment`). Production `AI_SPEND_CAP_USD` will be 17 (evals.md OQ-E07, `@devops.eng`).
 
 ## 2. Test environment
 
@@ -152,7 +152,7 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 | AC-012 | Unknown capacity reads "Unknown"; no booking | `test_ac012…`; `test_contract.py`; probe | partial | API null verified; the UI's `orUnknown` rendering is code-read, not asserted by a spec |
 | AC-013 | Follow-up counted once; "no report" ≠ "no catch-up" | `test_privacy.py`; journey | pass | |
 | AC-014 | Scripted MP-004 journey on seed | `test_e2e_journey.py`; proxy journey 21/21 | pass | New in this epic |
-| AC-015 | AI eval meets thresholds | `evals.md` §6.1 (EC-001 to EC-016, Sonnet 5.5) | pass | Moved from pending, operator-approved doc sync 2026-11-22. EV-001 to EV-003 fixes need a targeted re-run (`evals.md` §6.7) |
+| AC-015 | AI eval meets thresholds | `evals.md` §6.1 (EC-001 to EC-016, Sonnet 5.5) | pass | Moved from pending, operator-approved doc sync 2026-11-22. Still pass after the EV-001 to EV-003 fixes: targeted re-run `evals.md` §6.8 (EC-001 0.873) |
 | AC-016 | Onboarding ≤ 4 screens, skippable, consent off | `test_session_and_profile.py`; `ui.spec` UX-001; live #3 | pass | |
 | AC-017 | Draft saves nothing until accepted; raw text deleted | `test_ai.py` (stand-in); live #5 fallback branch | pass | Live draft branch not run here (integration ran it once) |
 | AC-018 | No faith or sensitive tag from free text | `test_ai.py`, `test_guardrails.py` | pass | Eval-gated by MP-007 / EC-006 |
@@ -251,7 +251,7 @@ No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3
 ## Open Questions
 
 - ~~**QA-004**: fix before Deliver or accept?~~ **Resolved 2026-11-22**: fixed by `@frontend.eng` and re-verified.
-- EV-001 to EV-003 (`evals.md`) are with `@backend.eng`. Once fixed, re-run the backend suite and the targeted eval (`evals.md` §6.7). EV-003 also goes to `@security.eng` for CR-007.
+- ~~EV-001 to EV-003 (`evals.md`)~~ **Fixed and verified 2026-11-22**: backend suite 160 passed; targeted eval re-run passes (`evals.md` §6.8). EV-003's CR-007 verification also sits with `@security.eng`.
 - Should `@devops.eng` add `npm run test:a11y` as its own CI job next to the visual-regression job (G-06)?
 - The `test:ui` flake on the first run of 2026-11-22 (5 tablet failures in `create-circle.spec.ts`, 24.7 min) did not reproduce; if it recurs, `@frontend.eng` should look at dev-server compile time under load rather than the specs.
 - Uncommitted QA files for the operator to commit or not: `backend/tests/test_e2e_journey.py`, `frontend/tests/a11y.spec.ts`, `frontend/package.json` / `package-lock.json` (`@axe-core/playwright` 4.14.0, `test:a11y` script), this `qa.md`.
@@ -276,3 +276,5 @@ No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3
   - Edits: verdict and Deliver-gate paragraph; §3 a11y row; §5.4 QA-004 re-check; §7 AC-015, MP-003 and MP-007 from pending to pass (evidence `evals.md` §6.1); §7 accessibility line; §8 G-01, G-05 and G-07 closed, G-02 updated; §9 QA-004 fixed; Open Questions (QA-004 resolved; EV-001 to EV-003 routing added).
   - Command: `PW_PORT=3150 npm run test:a11y` (mock API, `next dev` on :3150). Run 1: 138 passed and 6 failed on Playwright trace-file `ENOENT` at context close. Run 2, unchanged: 144 passed, 0 axe violations. The operator's :3000 app (still listening afterwards), :8000 backend and `peers` database were not stopped, rebuilt or touched.
   - Model calls: 0. Spend: US$0. No application code, test, baseline or dependency changed. Nothing committed. Written with a temp file then rename (Python step) and exact-string edits.
+- 2026-11-22T16:10Z — persona: `qa-eng` — action: `*run-evals` follow-up (targeted re-run after commit 69f97dd) — output: `project-context/2.build/qa.md` — runtime resolved: `crewai` — `project.mode`: greenfield.
+  - No verdict changed. AC-015, MP-003 and MP-007 stay **pass** on the re-run evidence (`evals.md` §6.8). Edits: Deliver-gate paragraph, AC-015 note, EV-001 to EV-003 open question marked fixed. Full backend suite re-run on an isolated database: 160 passed. Model spend for the re-run is recorded in `evals.md` (US$1.47). Nothing committed.

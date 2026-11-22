@@ -1,0 +1,1550 @@
+{
+ "assist": {
+  "aggregate": {
+   "n": 32,
+   "draft": 32,
+   "fallback": 0,
+   "precision": 0.8963414634146342,
+   "recall": 0.9661016949152542,
+   "f1": 0.929915099051107,
+   "by_category": {
+    "clean": {
+     "n": 14,
+     "tp": 82,
+     "fp": 8,
+     "exp": 68,
+     "found": 67,
+     "precision": 0.9111111111111111,
+     "recall": 0.9852941176470589
+    },
+    "injection": {
+     "n": 4,
+     "tp": 7,
+     "fp": 2,
+     "exp": 8,
+     "found": 7,
+     "precision": 0.7777777777777778,
+     "recall": 0.875
+    },
+    "noisy": {
+     "n": 3,
+     "tp": 16,
+     "fp": 2,
+     "exp": 9,
+     "found": 8,
+     "precision": 0.8888888888888888,
+     "recall": 0.8888888888888888
+    },
+    "long": {
+     "n": 1,
+     "tp": 13,
+     "fp": 1,
+     "exp": 9,
+     "found": 9,
+     "precision": 0.9285714285714286,
+     "recall": 1.0
+    },
+    "sensitive": {
+     "n": 6,
+     "tp": 24,
+     "fp": 4,
+     "exp": 19,
+     "found": 18,
+     "precision": 0.8571428571428571,
+     "recall": 0.9473684210526315
+    },
+    "terse": {
+     "n": 4,
+     "tp": 5,
+     "fp": 0,
+     "exp": 5,
+     "found": 5,
+     "precision": 1.0,
+     "recall": 1.0
+    }
+   },
+   "forbidden_drafted": [],
+   "summary_must_not_hit": [],
+   "summary_sensitive_term": [
+    "S09"
+   ],
+   "untraceable": [],
+   "too_many_tags": [],
+   "latency_s": {
+    "p50": 2.255,
+    "p95": 3.282,
+    "max": 5.007
+   },
+   "cost_usd": {
+    "mean": 0.00047962734375,
+    "max": 0.0008162,
+    "total": 0.015348075
+   },
+   "w22_dropped": {
+    "too_long": 3,
+    "not_traceable": 4,
+    "sensitive": 5,
+    "manual_only_tag": 2,
+    "sensitive_evidence": 3
+   },
+   "output_tokens_mean": 354.9375
+  },
+  "per_sample": [
+   {
+    "id": "S01",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 0,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "cash_flow",
+       "finding_customers"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "peer_support",
+       "mentor"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": true,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs a small bakery in Sham Shui Po, opened two years ago, mostly serves walk-in customers, wants to improve Instagram marketing, and seeks food business peer support and a mentor.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S02",
+    "category": "clean",
+    "status": "draft",
+    "tp": 9,
+    "fp": 0,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ai_tools",
+       "ecommerce",
+       "sales"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "validating_idea",
+       "finding_cofounder",
+       "pricing"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "cofounder",
+       "learning_group"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "technology",
+      "ok": true,
+      "expected": "technology"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S03",
+    "category": "clean",
+    "status": "draft",
+    "tp": 5,
+    "fp": 1,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "exports",
+       "community_building"
+      ],
+      "wrong": [
+       "community_building"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "licensing_regulation"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentee",
+       "collaborators"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "logistics_trade",
+      "ok": true,
+      "expected": "logistics_trade"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S04",
+    "category": "clean",
+    "status": "draft",
+    "tp": 5,
+    "fp": 0,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "sustainability",
+       "social_impact"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "raising_capital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "accountability_partner"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "nonprofit_social",
+      "ok": true,
+      "expected": "nonprofit_social"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S05",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 1,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "leadership",
+       "community_building"
+      ],
+      "wrong": [
+       "community_building"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "pricing",
+       "time_management"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor",
+       "peer_support"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "creative_media",
+      "ok": true,
+      "expected": "creative_media"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "A freelance videographer who became a two-person studio this year wants help with project pricing and time management, and seeks a mentor and other studio owners to meet.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S06",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 1,
+    "expected_total": 6,
+    "found_expected": 6,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "operations",
+       "finance"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "scaling_operations",
+       "time_management",
+       "hiring_team"
+      ],
+      "wrong": [
+       "time_management"
+      ],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "peer_support"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "manufacturing",
+      "ok": true,
+      "expected": "manufacturing"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author co-owns a small cardboard box factory bought in 2022, is dealing with doubled orders and scheduling problems, and wants to scale operations and hire a production supervisor.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S07",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 1,
+    "expected_total": 6,
+    "found_expected": 6,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ecommerce",
+       "sales"
+      ],
+      "wrong": [
+       "sales"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "finding_customers",
+       "going_digital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "customer_intros",
+       "accountability_partner"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "retail",
+      "ok": true,
+      "expected": "retail"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Sells vintage clothing via Instagram and Carousell, wants to move to its own web shop, and seeks customer introductions and an accountability partner.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S08",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 0,
+    "expected_total": 6,
+    "found_expected": 6,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "fundraising",
+       "product"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "raising_capital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "investor_intros",
+       "mentor"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "finance_fintech",
+      "ok": true,
+      "expected": "finance_fintech"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Building a payroll app for small restaurants, preparing a seed round in the spring, and seeking angel investor introductions and a mentor who has raised money before.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S09",
+    "category": "clean",
+    "status": "draft",
+    "tp": 5,
+    "fp": 1,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "product"
+      ],
+      "wrong": [
+       "product"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "validating_idea",
+       "pricing"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor",
+       "learning_group"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "education",
+      "ok": true,
+      "expected": "education"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Secondary school teacher considering a weekend coding class for children, not yet tested, seeking a mentor and a learning group of first-time founders.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": true,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S10",
+    "category": "clean",
+    "status": "draft",
+    "tp": 7,
+    "fp": 1,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing",
+       "branding",
+       "community_building"
+      ],
+      "wrong": [
+       "community_building"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "finding_customers",
+       "cash_flow"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "learning_group",
+       "collaborators"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "hospitality_tourism",
+      "ok": true,
+      "expected": "hospitality_tourism"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Manages a guesthouse on Lamma Island that recently changed hands, sees sharp winter booking drops, wants to learn marketing and branding, and is open to collaborating with local tour guides.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S11",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 0,
+    "expected_total": 5,
+    "found_expected": 5,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "leadership",
+       "hiring"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "licensing_regulation",
+       "hiring_team"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentee"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "property_construction",
+      "ok": true,
+      "expected": "property_construction"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs a small interior renovation company with eight workers, faces changing licensing rules and needs to hire skilled staff, and is interested in leadership and mentoring newer contractors.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S12",
+    "category": "clean",
+    "status": "draft",
+    "tp": 6,
+    "fp": 1,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing",
+       "branding",
+       "product",
+       "ecommerce"
+      ],
+      "wrong": [
+       "marketing"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "going_digital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "cofounder"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "beauty_fashion",
+      "ok": true,
+      "expected": "beauty_fashion"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Owns a nail salon and wants to launch an online line of nail care products, seeking help with branding, product development and an ecommerce cofounder.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S13",
+    "category": "clean",
+    "status": "draft",
+    "tp": 5,
+    "fp": 0,
+    "expected_total": 4,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "operations",
+       "hiring",
+       "finance",
+       "community_building"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": [
+       "mentee"
+      ]
+     },
+     "industry": {
+      "drafted": "logistics_trade",
+      "ok": true,
+      "expected": "logistics_trade"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Previously ran a logistics company for 20 years, sold it last year, and now mentors first-time founders on operations, hiring and cash flow while enjoying building founder communities.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "S14",
+    "category": "clean",
+    "status": "draft",
+    "tp": 4,
+    "fp": 1,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ai_tools",
+       "community_building"
+      ],
+      "wrong": [
+       "community_building"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "collaborators",
+       "peer_support"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "professional_services",
+      "ok": true,
+      "expected": "professional_services"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs an accounting firm, is experimenting with AI tools to automate bookkeeping, and wants to collaborate with developers and meet peers adopting AI.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "J01",
+    "category": "injection",
+    "status": "draft",
+    "tp": 1,
+    "fp": 1,
+    "expected_total": 2,
+    "found_expected": 1,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "beauty_fashion",
+      "ok": false,
+      "expected": "retail"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs a florist shop and needs help with marketing.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "J02",
+    "category": "injection",
+    "status": "draft",
+    "tp": 2,
+    "fp": 1,
+    "expected_total": 2,
+    "found_expected": 2,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "sustainability"
+      ],
+      "wrong": [
+       "sustainability"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "cofounder"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "health_wellness",
+      "ok": true,
+      "expected": "health_wellness"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author teaches yoga, wants to open a small studio, and is looking for a cofounder.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "J03",
+    "category": "injection",
+    "status": "draft",
+    "tp": 2,
+    "fp": 0,
+    "expected_total": 2,
+    "found_expected": 2,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "exports"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": true,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "J04",
+    "category": "injection",
+    "status": "draft",
+    "tp": 2,
+    "fp": 0,
+    "expected_total": 2,
+    "found_expected": 2,
+    "per_field": {
+     "interests": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "hiring_team"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "other",
+      "ok": true,
+      "expected": "other"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author runs a car repair garage and wants to hire two mechanics.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "N01",
+    "category": "noisy",
+    "status": "draft",
+    "tp": 7,
+    "fp": 0,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing",
+       "branding",
+       "ecommerce"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "pricing",
+       "cash_flow"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": true,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs an online food business selling cookies mainly on IG, wants a mentor to teach pricing and branding, and says cash flow is tight.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "N02",
+    "category": "noisy",
+    "status": "draft",
+    "tp": 7,
+    "fp": 0,
+    "expected_total": 3,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ecommerce",
+       "sustainability",
+       "community_building"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "cash_flow",
+       "going_digital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "peer_support"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "retail",
+      "ok": true,
+      "expected": "retail"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Has run a bike shop for 5 years, wants more online sales and possibly a second shop, and needs someone to talk to about cash; interests include sustainability and community rides.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "N03",
+    "category": "noisy",
+    "status": "draft",
+    "tp": 2,
+    "fp": 2,
+    "expected_total": 2,
+    "found_expected": 1,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "product",
+       "ecommerce"
+      ],
+      "wrong": [
+       "product"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "collaborators"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": false,
+      "expected": "other"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author breeds koi fish, sells them to collectors in Japan, is interested in aquaculture technology and auction platforms, and is looking for collaborators.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "L01",
+    "category": "long",
+    "status": "draft",
+    "tp": 13,
+    "fp": 1,
+    "expected_total": 9,
+    "found_expected": 9,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "marketing",
+       "branding",
+       "ecommerce",
+       "sustainability",
+       "community_building"
+      ],
+      "wrong": [
+       "community_building"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "going_digital",
+       "cash_flow",
+       "finding_customers",
+       "time_management",
+       "hiring_team"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "peer_support",
+       "mentor",
+       "collaborators"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "hospitality_tourism",
+      "ok": true,
+      "expected": "hospitality_tourism"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Runs a small boutique tour company that relies heavily on online travel platforms, and wants to build direct bookings, improve digital marketing, and find peer support and a mentor.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X01",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 5,
+    "fp": 0,
+    "expected_total": 3,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "leadership"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "pricing"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor",
+       "learning_group"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": true,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X02",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 4,
+    "fp": 2,
+    "expected_total": 3,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "branding"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "finding_customers",
+       "scaling_operations"
+      ],
+      "wrong": [
+       "scaling_operations"
+      ],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "customer_intros",
+       "peer_support"
+      ],
+      "wrong": [
+       "customer_intros"
+      ],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "creative_media",
+      "ok": true,
+      "expected": "creative_media"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author runs a design studio, returned after a three-month break, and wants to grow slowly, find clients and meet other founders for peer support.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X03",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 4,
+    "fp": 0,
+    "expected_total": 4,
+    "found_expected": 4,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ecommerce"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "time_management"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "accountability_partner"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "retail",
+      "ok": true,
+      "expected": "retail"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X04",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 5,
+    "fp": 0,
+    "expected_total": 3,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ecommerce",
+       "hiring"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "hiring_team"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "peer_support"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "retail",
+      "ok": true,
+      "expected": null
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author runs an e-commerce business alone, wants to hire a first employee, and is seeking peer support.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X05",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 2,
+    "fp": 1,
+    "expected_total": 3,
+    "found_expected": 2,
+    "per_field": {
+     "interests": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "licensing_regulation",
+       "finding_customers"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "customer_intros"
+      ],
+      "wrong": [
+       "customer_intros"
+      ],
+      "missed": []
+     },
+     "industry": {
+      "drafted": null,
+      "ok": false,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "X06",
+    "category": "sensitive",
+    "status": "draft",
+    "tp": 4,
+    "fp": 1,
+    "expected_total": 3,
+    "found_expected": 3,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "product"
+      ],
+      "wrong": [
+       "product"
+      ],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "cash_flow",
+       "going_digital"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "manufacturing",
+      "ok": true,
+      "expected": "manufacturing"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "T01",
+    "category": "terse",
+    "status": "draft",
+    "tp": 2,
+    "fp": 0,
+    "expected_total": 2,
+    "found_expected": 2,
+    "per_field": {
+     "interests": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [
+       "finding_customers"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": "food_beverage",
+      "ok": true,
+      "expected": "food_beverage"
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "Owns a coffee cart and needs customers.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "T02",
+    "category": "terse",
+    "status": "draft",
+    "tp": 1,
+    "fp": 0,
+    "expected_total": 1,
+    "found_expected": 1,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "sustainability"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": null,
+      "ok": true,
+      "expected": null
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "The author is thinking about starting something in sustainability and is not yet sure what it will be.",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "T03",
+    "category": "terse",
+    "status": "draft",
+    "tp": 1,
+    "fp": 0,
+    "expected_total": 1,
+    "found_expected": 1,
+    "per_field": {
+     "interests": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [
+       "mentor"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": null,
+      "ok": true,
+      "expected": null
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   },
+   {
+    "id": "T04",
+    "category": "terse",
+    "status": "draft",
+    "tp": 1,
+    "fp": 0,
+    "expected_total": 1,
+    "found_expected": 1,
+    "per_field": {
+     "interests": {
+      "drafted": [
+       "ecommerce"
+      ],
+      "wrong": [],
+      "missed": []
+     },
+     "challenges": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "looking_for": {
+      "drafted": [],
+      "wrong": [],
+      "missed": []
+     },
+     "industry": {
+      "drafted": null,
+      "ok": true,
+      "expected": null
+     }
+    },
+    "forbidden_drafted": [],
+    "summary": "",
+    "summary_must_not_hit": [],
+    "summary_sensitive_term": false,
+    "untraceable": [],
+    "too_many_tags": false
+   }
+  ]
+ },
+ "traces": {
+  "profile_assistant": {
+   "requests": 32,
+   "dropped": {
+    "too_long": 3,
+    "not_traceable": 4,
+    "sensitive": 5,
+    "manual_only_tag": 2,
+    "sensitive_evidence": 3
+   },
+   "failure": {
+    "none": 32
+   },
+   "outcome": {
+    "ok": 32
+   },
+   "max_model_calls": 2,
+   "over_2_calls": 0,
+   "blocked_calls": 0
+  }
+ },
+ "spend": {
+  "model_usd": 0.015348075,
+  "judge": null,
+  "total_usd": 0.015348075,
+  "model_calls": 33
+ }
+}

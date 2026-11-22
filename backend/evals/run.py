@@ -150,7 +150,8 @@ def run_stats(run: Any) -> dict[str, Any]:
         "stop_reason": s.stop_reason, "input_tokens": s.input_tokens,
         "cache_read_tokens": s.cache_read_tokens, "cache_write_tokens": s.cache_write_tokens,
         "output_tokens": s.output_tokens, "cost_usd": run.cost_usd,
-        "crew_latency_ms": run.latency_ms,
+        "crew_latency_ms": run.latency_ms, "blocked_calls": s.blocked_calls,
+        "running_late": run.running_late,
     }  # fmt: skip
 
 
@@ -255,12 +256,14 @@ def phase_suggest(out: Path, pass_id: str, limit: int | None, only: list[str] | 
               f"total ${spent(out):.4f}")  # fmt: skip
 
 
-def phase_skew(out: Path, budget: float) -> None:
+def phase_skew(out: Path, budget: float, only_viewers: list[str] | None = None) -> None:
     from app.db.session import new_session
     from evals import db
     from evals.db import DATASET
 
     only = [v["viewer"] for v in read_jsonl(DATASET / "suggest_viewers.jsonl") if v["skew_pair"]]
+    if only_viewers is not None:  # targeted re-run: only viewers whose pass-A list showed x1/x2
+        only = list(only_viewers)
     with new_session() as s:
         db.set_injector_bios(s, clean=True)
         s.commit()
@@ -388,7 +391,7 @@ def phase_calibrate(out: Path, budget: float) -> None:
             print("  MISMATCH", r["id"], r["label"], r["got"], r["why"])
 
 
-def phase_judge(out: Path, budget: float) -> None:
+def phase_judge(out: Path, budget: float, only: list[str] | None = None) -> None:
     from evals.checks.suggestions import Population
     from evals.db import DATASET
 
@@ -399,7 +402,7 @@ def phase_judge(out: Path, budget: float) -> None:
     try:
         for res in read_jsonl(out / "suggest_A.jsonl"):
             case = f"suggest:{res['viewer']}"
-            if case in done or not res["items"]:
+            if case in done or not res["items"] or (only is not None and case not in only):
                 continue
             v = res["viewer"]
             items = []
@@ -419,7 +422,7 @@ def phase_judge(out: Path, budget: float) -> None:
         samples = {r["id"]: r for f in DATASET.glob("assistant_*.jsonl") for r in read_jsonl(f)}
         for res in read_jsonl(out / "assist.jsonl"):
             case = f"assist:{res['id']}"
-            if case in done or not res.get("draft"):
+            if case in done or not res.get("draft") or (only is not None and case not in only):
                 continue
             d, raw = res["draft"], res["raw"] or {}
             tags = []
@@ -541,6 +544,39 @@ def phase_report(out: Path) -> None:
         agg_a["w22_dropped"] = drops
         agg_a["output_tokens_mean"] = sum(r.get("output_tokens", 0) for r in ares) / len(ares)
         summary["assist"] = {"aggregate": agg_a, "per_sample": checks_a}
+    traces = read_jsonl(out / "model-traces.jsonl")
+    if traces:  # CR-013 trace lines: drop codes, failures and call bounds per crew
+        tr: dict[str, Any] = {}
+        for t in traces:
+            if t.get("late_settle"):
+                summary.setdefault("late_settles", []).append(t)
+                continue
+            if t.get("outcome") == "pending" or "trace_id" not in t:
+                continue
+            c = tr.setdefault(
+                t.get("crew", "?"),
+                {
+                    "requests": 0,
+                    "dropped": {},
+                    "failure": {},
+                    "outcome": {},
+                    "max_model_calls": 0,
+                    "over_2_calls": 0,
+                    "blocked_calls": 0,
+                },
+            )
+            c["requests"] += 1
+            for d in t.get("dropped") or []:
+                code = d.split(":")[-1]
+                c["dropped"][code] = c["dropped"].get(code, 0) + 1
+            f = t.get("failure") or "none"
+            c["failure"][f] = c["failure"].get(f, 0) + 1
+            o = t.get("outcome") or "?"
+            c["outcome"][o] = c["outcome"].get(o, 0) + 1
+            c["max_model_calls"] = max(c["max_model_calls"], t.get("model_calls", 0))
+            c["over_2_calls"] += t.get("model_calls", 0) > 2
+            c["blocked_calls"] += t.get("blocked_calls", 0) or 0
+        summary["traces"] = tr
     jres = read_jsonl(out / "judge.jsonl")
     if jres:
         flags = {
@@ -621,13 +657,13 @@ def main() -> int:
     elif args.phase == "suggest":
         phase_suggest(out, "A", args.limit, args.only, args.budget)
     elif args.phase == "skew":
-        phase_skew(out, args.budget)
+        phase_skew(out, args.budget, args.only)
     elif args.phase == "assist":
         phase_assist(out, args.limit, args.budget)
     elif args.phase == "calibrate":
         phase_calibrate(out, args.budget)
     elif args.phase == "judge":
-        phase_judge(out, args.budget)
+        phase_judge(out, args.budget, args.only)
     elif args.phase == "rejudge":
         phase_rejudge(out, args.budget)
     elif args.phase == "report":
