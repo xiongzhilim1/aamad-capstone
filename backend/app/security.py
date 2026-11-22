@@ -1,4 +1,4 @@
-"""Signed session cookie and event-code hashing (SAD §8). No secrets are logged."""
+"""Signed session cookie and salted event-code hashing (SAD §8). No secrets are logged."""
 
 import base64
 import hashlib
@@ -111,6 +111,41 @@ def new_event_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
+# Event codes are hashed with a per-code random salt and scrypt, with no process secret
+# (QA-001): a code seeded under one SESSION_SECRET still verifies under another. The
+# event id is part of the KDF input, so a stored hash cannot be copied to another event.
+# Stored form: "scrypt$<n>$<r>$<p>$<salt hex>$<hash hex>" (at most ~115 chars).
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P, _SCRYPT_DKLEN, _SALT_BYTES = 2**14, 8, 1, 32, 16
+EVENT_CODE_HASH_MAX = 128
+
+
+def _normalise_code(code: str) -> str:
+    return code.strip().upper().replace(" ", "").replace("-", "")
+
+
+def _scrypt(event_id: UUID, code: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    material = f"checkin:{event_id}:{_normalise_code(code)}".encode()
+    return hashlib.scrypt(material, salt=salt, n=n, r=r, p=p, dklen=_SCRYPT_DKLEN)
+
+
 def hash_event_code(event_id: UUID, code: str) -> str:
-    normalised = code.strip().upper().replace(" ", "").replace("-", "")
-    return _sign(f"checkin:{event_id}:{normalised}".encode())
+    salt = secrets.token_bytes(_SALT_BYTES)
+    digest = _scrypt(event_id, code, salt, _SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt.hex()}${digest.hex()}"
+
+
+def verify_event_code(event_id: UUID, code: str, stored: str) -> bool:
+    """Constant-time check. Fails closed on any unrecognised or legacy stored value."""
+    parts = stored.split("$")
+    if len(parts) != 6 or parts[0] != "scrypt":
+        return False
+    try:
+        n, r, p = int(parts[1]), int(parts[2]), int(parts[3])
+        salt, expected = bytes.fromhex(parts[4]), bytes.fromhex(parts[5])
+    except ValueError:
+        return False
+    # Only accept the cost parameters this build writes, so a tampered row cannot
+    # force an expensive or weak derivation.
+    if (n, r, p) != (_SCRYPT_N, _SCRYPT_R, _SCRYPT_P) or len(expected) != _SCRYPT_DKLEN:
+        return False
+    return hmac.compare_digest(_scrypt(event_id, code, salt, n, r, p), expected)

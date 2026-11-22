@@ -10,6 +10,7 @@
     "gen:api": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
     "test:ui": "playwright test tests/ui.spec.ts tests/states.spec.ts tests/create-circle.spec.ts",
     "test:visual": "playwright test tests/visual.spec.ts",
+    "test:a11y": "playwright test tests/a11y.spec.ts",
     "test:live": "playwright test -c playwright.live.config.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
@@ -21,6 +22,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

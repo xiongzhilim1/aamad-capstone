@@ -306,11 +306,11 @@ class AttendanceLog(Base):
 
 
 class EventCheckinCode(Base):
-    """One code per event, stored as a keyed hash (CR-017)."""
+    """One code per event, stored as a salted scrypt hash, no process secret (CR-017, QA-001)."""
 
     __tablename__ = "event_checkin_codes"
     event_id: Mapped[uuid.UUID] = _fk("events.id", primary_key=True)
-    code_hash: Mapped[str] = mapped_column(String(64))
+    code_hash: Mapped[str] = mapped_column(String(128))
     valid_until: Mapped[datetime] = mapped_column()
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     rotated_at: Mapped[datetime] = _now()

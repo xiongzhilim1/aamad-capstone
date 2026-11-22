@@ -7,12 +7,16 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
+import pytest
 from sqlalchemy import select, update
 
+from app import security, seed
 from app.db.models import AttendanceLog, CheckinAttempt, Event, EventCheckinCode
 from app.db.session import new_session
 from app.seed import SEED_EVENT_CODE
+from app.settings import get_settings
 from tests.helpers import Api, names, uid
 
 ApiFactory = Callable[..., Api]
@@ -289,6 +293,50 @@ def test_ac022_event_code_confirms_at_once_and_fails_closed(api: ApiFactory) -> 
         db.commit()
     assert api("ken").error("POST", path, 422, {"code": "ANYTHING"})["code"] == "code_expired"
     assert api("ken").ok("GET", f"/events/{COFFEE}")["my"]["attendance"] == "none"
+
+
+def _use_session_secret(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv("SESSION_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("SESSION_SECRET", value)
+    get_settings.cache_clear()
+    security._secret.cache_clear()
+
+
+@pytest.mark.parametrize("serving_secret", ["a-different-secret", None])
+def test_qa001_seeded_code_works_under_any_session_secret(
+    api: ApiFactory, monkeypatch: pytest.MonkeyPatch, serving_secret: str | None
+) -> None:
+    """QA-001: seed under one SESSION_SECRET, serve under another (or none): CAFE42 works."""
+    assert SEED_EVENT_CODE == "CAFE42"
+    try:
+        _use_session_secret(monkeypatch, "the-seeding-secret")
+        with new_session() as db:
+            seed.reset(db)
+            db.commit()
+        _use_session_secret(monkeypatch, serving_secret)
+        dee = api("dee")
+        ok = dee.ok("POST", f"/events/{COFFEE}/checkin", {"code": SEED_EVENT_CODE})
+        assert ok["attendance"] == "confirmed"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+        security._secret.cache_clear()
+
+
+def test_qa001_code_hash_is_salted_and_bound_to_the_event() -> None:
+    event, other = UUID(COFFEE), UUID(PRICING)
+    first, second = (security.hash_event_code(event, "CAFE42") for _ in range(2))
+    assert first != second and "CAFE42" not in first  # per-code random salt
+    assert first.startswith("scrypt$") and len(first) <= security.EVENT_CODE_HASH_MAX
+    assert security.verify_event_code(event, " cafe-42 ", first)  # same normalisation as before
+    assert not security.verify_event_code(event, "CAFE43", first)
+    assert not security.verify_event_code(other, "CAFE42", first)  # cannot move between events
+    legacy = "0" * 64  # pre-0003 HMAC form fails closed
+    assert not security.verify_event_code(event, "CAFE42", legacy)
+    weakened = first.replace("scrypt$16384$", "scrypt$2$", 1)
+    assert not security.verify_event_code(event, "CAFE42", weakened)
 
 
 def test_ac022_sixth_wrong_code_in_an_hour_is_refused(api: ApiFactory) -> None:

@@ -2,7 +2,7 @@
 
 ## Context & Instructions
 PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PRD-v0.md` as the authoritative product contract for the capstone MVP; PRD-v0 stays as a source. Requirement IDs (MD-*, MN-*, MC-*, MP-*, FR-*, NFR-*, AC-*) refer to `system-description.md`, which holds the full testable constraints. This PRD does not select an application pattern or a set of runtime agents; that is the SAD Pattern Decision (`@system.arch`).
-**Status:** PRD v1.2 (2026-11-14: onboarding and the AI profile assistant; 2026-11-15: late attendance by claim or event code, and past-dated events). An MVP contract for a capstone that uses synthetic data only. It does not approve a real-user launch.
+**Status:** PRD v1.2 (2026-11-14: onboarding and the AI profile assistant; 2026-11-15: late attendance by claim or event code, and past-dated events; 2026-11-22: spec sync of the operator decisions of 2026-11-21 on facilitators, circle creation and admin self-approval). An MVP contract for a capstone that uses synthetic data only. It does not approve a real-user launch.
 
 ## Input Requirements
 
@@ -42,8 +42,8 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Participant — thinking of starting**: exploring; wants low-pressure access to people further along.
   All participants can set an optional, self-described faith context and choose whether matching may use it.
 * **Organiser**: a user the admin has granted the role. Drafts events, assigns co-hosts and confirms attendance.
-* **Admin**: approves or rejects every event; curates the venue directory; receives reports; grants roles.
-* **Circle facilitator**: manages a circle's details, admissions and member-list visibility. Creation rights are open (OQ-04).
+* **Admin**: approves or rejects every event; curates the venue directory; receives reports; grants roles; creates circles and names each circle's facilitator (operator decision 2026-11-21, synced 2026-11-22).
+* **Circle facilitator**: manages a circle's details, admissions and member-list visibility. A facilitator is a member of every circle they facilitate: they are counted and listed as a member, never appear as an applicant, and cannot leave that circle (operator decision 2026-11-21, synced 2026-11-22). Being a facilitator grants no access beyond what MD-022 already gives. In this iteration only the admin creates circles; facilitators creating their own circles is parked (OQ-04).
 * Segment size and growth: **unknown** (mrd.md). Geography: Hong Kong first; expansion is not yet defined (OQ-M03).
 
 **User Needs Analysis**:
@@ -100,7 +100,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Connection requests** (FR-006): *As a participant, I can send, withdraw, accept or decline private requests.* Acceptance: AC-003; duplicate and reverse requests are deduplicated and never auto-accepted.
 * **Contact sharing** (FR-007): *As a connected pair, we each choose whether to share contacts, and either of us can revoke.* Acceptance: AC-004.
 * **Block and report** (FR-008): *As a participant, I can block someone or report them to the admin.* Acceptance: AC-005; a report is visible in the admin view.
-* **Circles** (FR-009): *As a participant, I can find circles, join them or request to join according to policy, and leave at any time.* Acceptance: AC-011, AC-010.
+* **Circles** (FR-009): *As a participant, I can find circles, join them or request to join according to policy, and leave at any time.* Exception (2026-11-21, synced 2026-11-22): a facilitator cannot leave a circle they facilitate, because handing over facilitation is parked (OQ-04). Acceptance: AC-011, AC-010.
 * **Event submission and admin approval** (FR-012, FR-013, FR-014): *As an organiser, I submit a draft event; as the admin, I approve or reject it; only approved events are visible.* Acceptance: AC-006.
 * **Registration and attendance** (FR-015): *As a participant, I can register and withdraw; as an organiser, I confirm who attended.* Acceptance: AC-002, MN-007.
 * **Late attendance** (FR-025, FR-026, Should): *As someone who joined the app after an event, I can say "I was there" and either enter the event code the host shared (confirmed at once, within 7 days) or wait for the host to approve, so that I can still reconnect with people I met.* Acceptance: AC-021, AC-022; the reconnection list stays behind confirmed attendance (MN-017).
@@ -209,6 +209,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 - `project-context/1.define/MRD-v0.md` (owner draft, 2026-11-08).
 - Operator direction, 2026-11-10: brief, elicitation answers, and the beachhead decision.
 - `.claude/rules/adapter-crewai.md`; `aamad.config.yml`.
+- 2026-11-22 spec sync: operator decisions of 2026-11-21 as recorded in `project-context/2.build/backend.md` (§5, Open Questions: facilitators are members, admin self-approval, OQ-B02), `project-context/2.build/frontend.md` (§8, §9, Open Questions: admin create-circle, parked items), `project-context/2.build/qa.md` (QA-003) and `project-context/1.define/ux.md` (create-circle addition, OQ-04 inconsistency).
 
 ## Assumptions
 
@@ -217,12 +218,15 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 - PRD-v0 is superseded on these points: audience (all entrepreneurs, faith optional), the admin event gate (added), venue booking (deferred), AI suggestions (now in the MVP, where PRD-v0 put AI after a baseline), and data (synthetic only).
 - The filter-discovery baseline in FR-004 satisfies PRD-v0's "non-AI baseline first" intent; FR-005 is built on top of it.
 - Organiser-confirmed attendance makes someone eligible to reconnect for the synthetic MVP; it must be revisited before a pilot.
-- Circle creation is limited to the admin and facilitators the admin appoints, pending OQ-04.
+- ~~Circle creation is limited to the admin and facilitators the admin appoints, pending OQ-04.~~ Superseded 2026-11-22 by the operator decision of 2026-11-21: in this iteration only the admin creates circles, naming the facilitator when creating it. Facilitators creating their own circles, and changing or adding a facilitator, are parked for the next iteration (OQ-04).
+- (2026-11-22) A facilitator is a member of every circle they facilitate (operator decision 2026-11-21; built as recorded in `2.build/backend.md` §5). This changes no MD, MN or AC ID; it clarifies FR-009 and FR-010.
+- (2026-11-22) Admin self-approval is accepted as is for the MVP (operator decision 2026-11-21): the admin may grant themselves the organiser role and approve an event they drafted. MD-011 and AC-006 still hold, since every event passes the admin gate and the approval is logged (NFR-008). This is an accepted risk to revisit before a real-user pilot.
+- (2026-11-22) The PRD does not enumerate the tag vocabulary, so the OQ-B02 additions of 2026-11-21 (`2.build/backend.md`) need no change here.
 - The MC-002 and MC-003 values are proposed defaults.
 
 ## Open Questions
 
-- OQ-04 Circle creation rights, default admission policy, capacity, facilitator powers.
+- OQ-04 Circle creation rights, default admission policy, capacity, facilitator powers. Partly answered by the operator 2026-11-21 (synced 2026-11-22). **Resolved:** facilitators are members of the circles they facilitate (counted, never applicants, cannot leave); for this iteration only the admin creates circles and names the facilitator. **Parked for the next iteration:** facilitators creating their own circles; changing a facilitator, adding a second facilitator, or handing over facilitation. **Still open:** default admission policy (the build defaults to approval), capacity, and member removal.
 - OQ-05 Whether events are public without login or invite-only.
 - OQ-06 Request expiry and retry, and what the sender sees after a decline.
 - OQ-07 Circle success criterion.
@@ -237,3 +241,4 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 - 2026-11-14 — persona: `product-mgr` — action: `*create-prd` (v1.1 update) — added FR-022 to FR-024 (onboarding, AI profile assistant, field visibility); resolved OQ-01, OQ-02 and OQ-03; added OQ-11 — runtime resolved: `crewai`.
 - 2026-11-14 — persona: `product-mgr` — action: `*create-prd` (v1.1 update) — OQ-11 resolved: staff access to *matching only* fields for the admin and own-circle facilitators, with logging and disclosure (MD-022, AC-020).
 - 2026-11-15 — persona: `product-mgr` — action: `*create-prd` (v1.2 update) — added FR-025 to FR-027 (late attendance by claim or event code; past-dated events).
+- 2026-11-22 — persona: `product-mgr` — action: `*create-prd` (v1.2 spec sync, operator-requested) — folded in the 2026-11-21 operator decisions: facilitators are members (§2, FR-009 exception); admin-only circle creation with facilitator-created circles and facilitator changes parked (§2, Assumptions; resolves the §2/Assumptions inconsistency reported in ux.md); admin self-approval accepted (Assumptions); OQ-04 split into resolved, parked and open; OQ-B02 needs no PRD change. No new requirement IDs. Closes the PRD half of QA-003 — runtime resolved: `crewai`.

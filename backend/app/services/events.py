@@ -4,7 +4,6 @@ US-004, US-012 to US-015, US-018 to US-020, US-025. Registration, attendance and
 are separate facts (MD-012, MN-007); only confirmed attendance unlocks reconnection (CR-017).
 """
 
-import hmac
 from datetime import timedelta
 from uuid import UUID
 
@@ -46,7 +45,7 @@ from app.db.models import (
     User,
     VenueRow,
 )
-from app.security import hash_event_code, new_event_code
+from app.security import hash_event_code, new_event_code, verify_event_code
 from app.services import people, policy
 
 CODE_WINDOW = timedelta(days=7)  # MD-024 (OQ-12 proposed value)
@@ -522,7 +521,7 @@ def checkin(db: Session, actor: Actor, event_id: UUID, code: str) -> AttendanceR
         )
     elif policy.now() > row.valid_until:
         failure = ApiError(422, "code_expired", "This event's code has expired.")
-    elif not hmac.compare_digest(row.code_hash, hash_event_code(event.id, code)):
+    elif not verify_event_code(event.id, code, row.code_hash):
         failure = ApiError(
             422, "code_invalid", "That code didn't work. Check with the host for the current code."
         )
