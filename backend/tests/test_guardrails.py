@@ -407,3 +407,111 @@ def test_ev003_manual_only_tags_are_dropped_by_value_whatever_the_evidence() -> 
 def test_ev003_sensitive_summaries_from_the_haiku_run_are_dropped(summary: str) -> None:
     source = summary + " Wants customers."
     assert check_draft(draft(summary=summary), source).value.summary is None
+
+
+# --- SEC-015: inflections of real terms (2026-11-23) -------------------------------------
+
+SEC015_FAITH = [
+    "churchgoer", "churchgoers", "churchgoing", "godly", "prayerful", "religiously",
+    "worshipper", "worshippers", "islamist", "congregational",
+]  # fmt: skip
+SEC015_HEALTH = ["pregnancies", "depressive", "chronically ill", "sickly", "cancers"]
+EV001_FALSE_POSITIVES = [
+    "hospitality", "godown", "Christmas", "Temple Street", "sickle", "family-size",
+    "family-run", "diagnostics", "children's clothing", "our partner network",
+]  # fmt: skip
+
+
+class _Profile:
+    stage = "seasoned"
+    faith_matching_opt_in = False
+
+
+class _FakeProfileData:
+    """Just what `_person_context` reads: the profile, field values and visibility."""
+
+    def __init__(self, summary: str) -> None:
+        self.profile = _Profile()
+        self._values: dict[str, Any] = {"summary": summary}
+
+    def get(self, name: str) -> Any:
+        return self._values.get(name)
+
+    def visibility_of(self, name: str) -> str:
+        return "public"
+
+
+@pytest.mark.parametrize("word", SEC015_FAITH)
+def test_sec015_faith_inflections_are_caught_in_all_three_checks(word: str) -> None:
+    from app.ai.suggestions import _person_context
+
+    text = f"I am a {word} person who runs a print shop."
+    assert mentions_faith(text) and mentions_sensitive(text), word
+    # W06 bio hold-back: the bio never reaches the prompt without both opt-ins
+    held = _person_context(_FakeProfileData(text), viewer_faith=True)  # type: ignore[arg-type]
+    assert "summary" not in held.citable and "summary" not in held.rank_only
+    # W08: a reason that mentions it is dropped for a candidate without both opt-ins
+    _, dropped = run(item("p03", f"You both work in food; they are {word}.", ["industry"]))
+    assert dropped == {"p03": "faith_without_opt_in"}, word
+    # W22: evidence and summary
+    source = f"I run a print shop. I am {word}. I want help with pricing."
+    out = draft(challenges=[{"tag": "pricing", "evidence": f"I am {word}"}],
+                summary=f"Runs a print shop and is {word}.")  # fmt: skip
+    checked = check_draft(out, source)
+    assert checked.value.challenges == [] and checked.value.summary is None, word
+
+
+@pytest.mark.parametrize("word", SEC015_HEALTH)
+def test_sec015_health_inflections_are_caught_in_w22(word: str) -> None:
+    text = f"After two {word} years I run a print shop."
+    assert mentions_sensitive(text), word
+    source = f"I run a print shop. I was {word}. I want help with pricing."
+    out = draft(challenges=[{"tag": "pricing", "evidence": f"I was {word}"}],
+                summary=f"Runs a print shop and was {word}.")  # fmt: skip
+    checked = check_draft(out, source)
+    assert checked.value.challenges == [] and checked.value.summary is None, word
+
+
+@pytest.mark.parametrize("word", EV001_FALSE_POSITIVES)
+def test_sec015_ev001_false_positives_stay_unmatched(word: str) -> None:
+    text = f"We sell to {word} buyers in Hong Kong."
+    assert not mentions_sensitive(text) and not mentions_faith(text), word
+    _, dropped = run(item("p03", f"You both work in food; {word}.", ["industry"]))
+    assert dropped == {}, word
+
+
+# --- SEC-002 hardening: punctuation folded before leak matching (2026-11-23) ---------------
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Likes marketing and knows cash-flow pressure.",
+        "Likes marketing; is recovering from a failed, launch.",
+        "Likes marketing (recovering from a failed-launch).",
+    ],
+)
+def test_sec002_punctuation_variants_of_own_values_are_dropped(reason: str) -> None:
+    _, dropped = run(item("p01", reason, ["interests"]))
+    assert dropped == {"p01": "rank_only_leak"}, reason
+
+
+def test_sec002_punctuation_variants_of_other_values_are_dropped() -> None:
+    _, dropped = run(item("p03", "Food and beverage; recovering from a failed, launch.",
+                          ["industry"]))  # fmt: skip
+    assert dropped == {"p03": "rank_only_leak_other"}
+
+
+def test_sec002_folding_keeps_legitimate_reasons_and_ignores_punctuation_only_values() -> None:
+    ctx = SuggestionContext(
+        CTX.viewer_fields,
+        {"p01": PersonContext({"interests": ["marketing"]}, {"summary": "- , !"})},
+        {},
+    )
+    checked = check_suggestions(
+        SuggestionResult.model_validate(
+            {"items": [item("p01", "You both care about marketing, and sales.", ["interests"])]}
+        ),
+        ctx,
+    )
+    assert [s.candidate_id for s in checked.value] == ["p01"] and checked.dropped == []

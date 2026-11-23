@@ -21,24 +21,31 @@ CIRCLE_FIELDS = ("purpose", "tags", "area", "meeting_mode", "faith_context")
 # listed explicitly: "hospital" no longer matches "hospitality", "god" no longer matches
 # "godown", "christ" no longer matches "Christmas", "sick" no longer matches "sickle". The
 # checks still fail closed: an ambiguous real term ("faith", "therapy") is kept.
+# SEC-015 (2026-11-23): inflections are a closed suffix list per term, never an open `\w*`,
+# so recall comes back (churchgoer, prayerful, pregnancies...) without the EV-001 false
+# positives (faithful, chronic cash flow, sickle, godown).
 FAITH_TERMS = (
-    r"faiths?", r"christ", r"christians?", r"christianity", r"church(es)?", r"god", r"gods",
-    r"jesus", r"pray(s|ed|ing|ers?)?", r"religions?", r"religious", r"spiritual(ity)?",
+    r"faiths?", r"christ", r"christians?", r"christianity", r"church(es|goers?|going)?",
+    r"god", r"gods", r"godly", r"godliness", r"jesus", r"pray(s|ed|ing|ers?|erful)?",
+    r"religions?", r"religious(ly|ness)?", r"spiritual(ity)?",
     r"bibles?", r"biblical", r"gospels?", r"ministry", r"ministries", r"pastors?",
-    r"muslims?", r"islam(ic)?", r"mosques?", r"buddh(a|ism|ist|ists)", r"hindus?",
-    r"hinduism", r"jewish", r"judaism", r"catholics?", r"catholicism", r"worship(s|ped|ping)?",
-    r"believers?", r"scriptures?", r"sermons?", r"congregations?", r"sikhs?", r"sikhism",
+    r"muslims?", r"islam(ic|ism|ists?)?", r"mosques?", r"buddh(a|ism|ist|ists)", r"hindus?",
+    r"hinduism", r"jewish", r"judaism", r"catholics?", r"catholicism",
+    r"worship(s|ped|ping|ful|pers?|ers?)?", r"believers?", r"scriptures?", r"sermons?",
+    r"congregations?", r"congregational", r"sikhs?", r"sikhism",
     r"tao(ism|ist|ists)", r"dharma", r"devout", r"halal", r"kosher", r"ramadan", r"rosary",
     # a temple is a place of worship, but Temple Street (Jordan, Kowloon) is a street
     r"temples?(?![\s-]+street)",
 )  # fmt: skip
 HEALTH_TERMS = (
     r"health conditions?", r"illness(es)?", r"diseases?", r"diagnos(e|ed|is|es)",
-    r"cancer", r"depression", r"depressed", r"anxiety", r"therapy", r"therapists?",
-    r"medications?", r"disabled", r"disabilit(y|ies)", r"surgery", r"surgeries",
+    r"cancers?", r"cancerous", r"depression", r"depressed", r"depressive", r"anxiety",
+    r"therapy", r"therapists?", r"medications?", r"disabled", r"disabilit(y|ies)",
+    r"surgery", r"surgeries",
     r"hospitals?", r"hospitali[sz](ed|ation)", r"mental health", r"burnout", r"burn(ed|t)? out",
     r"burning out", r"adhd", r"autis(m|tic)", r"chronic (illness|pain|condition|fatigue)",
-    r"pregnan(t|cy)", r"sick", r"sickness", r"miscarriage", r"chemo(therapy)?",
+    r"chronically ill", r"pregnan(t|cy|cies)", r"sick", r"sickly", r"sickness(es)?",
+    r"miscarriage", r"chemo(therapy)?",
 )  # fmt: skip
 _KIN = (
     r"(wife|husband|spouse|kids?|children|child|sons?|daughters?|mum|mom|mother|"
@@ -77,6 +84,13 @@ def neutralise(text: str) -> str:
 
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.translate(_ANGLE_BACK).lower()).strip()
+
+
+def _flat(text: str) -> str:
+    """`_norm` with punctuation folded to single spaces. Used only for the matching-only leak
+    checks (SEC-002 hardening, 2026-11-23), so "cash-flow" or "failed, restaurant venture"
+    still match the stored value. Underscores are kept, so tag ids stay intact."""
+    return re.sub(r"[^\w]+", " ", _norm(text)).strip()
 
 
 def mentions_faith(text: str) -> bool:
@@ -136,19 +150,19 @@ def _needles(rank_only: dict[str, Any]) -> list[str]:
     out: list[str] = []
     for name, value in rank_only.items():
         if name in ("summary", "faith_context") and isinstance(value, str):
-            words = _norm(value).split()
+            words = _flat(value).split()
             if 0 < len(words) < 3:
                 out.append(" ".join(words))
             out += [" ".join(words[i : i + 3]) for i in range(max(0, len(words) - 2))]
             continue
-        out += _phrases(value)
-    return out
+        out += [_flat(p) for p in _phrases(value)]
+    return [n for n in out if n]  # an all-punctuation value would match every reason
 
 
 def _leaks(reason: str, rank_only: dict[str, Any]) -> bool:
     """CR-015: exact leak of the candidate's own matching-only value. Paraphrase is
     eval-gated (EC-007)."""
-    low = _norm(reason)
+    low = _flat(reason)
     return any(n in low for n in _needles(rank_only))
 
 
@@ -164,8 +178,8 @@ def _public_text(*field_sets: dict[str, Any]) -> str:
     for fields in field_sets:
         for value in fields.values():
             if isinstance(value, str) and value:
-                parts.append(_norm(value))
-            parts += _phrases(value)
+                parts.append(_flat(value))
+            parts += [_flat(p) for p in _phrases(value)]
     return " | ".join(parts)
 
 
@@ -174,7 +188,7 @@ def _leaks_other(reason: str, needles: list[str], allowed: str) -> bool:
     prompt. A value is exempt when it is also public on the item itself or is the viewer's own
     (then it reveals nothing about the other person). Free-text runs made only of stop words
     are ignored, since they are not attributable."""
-    low = _norm(reason)
+    low = _flat(reason)
     for n in needles:
         if n in low and n not in allowed and any(w not in _STOP for w in n.split()):
             return True
