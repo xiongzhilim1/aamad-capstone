@@ -38,4 +38,7 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
-Db = Annotated[Session, Depends(get_db)]
+# scope="function": commit before the response is sent. FastAPI's default ("request") runs the
+# code after `yield` once the response has gone out, so a client that writes and then reads at
+# once (join -> reload circle, approve -> reload applicants) could read the pre-commit state.
+Db = Annotated[Session, Depends(get_db, scope="function")]
