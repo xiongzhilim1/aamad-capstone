@@ -218,6 +218,7 @@ test("events: published events are listed; unpublished events are not (read-only
 
 test("events: register for an upcoming event; unpublished events are not found", async ({ page }) => {
   needsWrites(); // Sam's registration for Founders' Table Open Evening.
+  await signIn(page, "Sam");
   await page.goto("/events");
   await expect(visible(page.getByRole("link", { name: /Founders' Table Open Evening/ }))).toBeVisible();
   // Submitted, not yet approved: never listed (AC-006).
