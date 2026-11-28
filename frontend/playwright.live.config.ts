@@ -12,6 +12,11 @@ import { defineConfig, devices } from "@playwright/test";
  * The tests change shared database state, so they run one at a time on a freshly reseeded
  * database. Suggest and Summarise accept either a model answer or a fallback, so the run costs
  * nothing when the backend has no ANTHROPIC_API_KEY.
+ *
+ * Deployed demo (read-only: tests that write or call the model are skipped; nothing to start):
+ *   LIVE_BASE_URL=https://<vercel-host> DEMO_ACCESS_CODE=<prod code> npm run test:live
+ * LIVE_ALLOW_WRITES=1 runs the writing tests remotely too (only on a database you will reseed);
+ * LIVE_READONLY=1 forces read-only mode on localhost.
  */
 export default defineConfig({
   testDir: "./tests-live",

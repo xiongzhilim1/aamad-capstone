@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # Set to false only for local http development; production cookies are always Secure.
     cookie_secure: bool = True
     trace_log_dir: str = "../project-context/2.build/logs"
+    # SEC-011: /docs, /redoc and /openapi.json are off unless set to true (local development).
+    # scripts/export_openapi.py calls app.openapi() directly and does not need the routes.
+    api_docs_enabled: bool = False
 
     @property
     def origins(self) -> list[str]:

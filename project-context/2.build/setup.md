@@ -17,11 +17,11 @@ aamad-capstone/
 │   ├── app/crews/config/     agents.yaml / tasks.yaml go here (CrewAI adapter rule)
 │   ├── migrations/           Alembic migrations (0001 initial schema, RLS enabled)
 │   ├── tests/test_healthz.py smoke test
-│   ├── Dockerfile            python:3.12-slim + uv, locked install, /healthz HEALTHCHECK
+│   ├── Dockerfile            python:3.12-slim + uv, locked install, /healthz HEALTHCHECK; non-root user `app`, `$PORT`-aware start
 │   └── .env.example          backend env names (SAD §4)
 ├── evals/                    eval suite location for @qa.eng (*run-evals)
 ├── docker-compose.yml        Postgres 16 + backend (local development)
-├── .github/workflows/ci.yml  lint, type-check, test, build (no deploy)
+├── .github/workflows/ci.yml  lint, type-check, test, build, UI/a11y/visual/live-smoke/security jobs (no deploy); promote.yml = manual promotion to `production`
 └── .env.example              AAMAD_TARGET_RUNTIME (framework setting)
 ```
 
@@ -92,7 +92,7 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 
 ## 6. CI
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`: backend (uv sync from lock, ruff, ruff format check, mypy, pytest against a Postgres 16 service, Docker build) and frontend (npm ci, eslint, tsc, next build). No deploy step (delivery-workflow rule). The manual evals workflow is added by `@qa.eng`.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`: backend (uv sync from lock, ruff, ruff format check, mypy, pytest against a Postgres 16 service, Docker build) and frontend (npm ci, eslint, tsc, next build). No deploy step (delivery-workflow rule). Added in Deliver (2026-11-23, `@devops.eng`): `frontend-ui` (`test:ui` + `test:a11y`), `frontend-visual` (macOS, advisory), `live-smoke` (`test:live` against a production build, no model key) and `security` (gitleaks, `npm audit`, advisory pip-audit). Promotion to the `production` branch (which Railway and Vercel deploy) is manual via `.github/workflows/promote.yml`. The manual evals workflow is added by `@qa.eng`.
 
 ## 7. Verification (2026-11-15)
 
@@ -141,3 +141,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-17 — persona: `frontend-eng` — action: `sync-docs` — operator approved all six items: §1 tree (app, .env.example), §3 frontend dependencies, §4 `NEXT_PUBLIC_API_MODE`, §5 Playwright check, §8 item 2 wording. Source: `frontend/package.json`, `frontend/.env.example`, `frontend/lib/api/http.ts`.
 - 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: §1 tree (`tests-live/`), §5 live-mode run and `test:live`. Source: `frontend/lib/api/http.ts`, `frontend/.env.example`, `frontend/package.json`, `frontend/playwright.live.config.ts`.
 - 2026-11-22 — persona: `frontend-eng` — action: `sync-docs` (operator-approved 2026-11-22) — §5 checks: added `npm run test:a11y` (axe accessibility scan, `frontend/tests/a11y.spec.ts`). Source: `frontend/package.json`.
+- 2026-11-28 — operator-approved `sync-docs` from `devops-eng` (Deliver): §1 tree (Dockerfile, CI and promote workflows), §6 CI jobs and manual promotion. Source: `backend/Dockerfile`, `.github/workflows/ci.yml`, `.github/workflows/promote.yml`.

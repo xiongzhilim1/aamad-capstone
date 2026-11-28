@@ -38,6 +38,10 @@ def create_app() -> FastAPI:
         description=DESCRIPTION,
         responses=error_responses(422),
         generate_unique_id_function=_operation_id,
+        # SEC-011: no public docs or schema routes unless API_DOCS_ENABLED=true.
+        docs_url="/docs" if settings.api_docs_enabled else None,
+        redoc_url="/redoc" if settings.api_docs_enabled else None,
+        openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
     app.add_middleware(
         CORSMiddleware,

@@ -3,10 +3,23 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 /**
  * MVP journeys end to end: browser → Next.js /api rewrite → FastAPI → Postgres.
  * Runs in order on a freshly reseeded database (see playwright.live.config.ts).
+ *
+ * Read-only by default against a remote LIVE_BASE_URL (for example the deployed demo): tests
+ * that change shared state, or that call the model (Suggest, Summarise), are skipped. Set
+ * LIVE_ALLOW_WRITES=1 to run them on a remote target (only on a database you will reseed), or
+ * LIVE_READONLY=1 to force read-only mode on localhost too.
  */
 
 const CODE = process.env.DEMO_ACCESS_CODE ?? "";
 const EVENT_CODE = process.env.SEED_EVENT_CODE ?? "CAFE42";
+const BASE_URL = process.env.LIVE_BASE_URL ?? "http://localhost:3000";
+const IS_LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE_URL).hostname);
+const WRITES = process.env.LIVE_READONLY !== "1" && (IS_LOCAL || process.env.LIVE_ALLOW_WRITES === "1");
+
+/** Call first in any test that changes shared state or spends model budget. */
+function needsWrites() {
+  test.skip(!WRITES, "changes shared state or calls the model: read-only run (set LIVE_ALLOW_WRITES=1 on a reseedable database)");
+}
 
 test.beforeAll(() => {
   if (!CODE) throw new Error("Set DEMO_ACCESS_CODE to the backend's demo access code.");
@@ -33,7 +46,7 @@ function recordApi(page: Page) {
   return seen;
 }
 
-test("sign-in: a wrong code is refused, the right one leads to the persona picker and a cookie session", async ({ page, context }) => {
+test("sign-in: a wrong code is refused, the right one leads to the persona picker and a cookie session", async ({ page, context, baseURL }) => {
   await page.goto("/login");
   await page.getByLabel("Demo access code").fill("definitely-wrong");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -43,9 +56,12 @@ test("sign-in: a wrong code is refused, the right one leads to the persona picke
   await expect(page).toHaveURL(/\/discover/);
   const cookie = (await context.cookies()).find((c) => c.name === "pc_session");
   expect(cookie, "session cookie set on the frontend origin").toBeTruthy();
+  const origin = new URL(baseURL ?? BASE_URL);
   expect(cookie!.httpOnly).toBe(true);
-  expect(cookie!.domain).toBe("localhost");
+  // Host-only cookie on the frontend origin (set through the /api rewrite, not the backend host).
+  expect(cookie!.domain).toBe(origin.hostname);
   expect(cookie!.sameSite).toBe("Lax");
+  if (origin.protocol === "https:") expect(cookie!.secure, "Secure on https").toBe(true);
 });
 
 test("sign-out ends the session and gated pages send you to sign-in", async ({ page }) => {
@@ -58,6 +74,7 @@ test("sign-out ends the session and gated pages send you to sign-in", async ({ p
 });
 
 test("onboarding: four steps save through the API and finish on Discover, not listed", async ({ page }) => {
+  needsWrites();
   await signIn(page, "Tom");
   await page.goto("/onboarding/1");
   await expect(page.getByRole("heading", { name: "What should people call you?" })).toBeVisible();
@@ -73,6 +90,7 @@ test("onboarding: four steps save through the API and finish on Discover, not li
 });
 
 test("profile: save a field and reload it; no draft is a quiet 404", async ({ page }) => {
+  needsWrites();
   const api = recordApi(page);
   await signIn(page, "Mei");
   await page.goto("/me/profile");
@@ -90,6 +108,7 @@ test("profile: save a field and reload it; no draft is a quiet 404", async ({ pa
 });
 
 test("profile assistant: Summarise returns a draft or the manual fallback, never an error", async ({ page }) => {
+  needsWrites();
   await signIn(page, "Mei");
   await page.goto("/me/profile");
   const box = page.getByLabel("Tell us about your business, in your own words");
@@ -112,7 +131,18 @@ test("profile assistant: Summarise returns a draft or the manual fallback, never
   }
 });
 
+test("discover: filters narrow the list (read-only)", async ({ page }) => {
+  await signIn(page, "Mei");
+  await expect(page.getByRole("article").first()).toBeVisible();
+  const before = await page.getByRole("article").count();
+  await page.getByRole("button", { name: "Seasoned entrepreneur" }).click();
+  await expect.poll(() => page.getByRole("article").count()).toBeLessThan(before);
+  await page.getByRole("button", { name: "Seasoned entrepreneur" }).click();
+  await expect.poll(() => page.getByRole("article").count()).toBe(before);
+});
+
 test("discover: filters narrow the list; Suggest returns AI cards or the filter fallback", async ({ page }) => {
+  needsWrites(); // Suggest may call the model and counts against Mei's hourly limit.
   const api = recordApi(page);
   await signIn(page, "Mei");
   await expect(page.getByRole("article").first()).toBeVisible();
@@ -131,6 +161,7 @@ test("discover: filters narrow the list; Suggest returns AI cards or the filter 
 });
 
 test("connections: accept a request, then share contact details", async ({ page }) => {
+  needsWrites();
   await signIn(page, "Mei");
   await page.goto("/connections");
   await expect(page.getByRole("heading", { name: "Needs your reply" })).toBeVisible();
@@ -143,6 +174,7 @@ test("connections: accept a request, then share contact details", async ({ page 
 });
 
 test("connections: ask to connect from Discover shows as Requested", async ({ page }) => {
+  needsWrites();
   await signIn(page, "Sam");
   const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Ask to connect" }) }).first();
   const name = (await card.getByRole("heading").first().textContent())?.trim() ?? "";
@@ -154,6 +186,7 @@ test("connections: ask to connect from Discover shows as Requested", async ({ pa
 });
 
 test("circles: ask to join, the facilitator approves an applicant", async ({ page, browser }) => {
+  needsWrites();
   await signIn(page, "Ken");
   await page.goto("/circles");
   await page.getByRole("link", { name: /Founders' Table/ }).first().click();
@@ -176,8 +209,15 @@ test("circles: ask to join, the facilitator approves an applicant", async ({ pag
   await expect(visible(page.getByText("You're a member"))).toBeVisible();
 });
 
-test("events: register for an upcoming event; unpublished events are not found", async ({ page }) => {
+test("events: published events are listed; unpublished events are not (read-only)", async ({ page }) => {
   await signIn(page, "Sam");
+  await page.goto("/events");
+  await expect(visible(page.getByRole("link", { name: /Founders' Table Open Evening/ }))).toBeVisible();
+  await expect(visible(page.getByRole("link", { name: /Pricing Workshop/ }))).toHaveCount(0);
+});
+
+test("events: register for an upcoming event; unpublished events are not found", async ({ page }) => {
+  needsWrites(); // Sam's registration for Founders' Table Open Evening.
   await page.goto("/events");
   await expect(visible(page.getByRole("link", { name: /Founders' Table Open Evening/ }))).toBeVisible();
   // Submitted, not yet approved: never listed (AC-006).
@@ -189,6 +229,7 @@ test("events: register for an upcoming event; unpublished events are not found",
 });
 
 test("events: I was there with the event code, then the reconnection list", async ({ page }) => {
+  needsWrites(); // Confirms Grace's attendance at Founders' Coffee Morning (event code CAFE42); not undoable in the UI.
   await signIn(page, "Grace");
   await page.goto("/events");
   await page.getByRole("tab", { name: "Past" }).click();
@@ -207,6 +248,7 @@ test("events: I was there with the event code, then the reconnection list", asyn
 });
 
 test("admin: approve the queued event, which then appears in the listing", async ({ page }) => {
+  needsWrites();
   await signIn(page, "Ada (Admin)");
   await page.goto("/admin");
   await expect(page.getByText("Pricing Workshop for New Owners").first()).toBeVisible();
@@ -223,7 +265,9 @@ test("admin area is refused to a member", async ({ page }) => {
 });
 
 test("admin: create a circle naming Felix; Felix then sees Applicants and Settings", async ({ page, browser }) => {
-  const name = `Live check circle ${Date.now()}`;
+  needsWrites();
+  // No delete endpoint exists, so the circle stays: the name says what it is. Remove it by reseeding.
+  const name = `Live check circle (test, ignore) ${Date.now()}`;
   const api = recordApi(page);
   await signIn(page, "Ada (Admin)");
   await page.goto("/circles");
