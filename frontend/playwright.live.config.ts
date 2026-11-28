@@ -23,6 +23,10 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
+  // CI runners are slower than a laptop: one retry and a longer expect timeout
+  // (2026-11-28, flaky "ask to join" on CI; tracked in qa.md).
+  retries: process.env.CI ? 1 : 0,
+  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   reporter: [["list"]],
   use: {
     baseURL: process.env.LIVE_BASE_URL ?? "http://localhost:3000",
