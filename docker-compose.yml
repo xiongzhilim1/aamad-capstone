@@ -22,6 +22,8 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://peers:peers@db:5432/peers
+      # The image runs as a non-root user that can write only /srv/logs (SEC-009).
+      TRACE_LOG_DIR: /srv/logs
     ports:
       - "8000:8000"
     depends_on:

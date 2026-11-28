@@ -1,0 +1,42 @@
+# Manual production promotion (deploy.md §8). Railway (backend) and Vercel (frontend) deploy
+# from the `production` branch only. This workflow fast-forwards `production` to a commit
+# that is on `main`, includes the minimum deploy commit, and has a green `ci` run.
+# It never force-pushes; a rollback uses the hosts' own rollback (deploy.md §7).
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to promote (must include 14f39a8, the SEC-015 fix)"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check and fast-forward production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+          MIN_COMMIT: 14f39a8
+        run: |
+          set -euo pipefail
+          full=$(git rev-parse --verify "${SHA}^{commit}")
+          git merge-base --is-ancestor "$full" origin/main || { echo "::error::$full is not on main"; exit 1; }
+          git merge-base --is-ancestor "$MIN_COMMIT" "$full" || { echo "::error::$full does not include $MIN_COMMIT"; exit 1; }
+          green=$(gh run list --workflow ci.yml --commit "$full" --status success --json databaseId --jq 'length')
+          [ "$green" -ge 1 ] || { echo "::error::no successful ci run for $full"; exit 1; }
+          git push origin "$full:refs/heads/production"
+          echo "Promoted $full to production" >> "$GITHUB_STEP_SUMMARY"

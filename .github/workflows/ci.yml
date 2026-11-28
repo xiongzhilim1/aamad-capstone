@@ -1,11 +1,21 @@
-# CI skeleton (SAD §5): lint, type-check, test, build. No deploy step.
-# Evals are a separate, manually triggered job added by @qa.eng (they spend model budget).
+# CI (SAD §5, deploy.md §2): lint, type-check, test, build, plus the Playwright suites,
+# a production-build live smoke and supply-chain checks. No deploy step: production is
+# promoted by hand with .github/workflows/promote.yml (deploy.md §8).
+# Evals are a separate, manually triggered job (they spend model budget).
 name: ci
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -55,3 +65,147 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run build
+
+  # Mock-API Playwright suites (frontend.md §6, qa.md G-06): functional, security headers
+  # and the axe accessibility scan. Each suite starts its own `next dev` (playwright.config.ts).
+  frontend-ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - run: npm run test:a11y
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-ui-results
+          path: frontend/test-results/
+          retention-days: 7
+
+  # Visual regression (visual-regression skill). The committed baselines were captured on
+  # macOS with system fonts, so this job runs on macOS. Advisory until it has passed on the
+  # runner once; a mismatch there means new baselines via *update-visual-baselines (operator
+  # approval), never an automatic update here.
+  frontend-visual:
+    runs-on: macos-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run test:visual
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-diffs
+          path: frontend/test-results/
+          retention-days: 7
+
+  # Production build in live mode against a real backend and Postgres (no model key, so AI
+  # paths return fallbacks and spend nothing). Runs the live smoke suite, which also proves
+  # the production CSP (no 'unsafe-eval') blocks nothing (security.md SEC-005 residual b).
+  live-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: peers
+          POSTGRES_PASSWORD: peers
+          POSTGRES_DB: peers
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U peers" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://peers:peers@localhost:5432/peers
+      ANTHROPIC_API_KEY: ""
+      ALLOWED_ORIGINS: http://localhost:3000
+      COOKIE_SECURE: "true"
+      AI_SPEND_CAP_USD: "17"
+      BACKEND_URL: http://localhost:8000
+      NEXT_PUBLIC_API_MODE: live
+      LIVE_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Per-run throwaway secrets (never stored)
+        run: |
+          echo "DEMO_ACCESS_CODE=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "TRACE_LOG_DIR=$RUNNER_TEMP/traces" >> "$GITHUB_ENV"
+      - name: Backend up (migrate, seed, serve)
+        working-directory: backend
+        run: |
+          uv sync --frozen --no-dev
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync python -m app.seed
+          nohup uv run --no-sync uvicorn app.main:app --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/healthz && break; sleep 1; done
+      - name: Frontend production build and start
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          nohup npx next start -p 3000 > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/login > /dev/null && break; sleep 1; done
+      - name: Live smoke (production CSP)
+        working-directory: frontend
+        run: npm run test:live
+      - if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/frontend.log"
+
+  # Supply chain (security.md §4). Secret scan and npm audit gate; pip-audit is advisory
+  # because of the four known, unreachable chromadb advisories (SEC-012).
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: npm audit (runtime dependencies)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - name: pip-audit (advisory, SEC-012)
+        continue-on-error: true
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-hashes -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
