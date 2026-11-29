@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor
@@ -24,10 +24,11 @@ from app.db.models import (
     ConnectionRow,
     ContactShare,
     FollowUpReportRow,
+    PrepConsent,
     ReportRow,
     User,
 )
-from app.services import people, policy
+from app.services import journal, people, policy
 
 
 def _request_out(db: Session, row: ConnectionRequestRow, viewer_id: UUID) -> ConnectionRequest:
@@ -157,7 +158,7 @@ def decline(db: Session, actor: Actor, request_id: UUID) -> None:
 
 
 def connection_out(db: Session, conn: ConnectionRow, viewer_id: UUID) -> Connection:
-    other = conn.user_b if conn.user_a == viewer_id else conn.user_a
+    other = policy.other_member(conn, viewer_id)
     sharers = set(
         db.scalars(select(ContactShare.user_id).where(ContactShare.connection_id == conn.id))
     )
@@ -203,14 +204,17 @@ def connection_out(db: Session, conn: ConnectionRow, viewer_id: UUID) -> Connect
 def list_connections(db: Session, actor: Actor) -> list[Connection]:
     rows = db.scalars(
         select(ConnectionRow)
-        .where(or_(ConnectionRow.user_a == actor.id, ConnectionRow.user_b == actor.id))
+        .where(
+            or_(ConnectionRow.user_a == actor.id, ConnectionRow.user_b == actor.id),
+            ConnectionRow.ended_at.is_(None),
+        )
         .order_by(ConnectionRow.created_at.desc())
     ).all()
     return [connection_out(db, r, actor.id) for r in rows]
 
 
 def set_contact_share(db: Session, actor: Actor, connection_id: UUID, share: bool) -> Connection:
-    conn = policy.connection_for_member(db, connection_id, actor.id)
+    conn = policy.connection_for_member(db, connection_id, actor.id, lock=True)
     row = db.get(ContactShare, (conn.id, actor.id))
     if share and row is None:
         db.add(ContactShare(connection_id=conn.id, user_id=actor.id))
@@ -223,7 +227,7 @@ def set_contact_share(db: Session, actor: Actor, connection_id: UUID, share: boo
 def report_follow_up(
     db: Session, actor: Actor, connection_id: UUID, number: int, body: FollowUpReport
 ) -> Connection:
-    conn = policy.connection_for_member(db, connection_id, actor.id)
+    conn = policy.connection_for_member(db, connection_id, actor.id, lock=True)
     if body.period_start and body.period_end and body.period_end < body.period_start:
         raise ApiError(422, "validation_error", "The end date is before the start date.")
     row = db.get(FollowUpReportRow, (conn.id, number, actor.id))
@@ -238,6 +242,46 @@ def report_follow_up(
     row.updated_at = policy.now()
     db.flush()
     return connection_out(db, conn, actor.id)
+
+
+def _close_open_requests(db: Session, a: UUID, b: UUID) -> None:
+    """A declined request left from before the pair connected would make a later request look
+    already sent, and the other person would never see it (US-027 AC7)."""
+    db.execute(
+        update(ConnectionRequestRow)
+        .where(
+            ConnectionRequestRow.status.in_(("pending", "declined")),
+            or_(
+                (ConnectionRequestRow.sender_id == a) & (ConnectionRequestRow.recipient_id == b),
+                (ConnectionRequestRow.sender_id == b) & (ConnectionRequestRow.recipient_id == a),
+            ),
+        )
+        .values(status="withdrawn", responded_at=policy.now())
+    )
+
+
+def end(db: Session, actor: Actor, connection_id: UUID) -> None:
+    """End the connection for both sides (CR-021). One transaction, row locked: all or nothing.
+
+    The remover's journal goes, the other person's stays. The remover's check-ins keep only
+    number and `met`, so funnel counts hold. Who ended it is not stored and nobody is told.
+    """
+    conn = policy.connection_for_member(db, connection_id, actor.id, lock=True)
+    conn.ended_at = policy.now()
+    journal.delete_all(db, actor.id, conn.id)
+    db.execute(delete(PrepConsent).where(PrepConsent.connection_id == conn.id))
+    db.execute(delete(ContactShare).where(ContactShare.connection_id == conn.id))
+    db.execute(
+        update(FollowUpReportRow)
+        .where(
+            FollowUpReportRow.connection_id == conn.id,
+            FollowUpReportRow.reporter_id == actor.id,
+        )
+        # `updated_at` is a date too: set to the connection's own start, it says nothing.
+        .values(usefulness=None, period_start=None, period_end=None, updated_at=conn.created_at)
+    )
+    _close_open_requests(db, conn.user_a, conn.user_b)
+    db.flush()
 
 
 def _existing_user(db: Session, user_id: UUID, actor: Actor) -> User:

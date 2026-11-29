@@ -3,7 +3,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import not_found
@@ -133,13 +133,20 @@ def funnel(db: Session) -> list[FunnelUnit]:
     directory = _count(db, select(func.count()).where(DiscoveryConsent.event_id.is_(None)))
     requests = _count(db, select(func.count()).select_from(ConnectionRequestRow))
     accepted = _count(db, select(func.count()).where(ConnectionRequestRow.status == "accepted"))
-    connections = _count(db, select(func.count()).select_from(ConnectionRow))
+    # Distinct pairs over active and ended rows: ending never lowers a count and reconnecting
+    # never counts a pair twice (MD-015, US-027 AC8).
+    pair = (ConnectionRow.user_a, ConnectionRow.user_b)
+    connections = _count(db, select(func.count()).select_from(select(*pair).distinct().subquery()))
 
     def pairs_met(number: int) -> int:
         return _count(
             db,
-            select(func.count(distinct(FollowUpReportRow.connection_id))).where(
-                FollowUpReportRow.number == number, FollowUpReportRow.met.is_(True)
+            select(func.count()).select_from(
+                select(*pair)
+                .join(FollowUpReportRow, FollowUpReportRow.connection_id == ConnectionRow.id)
+                .where(FollowUpReportRow.number == number, FollowUpReportRow.met.is_(True))
+                .distinct()
+                .subquery()
             ),
         )
 

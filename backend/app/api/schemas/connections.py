@@ -65,6 +65,12 @@ class Connection(ApiModel):
     follow_ups: list[FollowUp]
 
 
+class ConnectionEnd(ApiModel):
+    """The confirmation is part of the request, so nothing ends by accident (US-027 AC1)."""
+
+    confirm: Literal[True]
+
+
 class ContactShareUpdate(ApiModel):
     share: bool
 

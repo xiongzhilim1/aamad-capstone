@@ -11,6 +11,7 @@ from app.api.schemas.connections import (
     Block,
     BlockCreate,
     Connection,
+    ConnectionEnd,
     ConnectionRequest,
     ContactShareUpdate,
     FollowUpReport,
@@ -96,6 +97,21 @@ def get_connection(connection_id: UUID, actor: CurrentActor, db: Db) -> Connecti
     """Members of the pair only; everyone else gets 404 (MN-006, AC-010)."""
     conn = policy.connection_for_member(db, connection_id, actor.id)
     return connections.connection_out(db, conn, actor.id)
+
+
+@router.post(
+    "/connections/{connection_id}/remove",
+    status_code=204,
+    responses=error_responses(404, 422),
+    summary="End a connection",
+)
+def remove_connection(
+    connection_id: UUID, body: ConnectionEnd, actor: CurrentActor, db: Db
+) -> Response:
+    """Cannot be undone. Deletes my notes and items about them, ends contact sharing both ways
+    and sends no message. Members of the pair only; everyone else gets 404 (MD-027, CR-021)."""
+    connections.end(db, actor, connection_id)
+    return Response(status_code=204)
 
 
 @router.put(

@@ -43,6 +43,12 @@ def blocked_ids(db: Session, user_id: UUID) -> set[UUID]:
     return {b if a == user_id else a for a, b in rows}
 
 
+def has_blocked(db: Session, blocker_id: UUID, blocked_id: UUID) -> bool:
+    """One direction only. The journal hides on the author's own block and never reacts to the
+    other person's, so it cannot reveal it (AC-027)."""
+    return db.get(BlockRow, (blocker_id, blocked_id)) is not None
+
+
 def is_blocked_pair(db: Session, a: UUID, b: UUID) -> bool:
     return b in blocked_ids(db, a)
 
@@ -139,19 +145,35 @@ def visible_people_ids(db: Session, viewer_id: UUID) -> set[UUID]:
 # --- connections: pair privacy (MN-006) ------------------------------------------------
 
 
-def connection_for_member(db: Session, connection_id: UUID, actor_id: UUID) -> ConnectionRow:
-    """Private pair data: anyone outside the pair gets not-found, whatever their role (AC-010)."""
-    row = db.get(ConnectionRow, connection_id)
+def connection_for_member(
+    db: Session, connection_id: UUID, actor_id: UUID, *, lock: bool = False
+) -> ConnectionRow:
+    """Private pair data: anyone outside the pair gets not-found, whatever their role (AC-010).
+
+    An ended connection is not-found too (CR-021). Every write takes `lock`: it then waits for
+    a removal in progress, and re-reads the row, so nothing is written to an ended connection.
+    """
+    stmt = select(ConnectionRow).where(
+        ConnectionRow.id == connection_id, ConnectionRow.ended_at.is_(None)
+    )
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(stmt)
     if row is None or actor_id not in (row.user_a, row.user_b):
         raise not_found()
     return row
 
 
+def other_member(conn: ConnectionRow, actor_id: UUID) -> UUID:
+    return conn.user_b if conn.user_a == actor_id else conn.user_a
+
+
 def connected_ids(db: Session, user_id: UUID) -> dict[UUID, UUID]:
-    """other user id -> connection id."""
+    """other user id -> connection id, active connections only (CR-021)."""
     rows = db.execute(
         select(ConnectionRow.id, ConnectionRow.user_a, ConnectionRow.user_b).where(
-            or_(ConnectionRow.user_a == user_id, ConnectionRow.user_b == user_id)
+            or_(ConnectionRow.user_a == user_id, ConnectionRow.user_b == user_id),
+            ConnectionRow.ended_at.is_(None),
         )
     ).all()
     return {(b if a == user_id else a): cid for cid, a, b in rows}
