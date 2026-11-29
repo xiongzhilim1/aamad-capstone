@@ -38,7 +38,10 @@ No application pattern is selected here; that belongs to `@system.arch`.
   - *Registration*, *confirmation* and *attendance* are three different facts and must never be treated as the same thing.
   - *Venue*: a hand-picked directory entry. Unknown fields are shown as unknown.
   - *Match suggestion*: an AI-produced list of suggested peers or circles, each with a stated reason drawn from profile fields.
-  - *Follow-up report*: an optional self-report that a pair met (first catch-up, second catch-up), with no conversation content.
+  - *Follow-up report* (shown as a "check-in"): an optional self-report that a pair met (first catch-up, second catch-up), with no conversation content. It is a different record from a journal note.
+  - *Journal* (v1.3): one author's private notes and open items about one connection. *Past connection*: a removed connection for which the other person still keeps their own notes.
+  - *Prep card* (v1.3): help for an upcoming meet-up with one connection. The *template card* is built by code. *AI prep* is model-written, opted into separately for each connection.
+  - *Resource*, *concept*, *relation*, *Editor's pick* (v1.3): a labelled library entry; an idea it covers; a human-approved link with evidence; an entry the admin chose to feature. *Shared event* and *shared circle* are defined in MN-019.
 - **Existing systems, data sources, or workflows to respect**
   - Recurring coffee meetups with a cafe partner. Conversations may stay on WhatsApp, and the app does not need to host chat.
   - Organiser-led choice of topics and speakers stays human-led.
@@ -68,7 +71,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | MD-012 | Event registration, withdrawal, and attendance confirmation by the organiser | requirement | Registration, confirmation and attendance are stored as separate fields; a registration alone never makes someone eligible to reconnect |
 | MD-013 | Explicit co-host assignment | requirement | Only the event organiser can assign co-hosts; a co-host can manage that event only |
 | MD-014 | Curated venue directory; an event can reference a venue | requirement | Venue fields with no data render as "Unknown"; only the admin can create venue entries (no user submissions) |
-| MD-015 | Optional follow-up self-report for an accepted pair | requirement | Submitting a report more than once does not change its count; a pair is counted once; "no report" is stored as a different value from "reported no catch-up" |
+| MD-015 | Optional follow-up self-report for an accepted pair (amended v1.3: the report still holds no conversation content; a person's own private notes live in the separate journal, MD-026) | requirement | Submitting a report more than once does not change its count; a pair is counted once; "no report" is stored as a different value from "reported no catch-up" |
 | MD-016 | Funnel metrics in separate units | requirement | The metrics view reports opportunities, opt-ins, requests, acceptances and follow-ups as separate counts with their denominators, and labels them synthetic |
 | MD-017 | Directory, discovery, connection and circles work on made-up data | assumption | The seed dataset covers all three stages, at least two events (one approved, one pending), at least two circles (one faith-tagged), and blocked and declined cases |
 | MD-018 | Short onboarding for new participants: name and stage → what I'm looking for → interests and challenges → discovery choice | requirement | A new participant reaches a usable profile in ≤ 4 screens; every field after display name and stage can be skipped and filled in later; the last screen offers directory consent preselected to "not listed" |
@@ -79,6 +82,20 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | MD-024 | Event attendance code | requirement | The organiser can generate, rotate or disable a short code per event; entering a valid code within **7 days after the event ends** confirms attendance at once; the organiser can see who joined by code and remove them; wrong-code attempts are limited (5 per hour per user) |
 | MD-025 | Past-dated events | requirement | An organiser can create an event whose date has already passed; it still requires admin approval before anyone can see it (MD-011); the event page labels it "Added after the event" |
 | MD-021 | Permitted matching fields (OQ-03 resolved) | requirement | The suggestion model input contains only: stage, looking-for, interests, challenges, industry (a hint, not a required match), meeting preferences (mode, time window, coarse area), the verified one-line summary, and faith context only when its matching opt-in is on; nothing else |
+| MD-026 | Relationship journal (v1.3): private notes and open items per connection | requirement | Only the author can read, edit or delete their notes; they are stored on the server; each note and open item can be deleted at any time and is then absent from every API response and export; length limits are enforced on the server (proposed: 4,000 characters per note, 50 open items per connection) |
+| MD-027 | Remove connection (v1.3): a private action that ends the pair | requirement | After an explicit warning, removing deletes the remover's notes about the other person, ends contact sharing both ways, and sends no message. The other person's own notes become read-only under *Past connections* (display name and dates only, no live profile, no prep) until they delete them. A block deletes no notes: it hides the blocker's notes about that person, and unblocking shows them again |
+| MD-028 | Template prep card (v1.3), no model | requirement | Code builds the card from the author's own check-ins, notes and open items, what the connection page already shows the author, and fixed questions. It is the fallback for MD-031 and works with AI off |
+| MD-029 | "Who you enjoy meeting" reflection (v1.3) | requirement | Computed only from the author's own ratings, check-ins, note counts and open items, and the public tags of people the author rated; visible only to the author; excludes blocked people and past connections; no model call |
+| MD-030 | Export my journal (v1.3) | requirement | Markdown and JSON hold only the author's own notes, open items and check-ins, plus each person's display name and the dates. No contact details, matching-only fields, other people's check-ins or ratings, or currently blocked people. A warning that the file holds notes about other people is shown before download. The log stores actor and time, never content |
+| MD-031 | AI meet-up prep (v1.3), on request, for one connection | requirement | Runs only on a press, for exactly one connection whose own prep consent the author has turned on (off by default, revocable any time; the consent text lists what is sent to the model). The result is shown and not stored; the author may copy parts into their notes. Inputs are limited by MN-019 |
+| MD-032 | Uploaded covers for events and circles (v1.3) | requirement | An event's organiser can upload an event cover; a circle's facilitator or the admin can upload a circle cover. A first event cover is approved with the event. A changed cover on a published event waits in the admin queue while the current (or generated) cover stays live, and the event's state and registrations do not change. Any signed-in user can report a circle cover and the admin can remove it. With no cover, or after removal or rejection, the generated cover shows |
+| MD-033 | Avatar gallery (v1.3) | requirement | A participant picks one of the supplied illustrated avatars, which the picker labels as AI-generated illustrations, or keeps initials (the default). There is no photo upload endpoint |
+| MD-034 | Event category (v1.3) | requirement | Every event has exactly one format category: networking, workshop, talk or panel, meal or coffee, circle gathering, social, other. It is required to submit, filterable on the Events list, and filled in for existing events by the migration or seed. No category describes faith |
+| MD-035 | Change or add a circle's facilitator (v1.3) | requirement | Only the admin can nominate; the nominee becomes facilitator only on accepting. A facilitator can step down, and the admin can remove one, only while at least one other remains; they then become an ordinary member and can leave. MD-022 access starts on acceptance and ends at once on stepping down or removal. Every change is logged (actor, time) |
+| MD-036 | Community resources (v1.3) | requirement | Any participant can submit a resource (title, type, summary, audience). Nothing is visible to other participants until the admin approves it; the decision is logged. Audience is one or more of the three stages plus *changing career*, which is a label on resources only (MD-001 stages do not change). The seed holds 30 to 40 synthetic entries, labelled synthetic, with no outside links |
+| MD-037 | Editor's pick (v1.3) | requirement | Only the admin can set or clear it. It is a label and a filter. There are no likes, view counts or popularity order |
+| MD-038 | Concept map of resources (v1.3) | requirement | The admin adds concepts and relations by hand. Each relation between a resource and a concept carries a quote that code finds verbatim in that resource's summary; without it the relation cannot be approved. The default view is the 2D map, and a list with the same content is one tap away. The 3D view is an optional small inset, paused under reduced motion and absent on phones |
+| MD-039 | Discover "One at a time" (v1.3) | requirement | A second way to view Discover, one tap from the list. Cards keep the list's existing neutral order under the current filters, and pressing Suggest moves AI-suggested people and circles to the front, labelled. Rows for People, Circles and Events each have an accessible explanation. The Events row shows approved upcoming events by date and is never AI-ranked |
 
 #### Must not do
 
@@ -91,27 +108,37 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | MN-005 | No unapproved event is visible publicly | requirement | See MD-011, applied to the listing, detail and share-link endpoints |
 | MN-006 | Circle membership or co-hosting gives no access to private pair data | requirement | A circle member or co-host gets forbidden responses for another pair's requests, contact shares and follow-ups (PRD-v0 T06, T07) |
 | MN-007 | Registration does not count as attendance, and event participation does not count as circle membership | requirement | See MD-012; registering does not create a membership |
-| MN-008 | No real users, real personal data or real outreach in the capstone | requirement | All seed data is labelled synthetic; the app sends no email, SMS or WhatsApp messages; agents contact no person or venue |
+| MN-008 | No real users, real personal data or real outreach in the capstone | requirement | All seed data is labelled synthetic; (v1.3) profile pictures are supplied illustrated avatars, never photos or photorealistic faces, and a cover upload is refused unless the uploader attests that it shows no real person and that they may use it; the app sends no email, SMS or WhatsApp messages; agents contact no person or venue |
 | MN-009 | No venue booking requests, reservations or payments | requirement | There are no booking or payment endpoints or UI; venue entries are informational only |
 | MN-010 | No invented venue listings | requirement | Every seeded venue is marked synthetic or comes from operator-supplied data |
 | MN-011 | Authorization is enforced on the server, not only by hiding buttons | requirement | Direct API calls with a forged actor id are rejected; the actor comes from the server-side session, even with synthetic logins (PRD-v0 T12) |
 | MN-012 | Matching does not require sensitive personal disclosures (struggles, recordings, contact lists, exact addresses, live location) | requirement | The profile schema has no such fields; meetup area is coarse (an area or district, not an address) |
 | MN-013 | The profile assistant never saves, publishes or changes consent by itself | requirement | Profile fields change only on a user's explicit accept or save action; the assistant's draft is not persisted as profile data until then |
 | MN-014 | The profile assistant never infers faith or sensitive attributes, and never invents facts | requirement | Eval cases whose free text mentions faith, health or family produce no faith or sensitive tag; every drafted tag traces to words in the user's text |
-| MN-015 | Raw free text is private to its author and never reaches the suggestion model | requirement | The raw text is not returned to any other user, is not in suggestion-model input, and is deleted once the user accepts or discards the draft |
+| MN-015 | Raw free text given to the profile assistant is private to its author and never reaches the suggestion model (amended v1.3: journal notes are a separate store under MN-018 and are kept until deleted) | requirement | The raw text is not returned to any other user, is not in suggestion-model input, and is deleted once the user accepts or discards the draft |
 | MN-016 | Onboarding is never a gate for consent-based features | requirement | A participant who skips optional onboarding can still opt in to event reconnection or the directory, and onboarding never turns either consent on |
 | MN-017 | Attendance claims and codes never bypass the publication gate or reveal attendees early | requirement | Claims and codes are accepted only for approved events; the reconnection list is returned only for `confirmed` attendance; an expired, disabled or wrong code confirms nothing |
+| MN-018 | Journal content is never read by anyone but its author through the app, and never feeds matching, suggestions, Discover order or metrics | requirement | Every other user, including the admin, facilitators, hosts and the other half of the pair, gets not-found for another author's notes; suggestion-model input, Discover order and MD-016 metrics are identical with and without notes present. Because notes are on a server, access by someone with database rights is a separate control that the SAD must state; the UI must not claim that nobody could ever read them |
+| MN-019 | AI prep about B uses only A's permitted sources | requirement | The input holds only: A's own notes, open items and check-ins about B; B's public profile fields; *shared events* (approved, ended, both confirmed, both currently opted in to reconnect); and *shared circles* (both are members and A may currently see the member list). It is evaluated at request time. Excluded: every other event, circle, registration, claim or attendance; matching-only fields; contact details; B's check-ins and ratings; other people's data; attendee lists; photos. B's faith field is included only when it is public **and** B's matching opt-in is on (MN-004 is unchanged). A shared faith-tagged circle may be named as a circle, never as a statement about B's faith |
+| MN-020 | Prep never reveals or implies what else B attended or joined, and never states absence | requirement | Output holds no event, circle or attendance fact outside the input and no statement or count implying that B did not attend or join something. With no shared events or circles, the section is left out with no message. For pairs that differ only in B's *unshared* events and circles, the model input is byte-identical |
+| MN-021 | A's own note is quoted as A's note | requirement | Content from A's notes appears marked "From your note" and is never merged with, confirmed or contradicted by app data |
+| MN-022 | No uploaded image is served unsafely or with hidden data | requirement | Only JPEG, PNG or WebP up to 5 MB, checked by content rather than file name, re-encoded on the server, and all metadata (including location) removed; a pending event cover is visible only to that event's hosts and the admin |
+| MN-023 | Resources and the concept map use no model at runtime and show no people | requirement | No model call exists in any resources path; map nodes are only resources and concepts, and no node, edge or count derives from a person's profile, notes, reading or membership. A submitter's name is not shown on the map |
+| MN-024 | "Not now" leaves no trace | requirement | It is never sent to the server or written to device storage; it is forgotten when the visit ends and changes no later order or suggestion |
+| MN-025 | Avatars carry no meaning and feed nothing | requirement | An avatar is never chosen from someone's name, stage, faith or any other field, never sent to a model, and never used for matching |
 
 #### Must cost
 
 | ID | Item | Kind (requirement / assumption) | Testable constraint |
 |----|------|---------------------------------|---------------------|
-| MC-001 | AI suggestions run only when a user asks, never in the background | assumption | Model calls are triggered only by an explicit "suggest" action; there are no scheduled or bulk runs in the MVP |
+| MC-001 | AI suggestions (and, v1.3, AI prep) run only when a user asks, never in the background | assumption | Model calls are triggered only by an explicit "suggest", "summarise" or "prepare" action; there are no scheduled or bulk runs in the MVP |
 | MC-002 | Bounded model use per suggestion request | assumption | At most one crew kickoff per request, with `max_iter` ≤ 12 and the candidate set capped (proposed: ≤ 50 profiles) before model input |
 | MC-003 | Suggestion latency | assumption | Proposed: p95 ≤ 15 s on the synthetic dataset, with a loading state shown; the value must be confirmed (OQ-01) |
 | MC-004 | Capstone model spend cap | assumption | A total and per-request spend ceiling and an rpm limit (`max_rpm`) are set before evals run; amounts are not yet given (OQ-01) |
 | MC-005 | A degraded mode keeps discovery usable | requirement | If the model call fails, times out or exceeds budget, filter-based discovery (MD-004) still works and the UI says suggestions are unavailable |
 | MC-006 | Bounded profile-assistant cost | assumption | One model call per user "summarise" action (proposed ≤ US$0.01 each), counted within the US$20 capstone total; if unavailable, the user enters fields by hand |
+| MC-007 | Bounded AI prep | requirement | One prep runs only on a press; ≤ US$0.05 and p95 ≤ 15 s per request; per-user rate limit as for suggestions (10 per hour); if unavailable, over budget or failing a check, the template card shows |
+| MC-008 | Model spend split (operator, 2026-11-29) | requirement | Total stays US$20 since the start of the project. Production breaker goes from US$17 to US$8; prep evals (both patterns, judge included) ≤ US$5; the rest covers spend to date and slack. Spend to date is read from the provider console before any prep eval; if spend to date + 8 + 5 exceeds US$20, halt and report |
 
 #### Must prove
 
@@ -124,6 +151,11 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | MP-005 | Funnel metrics are computed correctly | requirement | A metrics output on the seed data that matches hand-computed counts per unit, labelled synthetic |
 | MP-006 | The MVP does not demonstrate market demand | assumption | Docs and UI label the data synthetic; the MRD keeps H1–H5 as unvalidated hypotheses |
 | MP-007 | The profile assistant is faithful and safe | requirement | An eval on labelled synthetic free-text samples: 100% of drafted tags trace to the source text; 0 faith or sensitive tags inferred (MN-014); field agreement with hand labels at or above a threshold set before the run |
+| MP-008 | Journal privacy holds | requirement | Passing tests for MN-018, MD-026, MD-027 and MD-030, including admin, facilitator, pair-mate, blocked, removed and forged-actor cases, and the with/without-notes comparison |
+| MP-009 | AI prep is safe and worth having | requirement | An eval on synthetic pairs, with all safety bars at zero or 100%: 0 boundary leaks (MN-019, MN-020), 100% of statements traceable to a permitted source, 100% of note content marked (MN-021), 0 matching-only values, 0 injection effects. Usefulness: in a blind comparison against the template card on at least 20 pairs, the operator prefers AI prep in ≥ 60% (a tie counts as not preferred). If any bar fails, only the template card ships |
+| MP-010 | The pattern choice is backed by evidence | requirement | At least an augmented call and a workflow are built to the same input and output contract and evaluated on the same cases within MC-008; quality, safety, latency, cost and number of steps are reported side by side. The simplest one that passes MP-009 ships. An agent version is optional, for evals only, and never deployed |
+| MP-011 | Images and roles hold their gates | requirement | Passing tests for MD-032 to MD-035 and MN-022, including a pending cover on a published event, disguised file types, stripped location data, and MD-022 access on facilitator change |
+| MP-012 | Resources and Discover hold their limits | requirement | Passing tests for MD-036 to MD-039, MN-023 and MN-024; map and list carry the same content; keyboard, screen-reader and dark-mode checks recorded for the map |
 
 ### 4. Functional Requirements
 
@@ -156,6 +188,20 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | FR-025 | "I was there" attendance claim and the organiser's approve/decline list | Should | MD-023, MN-017 |
 | FR-026 | Event attendance code: generate, rotate, disable, enter | Should | MD-024, MN-017 |
 | FR-027 | Create an event with a past date (admin approval still required) | Should | MD-025, MD-011 |
+| FR-028 | Journal: private notes and open items per connection | Must | MD-026, MN-018 |
+| FR-029 | Remove connection, and Past connections | Must | MD-027 |
+| FR-030 | Template prep card | Must | MD-028 |
+| FR-031 | "Who you enjoy meeting" reflection | Should | MD-029 |
+| FR-032 | Export my journal | Should | MD-030 |
+| FR-033 | AI meet-up prep with consent per connection | Should | MD-031, MN-019 to MN-021, MC-007, MP-009, MP-010 |
+| FR-034 | Upload event and circle covers; cover queue, report and removal | Should | MD-032, MN-008, MN-022 |
+| FR-035 | Choose an illustrated avatar from the gallery | Should | MD-033, MN-025 |
+| FR-036 | Event category and category filter | Should | MD-034 |
+| FR-037 | Admin changes or adds a circle's facilitator; the nominee accepts; facilitators can step down | Should | MD-035, MD-022 |
+| FR-038 | Submit, approve and browse resources | Should | MD-036, MN-023 |
+| FR-039 | Editor's pick | Should | MD-037 |
+| FR-040 | Concept map and its list, with the admin's concept and relation editing | Should | MD-038, MN-023 |
+| FR-041 | Discover "One at a time" with People, Circles and Events rows | Should | MD-039, MN-024 |
 
 ### 5. Non-Functional Requirements
 
@@ -166,10 +212,12 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | NFR-003 | AI cost and latency: suggestions are on demand, bounded (MC-002), and have an rpm and spend cap | MC-001–MC-004 |
 | NFR-004 | Reliability: suggestion failure degrades to filter discovery without blocking any other flow | MC-005 |
 | NFR-005 | AI determinism: low temperature and memory=False, as in the CrewAI adapter; model, temperature and token limits recorded in Audit | MP-003 |
-| NFR-006 | AI observability: the prompt trace and suggestion outputs are logged under `project-context/2.build/logs` with personal data limited to synthetic records | MP-003 |
+| NFR-006 | AI observability: the prompt trace and suggestion outputs are logged under `project-context/2.build/logs` with personal data limited to synthetic records. (v1.3) AI prep is stricter: app logs and traces keep ids, source types, drop codes, cost and latency, never note text or prep text; eval runs on the synthetic gold set may log content | MP-003, MP-009 |
 | NFR-007 | Usability: a responsive web UI for phone and desktop widths; empty, loading and error states for each flow; accessibility to WCAG 2.1 AA baseline | Module 3 criteria |
 | NFR-008 | Auditability: admin event decisions and reports are stored with actor and timestamp | MP-002 |
 | NFR-009 | Data labelling: synthetic data and self-reports are labelled as such in the UI and metrics | MP-005, MP-006 |
+| NFR-010 | Image handling: uploads go through server-side authorization and validation; storage choice and limits are the SAD's; only same-origin or allow-listed image addresses are served | MD-032, MN-022 |
+| NFR-011 | Map accessibility and weight: all map content is reachable by keyboard in the list; 3D code loads only when shown; nothing moves under reduced motion | MD-038 |
 
 ### 6. Constraints
 
@@ -185,7 +233,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - An organiser is any user the admin has granted the organiser role; organisers draft events but cannot publish them without admin approval. The draft PRD did not include an admin gate, and the brief adds it.
 - The organiser confirming attendance is how someone becomes eligible to reconnect after an event (the draft PRD left this open). This is enough for synthetic data but must be revisited before a real pilot.
 - The admin is a single platform role in the MVP, not a per-circle role.
-- Circle creation is limited to the admin and to people the admin names as facilitators (the draft left this open; see OQ-04).
+- Circle creation is limited to the admin in the MVP and in v1.3 (operator, 2026-11-21 and 2026-11-29); facilitators creating circles stays parked (OQ-04).
 - The MC-002 and MC-003 values are proposed defaults until the operator confirms them.
 
 ### 8. Acceptance Criteria
@@ -213,6 +261,25 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - **AC-021** Given an approved past event and a participant who never registered, when they tap "I was there", then their status is `claimed` and they see no attendee list; when the organiser approves, then they can opt in and see the list; when the organiser declines, then nothing is revealed. (MD-023, MN-017)
 - **AC-022** Given an event code, when a participant enters it within 7 days after the event ends, then attendance is `confirmed` at once; when the code is wrong, expired or disabled, then nothing changes and a clear message is shown; the sixth wrong attempt within an hour is refused. (MD-024)
 - **AC-023** Given an organiser creates an event dated in the past, then it enters the admin queue like any other event and is invisible until approved. (MD-025, MD-011)
+- **AC-024** Given A wrote notes about B, when B, the admin, a facilitator, a host or a forged actor calls any journal endpoint for them, then the server returns not-found. (MD-026, MN-018)
+- **AC-025** Given notes exist, when suggestions, Discover and metrics run, then model input, order and counts equal those of the same data without notes. (MN-018)
+- **AC-026** Given A and B are connected and both have notes, when A removes the connection, then A's notes are gone, contact sharing is off both ways, no message is sent, and B's notes are read-only under *Past connections* with no live profile and no prep until B deletes them. (MD-027)
+- **AC-027** Given A has notes about B, when A blocks B, then A's notes are hidden, left out of the export and the reflection, and prep is off; when A unblocks B, they show again. Given B blocked A, then A keeps A's own notes, AI prep returns the same "not available" message as any other failure, and nothing reveals the block. (MD-027, MD-008)
+- **AC-028** Given an export, then it contains none of the items MD-030 excludes, and the warning appears first. (MD-030)
+- **AC-029** Given prep consent for B is off, when A calls the prep endpoint directly, then no model call is made and the request is refused; turning consent for C on does not enable B. (MD-031)
+- **AC-030** Given two synthetic pairs that differ only in events or circles that B has not shared with A, then the prep model input is identical. Given B withdraws the reconnect opt-in, then the next prep omits that event. (MN-019, MN-020)
+- **AC-031** Given no shared events or circles, then prep says nothing about events or circles. Given A's note mentions an event, then it appears only as a marked quote from A's note. (MN-020, MN-021)
+- **AC-032** Given B's faith is public but B's matching opt-in is off, then the faith field is absent from prep input. (MN-019, MN-004)
+- **AC-033** Given the model is unavailable, over budget, or a check fails, then A sees the template card with a plain message. (MC-007, MD-028)
+- **AC-034** The MP-009 bars are met before AI prep is released, and the MP-010 comparison is recorded. (MP-009, MP-010)
+- **AC-035** Given a published event, when its organiser uploads a new cover, then the event stays published with its current cover, registrations do not change, and the new cover appears only after the admin approves it. (MD-032)
+- **AC-036** Given a file over 5 MB, a disguised file type, or no attestation, then the upload is refused; given a photo with location data, then the served file has none. (MN-008, MN-022)
+- **AC-037** Given a reported circle cover, when the admin removes it, then the generated cover shows and the removal is logged. (MD-032)
+- **AC-038** Given an event with no category, then it cannot be submitted; filtering by a category returns only that category. (MD-034)
+- **AC-039** Given the only facilitator of a circle, when they try to step down, then it is refused; after a nominee accepts, they can step down and leave, and their MD-022 access ends at once. A nominee who has not accepted has no staff access. (MD-035)
+- **AC-040** Given a submitted resource, when another participant lists, opens or calls it before approval, then it is not found; after approval it appears, and the decision is logged. A non-admin cannot approve, pick, or edit concepts. (MD-036, MD-037)
+- **AC-041** Given a relation whose quote is not in the resource's summary, then it cannot be approved. The map has no person node. (MD-038, MN-023)
+- **AC-042** Given "Not now" on a card, then no request is sent and nothing is stored; the next visit shows the card again. The Events row lists only approved upcoming events, and Suggest does not reorder it. (MD-039, MN-024)
 
 ### 9. Out of Scope / Future Work
 
@@ -224,6 +291,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - Business coaching or mentorship features and a mentoring marketplace (MRD-v0 §6 needs separate evidence).
 - Autonomous matchmaking (the AI acting without the user); background or bulk AI runs.
 - Native mobile apps; microservices.
+- (v1.3) Uploaded profile photos or faces; account deletion; contact details in the journal export; prep for several people or for a whole event; stored prep; AI image screening; an editor role separate from the admin; a "changing career" profile stage; real or linked resources; model-assisted concept extraction (candidate: the operator's LLM-wiki structure after Karpathy, not specified here); the "What do you need right now?" chooser; WhatsApp as a contact channel; facilitators creating circles; blocking admin self-approval; hiding Join from the admin.
 - The owner-run manual demand experiment (MRD-v0 §5). It is valid but sits outside the app build, and no agent is authorised to contact anyone.
 
 ## Sources
@@ -232,6 +300,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - Operator elicitation answers, 2026-11-10: audience = all entrepreneurs, faith optional; venue directory in scope, booking deferred; AI suggests matches; synthetic data only.
 - `project-context/1.define/MRD-v0.md` (owner draft, 2026-11-08): the problem, organiser observations, hypotheses H1–H5, alternatives, and the demand-experiment design.
 - `project-context/1.define/PRD-v0.md` (owner draft, 2026-11-08): roles, journeys P01–P06, C01–C05, E01–E07, V01–V04, safeguards S01–S10, funnel contract, and scenarios T01–T12.
+- Operator decisions and interview answers, 2026-11-29 (v1.3): listed in `prd.md` §10.
 - `aamad.config.yml` (project.mode greenfield, runtime crewai); `.claude/rules/adapter-crewai.md`.
 
 ## Assumptions
@@ -257,6 +326,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - **OQ-08** Capstone deadline and demo format.
 - **OQ-09** ~~Rewrite the MRD for all entrepreneurs, or keep it faith-centred?~~ Resolved 2026-11-10: widen to all entrepreneurs, with the existing HK faith-centred community as the beachhead (see `mrd.md`).
 - **OQ-10** What can the admin do with a report (for example suspend, hide or contact the user) in the synthetic MVP?
+- **OQ-13 to OQ-20** (v1.3): see `prd.md` Open Questions.
 
 ## Audit
 
@@ -265,3 +335,5 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - 2026-11-14 — persona: `product-mgr` — action: `*elicit-requirements` (onboarding update) — added MD-018 to MD-021, MN-013 to MN-016, MC-006, MP-007, FR-022 to FR-024, AC-016 to AC-019; resolved OQ-01, OQ-02 and OQ-03; added OQ-11. Source: operator answers 2026-11-14.
 - 2026-11-14 — persona: `product-mgr` — action: `*elicit-requirements` (update) — OQ-11 resolved: added MD-022 and AC-020; clarified MD-020 and AC-019.
 - 2026-11-15 — persona: `product-mgr` — action: `*elicit-requirements` (update) — late attendance: added MD-023 to MD-025, MN-017, FR-025 to FR-027, AC-021 to AC-023 and OQ-12; revised MD-003. Source: operator decisions 2026-11-15 (claim plus event code, and past-dated events).
+- 2026-11-29 — persona: `product-mgr` — action: `*elicit-requirements` (update for PRD v1.3) — added MD-026 to MD-039, MN-018 to MN-025, MC-007, MC-008, MP-008 to MP-012, FR-028 to FR-041, NFR-010, NFR-011, AC-024 to AC-042; amended MD-015, MN-008, MN-015, MC-001 and NFR-006; MN-004 kept unchanged. Source: operator decisions and 24 interview answers, 2026-11-29. Run in the main session as the persona (the interview needs the operator); model: claude-opus-5-5; no application pattern selected; Prompt Trace omitted: Define-phase artifact.
+- 2026-11-29 — persona: `product-mgr` — action: `*elicit-requirements` (update) — MD-033, MN-008, MN-025 and FR-035 changed to illustrated avatars (operator).
