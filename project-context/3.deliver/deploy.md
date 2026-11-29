@@ -69,7 +69,7 @@ Railway meets every requirement with the least operator work (native GitHub depl
 | `frontend` | ubuntu | npm ci, eslint, `next typegen`, tsc, `next build` | blocking |
 | `frontend-ui` | ubuntu | `playwright install --with-deps chromium`, `npm run test:ui` (functional + security headers), `npm run test:a11y` (axe, fails on serious/critical) | blocking |
 | `frontend-visual` | macOS | `playwright install chromium`, `npm run test:visual` | **advisory** (`continue-on-error`): baselines were captured on macOS with system fonts; promote to blocking once green on the runner. A mismatch means `*update-visual-baselines` with operator approval, never an automatic update |
-| `live-smoke` | ubuntu | Postgres service, migrate, seed, uvicorn, **production** `next build` in live mode, `next start`, `npm run test:live` with per-run throwaway `DEMO_ACCESS_CODE` and `SESSION_SECRET`, no model key | blocking; proves the production CSP (no `'unsafe-eval'`) blocks nothing (SEC-005 residual b) |
+| `live-smoke` | ubuntu | Postgres service, migrate, seed, uvicorn, **production** `next build` in live mode, `next start`, `npm run test:live` with per-run throwaway `DEMO_ACCESS_CODE`, `SESSION_SECRET` and `JOURNAL_KEYS`, no model key | blocking; proves the production CSP (no `'unsafe-eval'`) blocks nothing (SEC-005 residual b) |
 | `security` | ubuntu | gitleaks secret scan; `npm audit --omit=dev --audit-level=high`; `pip-audit` (advisory, SEC-012 chromadb) | blocking except pip-audit |
 
 Evals stay a separate, manual job (they spend budget; `evals.md` §8). No job deploys.
@@ -84,6 +84,7 @@ Evals stay a separate, manual job (they spend budget; `evals.md` §8). No job de
 | `DATABASE_URL` | Railway | Supabase **session pooler** URI (port 5432, IPv4), driver prefix `postgresql+psycopg://`, `sslmode=require` | yes | same |
 | `SESSION_SECRET` | Railway | ≥ 32 random bytes (`openssl rand -hex 32`), set once for the demo window | yes | same |
 | `DEMO_ACCESS_CODE` | Railway | ≥ 20 random characters, not the local value, not `demo` (AR-1, AR-3) | yes | same |
+| `JOURNAL_KEYS` | Railway | `1:` plus base64 of 32 random bytes, production only, set before promoting, one copy kept outside Railway | yes | same |
 | `ALLOWED_ORIGINS` | Railway | exactly `https://<project>.vercel.app` (no `*`, no trailing slash) | no | same |
 | `AI_SPEND_CAP_USD` | Railway | `17` (OQ-E07) | no | same |
 | `AI_MODEL_SUGGEST`, `AI_MODEL_ASSIST` | Railway | `claude-sonnet-5-5` (OQ-A02; Haiku failed the challenger) | no | same |
@@ -194,11 +195,11 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
 **Model or prompt change rollback criterion** (written before any swap; SAD swap-as-release rule, evals.md §6.4). No model or prompt change is planned for the demo. Any change of `AI_MODEL_*`, `AI_EFFORT` or a `task_id` is a release: re-run the relevant evals first and **roll back if** relevance falls below 80% gold-set agreement (EC-001 < 0.80 or EC-002 < 80%), any eligibility, grounding, faith-leak or rank-only-leak case fails (EC-003 to EC-008 ≠ target), the fairness gap exceeds 10 points (EC-010), suggestion p95 > 15 s or assistant p95 > 10 s, or mean cost exceeds US$0.05 / US$0.01. Rollback is restoring the previous variable values in Railway (restart, no rebuild).
 
 **Deployment rollback steps.**
-1. **Backend**: Railway → service → Deployments → pick the last good deployment → *Redeploy* (or *Rollback*; to-confirm label). The image is reused; the pre-deploy migration step is a no-op when the schema is already at head. No migration after `0003` exists in this release; if a later release adds one, write its `downgrade()` before promoting and run `alembic downgrade -1` from `railway ssh` only after the code rollback.
+1. **Backend**: Railway → service → Deployments → pick the last good deployment → *Redeploy* (or *Rollback*; to-confirm label). The image is reused; the pre-deploy migration step is a no-op when the schema is already at head. Migration `0004` (slice 1) cannot be downgraded once a connection has ended, and earlier code shows ended connections as active, so fix forward instead of rolling back past it.
 2. **Frontend**: Vercel → Deployments → the previous production deployment → *Instant Rollback* (or *Promote to Production*). Note that `BACKEND_URL` is baked into each build.
 3. **Kill switch for AI only**: remove `ANTHROPIC_API_KEY` in Railway (restart). Every AI request then returns the fallback and is traced (US$0). The rest of the app keeps working.
 4. **Kill switch for the demo**: rotate `DEMO_ACCESS_CODE` and `SESSION_SECRET` (nobody new gets in, every session ends).
-5. **Data**: `python -m app.seed --reset` restores the synthetic dataset and keeps `model_traces`. Supabase daily backups are a Pro feature (to-confirm for the operator's plan); the data is synthetic and reproducible from the seed.
+5. **Data**: `python -m app.seed --reset` restores the synthetic dataset and keeps `model_traces`, but deletes every journal note. Supabase daily backups are a Pro feature (to-confirm for the operator's plan); the data is synthetic and reproducible from the seed.
 6. After a rollback, `production` is behind the rolled-back host state; fix forward on `main` and promote again. Never force-push `production`.
 
 ### 8. Live-deploy runbook
@@ -231,7 +232,7 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
 | Step | Who | Action | Done when |
 |------|-----|--------|-----------|
 | A-3 | agent (or operator) | Run `promote.yml` with the `main` SHA from O-1 (`gh workflow run promote.yml -f sha=<sha>`); needs the operator's `gh` login | `production` = that SHA; Railway and Vercel both start builds |
-| A-4 | agent | Watch the Railway build and pre-deploy logs (`railway logs`): `alembic upgrade head` reaches `0003`; health check passes. Watch the Vercel build (`vercel` CLI if logged in, else operator) | Both deployments live |
+| A-4 | agent | Watch the Railway build and pre-deploy logs (`railway logs`): `alembic upgrade head` reaches `0004`; health check passes. Watch the Vercel build (`vercel` CLI if logged in, else operator) | Both deployments live |
 | A-5 | agent | Seed once: `railway ssh -- python -m app.seed` (or `railway run` from `backend/`; to-confirm CLI form). Expect "seeded synthetic data" | Seed printed |
 | A-6 | agent | `deploy/smoke.sh` with `FRONTEND_URL`, `BACKEND_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` (operator exports the key in the shell) | All PASS, including "anon REST refused" (closes SEC-004) and "CSP has no 'unsafe-eval'" |
 | V-1 | agent + operator | **X-Forwarded-For check (D-1)**: the operator opens the Vercel URL on a phone (mobile data) and enters one wrong demo code; the agent reads the matching `POST /session/demo-access` line in `railway logs`. With `FORWARDED_ALLOW_IPS=*`, uvicorn logs the leftmost `X-Forwarded-For` (verified locally on the image: `203.0.113.7:0 - "GET /healthz"` for `X-Forwarded-For: 203.0.113.7, 76.76.21.9`). **Pass** if the logged address equals the phone's public IP; **fail** if it is a Vercel or AWS address (then the wrong-code count is shared by all visitors: record it, plan a backend restart if a lockout happens, and route a header fix to `@backend.eng`) | Address recorded in Audit as pass/fail (not the IP itself) |
@@ -326,4 +327,4 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
   - Data: production seeded once with `python -m app.seed` (operator, locally against the Supabase session pooler URL from the clipboard). Supabase DB password rotated after it was pasted in chat; old password verified rejected.
   - Not yet done / optional: read-only `test:live` against production; V-1 (visitor IP in Railway logs for a wrong code); anon REST refused check for SEC-004 (Data API was switched off in the dashboard, not yet probed); Railway memory ≥ 1 GB and Hobby plan (account was on the trial when configured; operator to confirm).
   - After the demo (O-9): revoke the demo Anthropic key, rotate `DEMO_ACCESS_CODE`, keep the Supabase free project active or it pauses after about a week.
-
+- 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).

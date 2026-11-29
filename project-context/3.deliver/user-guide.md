@@ -34,13 +34,13 @@ It is for the capstone demo audience (the course instructor and invited viewers)
 **To run it locally** (developers):
 - macOS or Linux, Docker Desktop (for Postgres 16), Node.js 24 (24.19.0 used), Python 3.12 with uv 0.13.7.
 - Optional: an Anthropic API key for the AI helpers. Without it, both helpers return their fallback, which costs nothing.
-- Environment variable **names** (values never committed): backend `ANTHROPIC_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`, `DEMO_ACCESS_CODE`, `ALLOWED_ORIGINS`, `AI_SPEND_CAP_USD`, `AI_MODEL_SUGGEST`, `AI_MODEL_ASSIST`, `AAMAD_TARGET_RUNTIME` (`crewai`), `AI_EFFORT`, `COOKIE_SECURE`, `TRACE_LOG_DIR` (`backend/.env.example`); frontend `BACKEND_URL`, `NEXT_PUBLIC_API_MODE` (`frontend/.env.example`).
+- Environment variable **names** (values never committed): backend `ANTHROPIC_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`, `DEMO_ACCESS_CODE`, `JOURNAL_KEYS`, `ALLOWED_ORIGINS`, `AI_SPEND_CAP_USD`, `AI_MODEL_SUGGEST`, `AI_MODEL_ASSIST`, `AAMAD_TARGET_RUNTIME` (`crewai`), `AI_EFFORT`, `COOKIE_SECURE`, `TRACE_LOG_DIR` (`backend/.env.example`); frontend `BACKEND_URL`, `NEXT_PUBLIC_API_MODE` (`frontend/.env.example`).
 
 ### 3. Installation
 
 **Local install** (from `setup.md` §5):
 
-1. Copy the env examples: `cp backend/.env.example backend/.env` and `cp frontend/.env.example frontend/.env.local`. In `backend/.env`, set `DEMO_ACCESS_CODE` (any code you will type at sign-in) and `SESSION_SECRET`; add `ANTHROPIC_API_KEY` only if you want real AI answers. On Safari set `COOKIE_SECURE=false` for plain-http local use.
+1. Copy the env examples: `cp backend/.env.example backend/.env` and `cp frontend/.env.example frontend/.env.local`. In `backend/.env`, set `DEMO_ACCESS_CODE` (any code you will type at sign-in), `SESSION_SECRET` and `JOURNAL_KEYS` (`echo "1:$(openssl rand -base64 32)"`; the backend won't start without it); add `ANTHROPIC_API_KEY` only if you want real AI answers. On Safari set `COOKIE_SECURE=false` for plain-http local use.
 2. Install: `cd frontend && npm install`, then `cd backend && uv sync`.
 3. Start the database: `docker compose up -d db` (Postgres on :5432).
 4. Create the schema and the synthetic data: `cd backend && uv run alembic upgrade head && uv run python -m app.seed`.
@@ -49,7 +49,7 @@ It is for the capstone demo audience (the course instructor and invited viewers)
    - UI only, with a built-in mock API: `cd frontend && npm run dev` (http://localhost:3000; the mock access code is `demo`).
    - Against the real backend: `cd frontend && NEXT_PUBLIC_API_MODE=live BACKEND_URL=http://localhost:8000 npm run build && NEXT_PUBLIC_API_MODE=live BACKEND_URL=http://localhost:8000 npx next start -p 3000`. `BACKEND_URL` is fixed at build time, so rebuild after changing it.
 
-**Configuration notes**: `aamad.config.yml` selects the `crewai` runtime. Keep `AI_SPEND_CAP_USD` at or below the agreed budget (the online demo uses 17). Reseeding with `python -m app.seed --reset` restores the demo data and keeps the AI spend log; `--wipe-traces` also clears the spend log and should not be used on a shared database.
+**Configuration notes**: `aamad.config.yml` selects the `crewai` runtime. Keep `AI_SPEND_CAP_USD` at or below the agreed budget (the online demo uses 17). Reseeding with `python -m app.seed --reset` restores the demo data and keeps the AI spend log, and deletes every journal note; `--wipe-traces` also clears the spend log and should not be used on a shared database.
 
 **Verify**: `curl http://localhost:8000/healthz` returns `{"status":"ok"}`; `curl http://localhost:3000/api/healthz` returns the same through the frontend proxy (live mode). The live smoke suite: `cd frontend && DEMO_ACCESS_CODE=<your code> npm run test:live` on a freshly seeded database.
 
@@ -111,7 +111,7 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 - Full runbook: `project-context/3.deliver/deploy.md` §8, split into operator actions (account sign-ups, secrets, the Anthropic spend limit, the Supabase Data API switch) and agent actions (promotion, migrations, seeding, smoke tests, alert watching). Hosting: Vercel (frontend), Railway in Singapore (backend container), Supabase Postgres in Singapore.
 - Production deploys only from the `production` branch, moved forward by the manual `promote` workflow after CI passes. The minimum deploy commit is `14f39a8`.
 - Reseed the online database once on the evening of Fri 27 Nov (HKT) so the demo data and `CAFE42` are fresh for 28–29 Nov.
-- **Rollback overview**: redeploy the previous backend deployment in Railway and use Instant Rollback in Vercel; to switch only AI off, remove `ANTHROPIC_API_KEY`; to end every session, rotate `SESSION_SECRET`; to restore the data, run `python -m app.seed --reset` (keeps the AI spend log). Details in deploy.md §7.
+- **Rollback overview**: redeploy the previous backend deployment in Railway and use Instant Rollback in Vercel; to switch only AI off, remove `ANTHROPIC_API_KEY`; to end every session, rotate `SESSION_SECRET`; to restore the data, run `python -m app.seed --reset` (keeps the AI spend log, deletes journal notes). Details in deploy.md §7.
 
 ## Sources
 
@@ -136,3 +136,4 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 
 - 2026-11-23T13:40Z — persona: `devops-eng` — action: `*document-user-guide` — output: `project-context/3.deliver/user-guide.md` (temp file then rename) — runtime resolved: `crewai` (`AAMAD_TARGET_RUNTIME`, matches `aamad.config.yml`) — model calls: 0 — no application code changed, nothing committed.
 - 2026-11-29 — operator-approved `sync-docs` from `frontend-eng`: event registration path. Source: `frontend/app/(app)/events/[id]/event.tsx`.
+- 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
