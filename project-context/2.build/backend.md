@@ -7,7 +7,7 @@ Backend built by `@backend.eng` (`*develop-be`, `*define-runtime`, `*implement-e
 | Area | Status | Where |
 |------|--------|-------|
 | API contract: Pydantic schemas + OpenAPI | Done. 72 paths, 88 operations (2026-11-29) | `backend/app/api/schemas/`, `backend/openapi.json` |
-| Data model and migration | Done. 28 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/` (`0001` to `0004`) |
+| Data model and migration | Done. 28 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/` (`0001` to `0005`) |
 | Policy module (all authorization and visibility rules) | Done | `backend/app/services/policy.py` |
 | Non-AI endpoints (Must US-001 to US-015, US-023; Should US-016 to US-022, US-025) | Done | `backend/app/api/routes/`, `backend/app/services/` |
 | Two crews with guardrails, traces and fallbacks | Done; verified live on Sonnet 5.5 | `backend/app/crews/`, `backend/app/ai/` |
@@ -41,7 +41,7 @@ The SAD table is marked indicative. These were needed by a user story or by ux.m
 | `PUT /me/directory-consent` | Directory consent needs its own writer, because saving a profile must never change consent (US-002 AC5, MN-001) |
 | `GET /me/profile/draft` | Reload keeps an unsaved draft |
 | `GET /requests`, `GET /connections`, `GET /connections/{id}`, `GET /blocks`, `DELETE /blocks/{user_id}` | Connections queue and unblock (US-008, US-010) |
-| `PUT /connections/{id}/follow-ups/{number}` | Follow-up self-report (US-021) |
+| `POST`, `PUT`, `DELETE /connections/{id}/catch-ups[/{catch_up_id}]` | Catch-up log (US-021, §11); replaced `PUT …/follow-ups/{number}` on 2026-11-30 |
 | `POST /circles`, `GET /circles/{id}`, `PATCH /circles/{id}`, `GET /circles/{id}/applications`, `POST …/applications/{uid}/decline` | Circle page and facilitator tools (US-011, US-016) |
 | `GET /events`, `GET /events/mine`, `GET /events/{id}`, `PUT /events/{id}`, `POST …/withdraw`, `POST …/cancel`, `PUT|DELETE …/co-hosts/{uid}`, `DELETE …/registrations/me`, `GET …/attendance`, `DELETE …/attendance-claims/me`, `GET /venues` | Event pages, host tools, co-hosts (US-012 to US-015, US-018, US-020, US-025) |
 | `GET /admin/users`, `PUT /admin/users/{id}/roles` | The admin *Roles* screen (ux.md §2) |
@@ -308,7 +308,19 @@ CR-021 tests: 17 failed, 4 passed before the feature (the 4 that passed only exp
 - `@frontend.eng`: done 2026-11-29 (`frontend.md` §12): `schema.d.ts` regenerated, the 13 operations and `journal` are in the client and mock.
 - `@devops.eng`: `JOURNAL_KEYS` must be set in Railway **before** this is promoted, or the new backend will not start. `seed --reset` deletes every note. The eval runner and `scripts/export_openapi.py` load the app, so they need it in `backend/.env` too.
 - `@security.eng`: CR-018 to CR-022 and CR-026 (journal) are ready to check.
-- The check-in form still shows the other person's dates (OQ-A14, unchanged on instruction; a test pins it). The prep card does not use it.
+- OQ-A14 is closed by the catch-up log (§11).
+
+## 11. Catch-up log (SAD change 2026-11-29, built 2026-11-30)
+
+Where §10 says "check-in", this section is current.
+
+- **Data**: `catch_ups` (one author, `on_date`, `rating`; RLS on) replaces `follow_up_reports`. Migration `0005` was run up, down and up on a scratch database with six kinds of old row: a range becomes its end, an update time becomes the Hong Kong day, a future date becomes today, a "did not meet" row is dropped, a remover's cleared row keeps no date. `alembic check` shows no drift.
+- **API**: `POST` 201, `PUT`, `DELETE` 204. Refusals: 422 `date_in_future`, 409 `catch_up_same_day`, 409 `catch_up_limit` (100). `Connection.catch_ups` holds the actor's own entries only. `Reflection` has `catch_ups` and no `times_met`; `ExportConnection.catch_ups` holds `on_date` and `rating`.
+- **CR-029**: every query in `services/catch_ups.py` filters on the actor. Tests: every outsider, the pair-mate and the admin get the same 404 as for an unknown id, and 17 responses to three other people are byte-for-byte equal before and after Sam logs.
+- **CR-021**: `clear()` blanks the remover's date, rating and both times; the entry still counts.
+- **Funnel**: per pair, the higher of the two people's counts over active and ended rows. A count can fall when someone deletes an entry; ending a connection never lowers it.
+- **Test-first**: the new test file failed on import before the feature existed. Eleven deliberate faults, all caught.
+- **Not followed**: none. **Deploy**: the old endpoint is gone, so backend and frontend must be promoted together, and an older frontend cannot log a catch-up. The local `peers` database is still on the earlier migration.
 
 ## Sources
 
@@ -390,3 +402,4 @@ CR-021 tests: 17 failed, 4 passed before the feature (the 4 that passed only exp
 - 2026-11-29 — persona: `backend-eng` — action: `*develop-be`, `*implement-endpoint`, `*document-backend` (PRD v1.3 slice 1, US-026 to US-030) — output: `backend/**`, `.github/workflows/ci.yml` (throwaway `JOURNAL_KEYS` for `live-smoke`), `backend/.env.example` (name only), this file — sources: `sad.md` (v1.3) sections, `ux.md` §10, US-026 to US-030, `prd.md` and `system-description.md` v1.3 — `pytest` 402 passed, `ruff check`, `ruff format --check` and `mypy` (strict) clean, `alembic check` no drift, `docker build` and image import OK — `cryptography` 50.0.2 becomes a direct dependency — keys: random per test run, none stored — no model call; Prompt Trace omitted: no model is involved — no push, deploy or production database access — local scratch database created and dropped; `peers_test` recreated by the tests; the local `peers` database was not migrated — runtime resolved: `crewai` (`aamad.config.yml`) — mode: greenfield. Run in the main session as the persona, because `*sync-docs` needs the operator; model: claude-opus-5-5.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`). Spec drift left for `@system.arch`: SAD CR-020 import list; SAD §5 reversibility of `0004`.
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — *For the next personas* updated; slice numbers follow the new v1.3 order. The comment in migration `0004` still says slice 2 for AI prep (applied migration, not edited).
+- 2026-11-30 — persona: `backend-eng` — action: `*develop-be`, `*document-backend` (catch-up log, operator-approved) — ruff, format and mypy clean; pytest 417 passed; migration checked on a scratch database, dropped. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.

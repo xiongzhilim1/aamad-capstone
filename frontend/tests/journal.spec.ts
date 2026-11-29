@@ -373,7 +373,7 @@ test("chapter: timeline in words, counts, and two actions that land on the card 
   const chapter = page.getByRole("article", { name: "Lily" });
   await expect(chapter).toContainText("Connected 5 days");
   await expect(chapter.getByRole("listitem")).toHaveText([
-    "Connected on 12 Nov 2026", "Contact details: you sharing · Lily not yet", "First check-in: you met", "Second check-in: not reported by you yet",
+    "Connected on 12 Nov 2026", "Contact details: you sharing · Lily not yet", "Last catch-up: 15 Nov",
   ]);
   await expect(chapter).toContainText("3 notes · 2 open items");
   await expect(chapter.locator("[data-cover]")).toHaveAttribute("aria-hidden", "true");
@@ -386,32 +386,21 @@ test("chapter: timeline in words, counts, and two actions that land on the card 
   await expect(box(page)).toBeFocused();
 });
 
-test("chapter: the nudge shows 14 days on without an own check-in, and stops once reported", async ({ page }) => {
+test("chapter: the nudge shows 14 days on with nothing logged, and stops once something is", async ({ page }) => {
   await signIn(page, "Lily", "/connections");
   const chapter = page.getByRole("article", { name: "Sam" });
   await expect(chapter).toContainText("1 note · 1 open item");
-  // Sam reported, Lily did not: Sam's report is not shown as Lily's.
-  await expect(chapter).toContainText("First check-in: not reported by you yet");
+  // Sam has logged one, Lily has not: Sam's is not shown.
+  await expect(chapter).toContainText("No catch-up logged yet");
   await expect(chapter).not.toContainText("How did it go");
   await changeDb(page, `db.connections[0].connected_at = new Date(Date.parse(db.connections[0].connected_at) - 9 * 86400000).toISOString();`);
   await page.reload();
   await expect(chapter).toContainText("Connected 14 days");
-  await expect(chapter).toContainText("How did it go with Sam? Add your first check-in.");
-  await changeDb(page, `db.connections[0].follow_ups.push({ number: 1, reporter: "${LILY_ID}", met: false, period_start: null, period_end: null, usefulness: null });`);
+  await expect(chapter).toContainText("How did it go with Sam? Log your first catch-up.");
+  await changeDb(page, `db.connections[0].catch_ups.push({ id: "x", author: "${LILY_ID}", on_date: "2026-11-16", rating: null });`);
   await page.reload();
-  await expect(chapter).toContainText("First check-in: reported by you");
+  await expect(chapter).toContainText("Last catch-up: 16 Nov");
   await expect(chapter).not.toContainText("How did it go");
-});
-
-test("chapter: never states the other person's check-in as the reader's own", async ({ page }) => {
-  await signIn(page, "Lily", "/connections");
-  const chapter = page.getByRole("article", { name: "Sam" });
-  await chapter.waitFor();
-  // Lily says they did not meet; Sam says they did. The API's `met` is then true for both.
-  await changeDb(page, `db.connections[0].follow_ups.push({ number: 1, reporter: "${LILY_ID}", met: false, period_start: null, period_end: null, usefulness: null });`);
-  await page.reload();
-  await expect(chapter).toContainText("First check-in: reported by you");
-  await expect(chapter).not.toContainText("you met");
 });
 
 // --- UX-038 ---
@@ -425,13 +414,13 @@ test("UX-038: the prep card quotes the reader's own dated notes and works with A
   const card = page.locator(`#${await toggle.getAttribute("aria-controls")}`);
   await expect(page.getByRole("heading", { level: 2, name: "Before you meet Lily" })).toBeFocused();
   await expect(card.getByRole("heading", { level: 3 })).toHaveText(["Last time", "From your note", "Open items", "From your open items", "Questions you could ask"]);
-  await expect(card).toContainText("You met, and rated it 4 of 5.");
+  await expect(card).toContainText("You met on 15 November, and rated it 4 of 5.");
   await expect(card.locator("figcaption")).toHaveText([/^From your note, 16 November/, "From your note, 14 November", "From your note, 12 November"]);
   await expect(card.locator("blockquote").first()).toHaveText(/^[^]{1,220}…$/);
   await expect(card.getByRole("region", { name: "From your open items" }).getByRole("listitem")).toHaveText([/^Did this happen: Send/, /^Did this happen: Introduce/]);
   await expect(card.getByRole("region", { name: "Questions you could ask" })).not.toContainText("Did this happen");
   await expect(card).toContainText("What would make the next month a good one for you?");
-  await expect(card).toContainText("Put together from your notes, your check-ins and what Lily shows on this page.");
+  await expect(card).toContainText("Put together from your notes, your catch-ups and what Lily shows on this page.");
   await expect(page.locator("main")).not.toContainText(/\bAI\b|suggested by|generated/i);
   await shot(page, "prep");
   await card.getByRole("button", { name: /^Read in full/ }).click();
@@ -453,18 +442,18 @@ test("UX-038: more than five open items are counted, not listed", async ({ page 
   await expect(card.getByRole("region", { name: "Open items", exact: true }).getByRole("listitem")).toHaveCount(5);
 });
 
-test("UX-038: nothing from the other person's check-ins, whether or not they reported", async ({ page }) => {
+test("UX-038: nothing from the other person's catch-ups, whether or not they logged any", async ({ page }) => {
   await open(page, "Lily");
   const card = page.locator("#prep-card");
   await page.getByRole("button", { name: "Prepare for our next meet-up" }).click();
-  await expect(card).toContainText("You connected on 12 November. You haven't reported a meet-up yet.");
+  await expect(card).toContainText("You connected on 12 November. You haven't logged a catch-up yet.");
   await expect(card).not.toContainText(/You met|of 5/);
-  // Lily has written a note, so give Lily a report and Sam a different one: each sees their own.
-  await changeDb(page, `db.connections[0].follow_ups.push({ number: 1, reporter: "${LILY_ID}", met: true, period_start: "2026-11-13", period_end: null, usefulness: 2 });`);
+  // Give Lily an entry too: each sees their own.
+  await changeDb(page, `db.connections[0].catch_ups.push({ id: "y", author: "${LILY_ID}", on_date: "2026-11-16", rating: 2 });`);
   await as(page, SAM, LILY);
   await page.getByRole("button", { name: "Prepare for our next meet-up" }).click();
-  await expect(card).toContainText("You met, and rated it 4 of 5.");
-  await expect(card).not.toContainText(/2 of 5|13 Nov|Reported by Lily/);
+  await expect(card).toContainText("You met on 15 November, and rated it 4 of 5.");
+  await expect(card).not.toContainText(/2 of 5|met on 16 Nov/);
 });
 
 test("UX-038: with nothing written, the card still helps", async ({ page }) => {
@@ -472,7 +461,7 @@ test("UX-038: with nothing written, the card still helps", async ({ page }) => {
   await page.getByRole("button", { name: "Prepare for our next meet-up" }).click();
   const card = page.locator("#prep-card");
   await expect(card.getByRole("heading", { level: 3 })).toHaveText(["Last time", "Questions you could ask"]);
-  await expect(card).toContainText("You connected on 17 November. You haven't reported a meet-up yet.");
+  await expect(card).toContainText("You connected on 17 November. You haven't logged a catch-up yet.");
   await expect(card).toContainText("What would make the next month a good one for you?");
   await expect(card).toContainText("Nothing noted yet. Write a line after you meet.");
   await shot(page, "prep-empty");
@@ -492,7 +481,7 @@ test("UX-039: the end dialog lists true counts and consequences, starts on Keep 
   await expect(dialog.getByRole("listitem")).toHaveText([
     "Your 3 notes and 3 items about Lily, done ones included, will be deleted.",
     "Contact sharing ends both ways. Details already seen can't be unseen.",
-    "Your check-in rating and dates are deleted too.",
+    "Your catch-up dates and ratings are deleted too.",
     "Lily won't get a message, but you'll no longer be in their connections. Anything they wrote for themselves stays with them.",
     "This can't be undone. You can send a new request later.",
   ]);
@@ -569,7 +558,7 @@ test("UX-040: the remover sees no trace; the other person sees a read-only Past 
   await expect(past.locator("[data-cover]")).toHaveCount(0);
   await expect(past.getByRole("button", { name: /edit|prepare/i })).toHaveCount(0);
   await expect(past.getByRole("textbox")).toHaveCount(0);
-  await expect(past).not.toContainText(/ended by|removed|Sam ended|you ended|check-in/i);
+  await expect(past).not.toContainText(/ended by|removed|Sam ended|you ended|catch-up/i);
   await shot(page, "past-open");
   await page.goto(LILY);
   await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
@@ -648,13 +637,13 @@ test("UX-041: being blocked changes nothing in the journal", async ({ page }) =>
 
 // --- UX-042 ---
 
-test("UX-042: the reflection shows four figures and one sentence, and names and ranks no one", async ({ page }) => {
+test("UX-042: the reflection shows three figures and one sentence, and names and ranks no one", async ({ page }) => {
   await signIn(page, "Sam", "/connections");
   const panel = page.getByRole("region", { name: "Who you enjoy meeting" });
-  await expect(panel.getByRole("term")).toHaveText(["Check-ins you reported", "Times you met", "Your average rating", "Open items"]);
-  await expect(panel.getByRole("definition")).toHaveText(["1", "1", "4 of 5", "2"]);
+  await expect(panel.getByRole("term")).toHaveText(["Catch-ups you logged", "Your average rating", "Open items"]);
+  await expect(panel.getByRole("definition")).toHaveText(["1", "4 of 5", "2"]);
   await expect(panel).toContainText("People you rated 4 or 5 most often care about Sustainability and Social impact.");
-  await expect(panel).toContainText("From your own check-ins and notes. Only you can see it. It changes nothing about who you're shown.");
+  await expect(panel).toContainText("From your own catch-ups and notes. Only you can see it. It changes nothing about who you're shown.");
   await expect(panel).not.toContainText(/Lily|Grace|\btop\b|\bbest\b|#1/i);
   await shot(page, "list");
 });
@@ -662,7 +651,7 @@ test("UX-042: the reflection shows four figures and one sentence, and names and 
 test("UX-042: with no ratings there are no figures, only how to start", async ({ page }) => {
   await signIn(page, "Mei", "/connections");
   const panel = page.getByRole("region", { name: "Who you enjoy meeting" });
-  await expect(panel).toContainText("Rate a check-in to start seeing patterns here.");
+  await expect(panel).toContainText("Rate a catch-up to start seeing patterns here.");
   await expect(panel.getByRole("definition")).toHaveCount(0);
   await shot(page, "list-empty");
 });
@@ -674,8 +663,8 @@ test("UX-043: export waits for the tick, and the file holds what the sheet says"
   const button = page.getByRole("button", { name: "Export my journal" });
   await button.click();
   const sheet = page.getByRole("dialog", { name: "Export my journal" });
-  await expect(sheet).toContainText("Your notes, open items and check-ins, with names and dates, including past connections.");
-  await expect(sheet).toContainText("Contact details, anything others keep private, their check-ins or ratings, anyone you've blocked.");
+  await expect(sheet).toContainText("Your notes, open items and catch-ups, with names and dates, including past connections.");
+  await expect(sheet).toContainText("Contact details, anything others keep private, their catch-ups or ratings, anyone you've blocked.");
   await expect(sheet).toContainText("This file holds your notes about other people, and it isn't encrypted. Keep it somewhere safe.");
   const md = sheet.getByRole("button", { name: "Download Markdown" });
   const json = sheet.getByRole("button", { name: "Download JSON" });
@@ -690,7 +679,7 @@ test("UX-043: export waits for the tick, and the file holds what the sheet says"
   expect(file.connections.map((c: { display_name: string }) => c.display_name)).toEqual(["Lily", "Grace"]);
   expect(file.connections[0].notes).toHaveLength(3);
   expect(file.connections[0].items).toHaveLength(3);
-  expect(file.connections[0].check_ins).toEqual([{ number: 1, met: true, period_start: null, period_end: null, rating: 4 }]);
+  expect(file.connections[0].catch_ups).toEqual([{ on_date: "2026-11-15", rating: 4 }]);
   expect(file.connections[1].ended_at).not.toBeNull();
   expect(JSON.stringify(file)).not.toMatch(/example\.test|WhatsApp|Very direct|cost sheet/);
   await expect(sheet).toBeHidden();
@@ -945,7 +934,7 @@ test("§10.7: the journal unavailable stays in its section; loading is labelled;
   await signIn(page, "Sam", `${LILY}?mock_fail=1&mock_fail_on=${encodeURIComponent("GET /connections/{connection_id}/journal")}`);
   await expect(notesArea(page).getByRole("alert")).toContainText("We couldn't load your notes.");
   await expect(page.getByText("You: sharing · Lily: not yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save first catch-up" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log a catch-up" })).toBeVisible();
   await shot(page, "unavailable");
   await endButton(page).click(); // asks for the true counts again
   await expect(endDialog(page)).toContainText("Your 3 notes and 3 items about Lily, done ones included, will be deleted.");
@@ -976,7 +965,7 @@ test("§10.8: phone order, two columns from 1024, no horizontal scroll, and long
   await expect(notesArea(page).getByRole("article")).toHaveCount(4);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const top = async (name: string) => (await page.getByRole("heading", { name, exact: true }).first().boundingBox())!;
-  const [notes, items, person, sharing, checkIns] = [await top("Your notes"), await top("Open items"), await top("Lily"), await top("Share contact details"), await top("Did you catch up?")];
+  const [notes, items, person, sharing, checkIns] = [await top("Your notes"), await top("Open items"), await top("Lily"), await top("Share contact details"), await top("Catch-ups")];
   const prepare = (await page.getByRole("button", { name: "Prepare for our next meet-up" }).boundingBox())!;
   const end = (await endButton(page).boundingBox())!;
   expect(prepare.y).toBeLessThan(notes.y);

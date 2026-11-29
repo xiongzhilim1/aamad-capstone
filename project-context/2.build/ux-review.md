@@ -176,6 +176,10 @@ Renderer: Playwright 1.65.1 / Chromium, mocked API. Rendered at 375 × 812, 768 
 
 Visual regression: **passed** (33 of 33) after the operator approved new `connections-phone`, `-tablet` and `-laptop` baselines on 2026-11-29. No baseline covers the person page. **Human judgment by the operator: pending.** Not tested: screen readers, browser Back with unsaved text, zoom to 200 %.
 
+#### Catch-up log (2026-11-30, ux.md §11)
+
+Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (375), list after a save (375), form (1280). Kept in `screenshots/journal/`. Functional 30 passed; keyboard passed; axe 0 violations in two new states at three widths; live walk-through passed. J-03 is closed at its source: only the reader's own entries are sent. No new finding. The older screenshots of the person page, list and dialogs in that folder predate this change. **Human judgment by the operator: pending.** Not tested: screen readers; the native date picker on a phone.
+
 ### 6. Remaining limitations
 
 - Open human-judgment findings: none. H-011 covers the circle page only; an admin still sees *Join circle* / *Ask to join* on circle **cards** in lists (`CircleCard` has no manage signal), outside the operator's decision.
@@ -222,3 +226,4 @@ Visual regression: **passed** (33 of 33) after the operator approved new `connec
 - 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 33 snapshots regenerated; rerun 33 passed.
 - 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (PRD v1.3 slice 1, ux.md §10) — findings J-01 to J-09; baselines not updated; operator judgment pending. Model: claude-opus-5-5.
 - 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 3 snapshots regenerated; rerun 33 passed.
+- 2026-11-30 — persona: `frontend-eng` — action: `*review-ui` (catch-up log) — no new finding; `connections-phone` baseline pending. Model: claude-opus-5-5.

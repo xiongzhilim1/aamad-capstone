@@ -48,6 +48,11 @@ const SEEDS: Record<"samLily" | "samGrace", Seed[]> = {
   ],
 };
 
+export type MockCatchUp = Connection["catch_ups"][number];
+/** The reader's own entries, newest date first. The other person's are never sent (CR-029). */
+export const ownCatchUps = (c: Connection, me: MockUser) =>
+  c.catch_ups.filter((x) => x.author === me.id).sort((a, b) => (b.on_date ?? "").localeCompare(a.on_date ?? ""));
+
 let rows: Row[] | null = null;
 
 /** Built once per page load from the seed, then kept in memory. */
@@ -178,11 +183,11 @@ function prepCard(db: MockDb, me: MockUser, c: Connection, scenario: Scenario): 
   const other = otherOf(db, c, me);
   const name = other.display_name;
   const own = mine(db, me, c.id, scenario);
-  const report = c.follow_ups.filter((f) => f.reporter === me.id).sort((a, b) => b.number - a.number)[0];
-  const said = report?.met ? "You met" : "You reported that you didn't meet";
-  const last = !report
-    ? `You connected on ${LONG_DAY.format(new Date(c.connected_at))}. You haven't reported a meet-up yet.`
-    : report.usefulness !== null ? `${said}, and rated it ${report.usefulness} of 5.` : `${said}.`;
+  const latest = ownCatchUps(c, me)[0];
+  const met = latest?.on_date ? `You met on ${LONG_DAY.format(new Date(`${latest.on_date}T00:00:00`))}` : "You met";
+  const last = !latest
+    ? `You connected on ${LONG_DAY.format(new Date(c.connected_at))}. You haven't logged a catch-up yet.`
+    : latest.rating !== null ? `${met}, and rated it ${latest.rating} of 5.` : `${met}.`;
   const quotes = own.notes.filter((n) => n.text !== null).slice(0, 3).map((n) => {
     const chars = [...n.text!];
     const cut = chars.length > 220;
@@ -210,7 +215,7 @@ function prepCard(db: MockDb, me: MockUser, c: Connection, scenario: Scenario): 
   return {
     mode: "template", title: `Before you meet ${name}`, sections,
     empty_note: quotes.length || open.length ? null : "Nothing noted yet. Write a line after you meet.",
-    footer: `Put together from your notes, your check-ins and what ${name} shows on this page.`,
+    footer: `Put together from your notes, your catch-ups and what ${name} shows on this page.`,
     used: { notes: quotes.length, items: Math.min(open.length, 5), cut: quotes.some((q) => q.cut) },
   };
 }
@@ -228,18 +233,17 @@ function exportFile(db: MockDb, me: MockUser, scenario: Scenario): S["JournalFil
       display_name: otherOf(db, c, me).display_name, connected_at: c.connected_at, ended_at: c.ended_at,
       notes: own.notes.map(exported),
       items: own.items.map((r) => ({ ...exported(r), done: r.done_at !== null, done_at: r.done_at })),
-      check_ins: c.follow_ups.filter((f) => f.reporter === me.id)
-        .map((f) => ({ number: f.number, met: f.met, period_start: f.period_start, period_end: f.period_end, rating: f.usefulness })),
+      catch_ups: ownCatchUps(c, me).map((x) => ({ on_date: x.on_date, rating: x.rating })),
     };
   });
-  return { exported_at: iso(), connections: connections.filter((c) => c.notes.length || c.items.length || c.check_ins.length) };
+  return { exported_at: iso(), connections: connections.filter((c) => c.notes.length || c.items.length || c.catch_ups.length) };
 }
 function markdown(file: S["JournalFile"]) {
   const day = (t: string) => FULL_DAY.format(new Date(t));
   const out = ["# My journal", "", `Exported ${day(file.exported_at)}.`];
   for (const c of file.connections) {
     out.push("", `## ${c.display_name}`, "", `Connected ${day(c.connected_at)}${c.ended_at ? `, ended ${day(c.ended_at)}` : ""}.`);
-    if (c.check_ins.length) out.push("", "### Check-ins", "", ...c.check_ins.map((f) => `- Check-in ${f.number}: ${f.met ? "you met" : "you didn't meet"}${f.rating ? `, rated ${f.rating} of 5` : ""}`));
+    if (c.catch_ups.length) out.push("", "### Catch-ups", "", ...c.catch_ups.map((x) => `- ${x.on_date ? day(`${x.on_date}T00:00:00`) : "Date not recorded"}${x.rating ? `, rated ${x.rating} of 5` : ""}`));
     if (c.items.length) out.push("", "### Open items", "", ...c.items.map((i) => `- [${i.done ? "x" : " "}] ${i.text ?? "(This can't be opened.)"} (${day(i.created_at)})`));
     if (c.notes.length) out.push("", "### Notes", ...c.notes.flatMap((n) => ["", `${day(n.created_at)}:`, "", (n.text ?? "(This can't be opened.)").split("\n").map((l) => `> ${l}`).join("\n")]));
   }
@@ -331,15 +335,15 @@ export const journalHandlers: Pick<Handlers, JournalOps> = {
   },
   "GET /journal/reflection": ({ db, me, scenario }) => {
     const conns = visible(db, me, false, scenario);
-    const reports = conns.flatMap((c) => c.follow_ups.filter((f) => f.reporter === me.id).map((f) => ({ f, other: otherOf(db, c, me) })));
-    const rated = reports.filter((r) => r.f.usefulness !== null);
-    const enjoyed = new Set(rated.filter((r) => r.f.usefulness! >= 4).map((r) => r.other));
+    const reports = conns.flatMap((c) => ownCatchUps(c, me).map((f) => ({ f, other: otherOf(db, c, me) })));
+    const rated = reports.filter((r) => r.f.rating !== null);
+    const enjoyed = new Set(rated.filter((r) => r.f.rating! >= 4).map((r) => r.other));
     const order: string[] = INTERESTS; // ties follow the vocabulary, as on the server
     const tally = new Map<string, number>();
     for (const u of enjoyed) if (u.visibility.interests === "public") for (const t of u.fields.interests ?? []) tally.set(t, (tally.get(t) ?? 0) + 1);
     return {
-      ratings: rated.length, check_ins: reports.length, times_met: reports.filter((r) => r.f.met).length,
-      average_rating: rated.length ? Math.round((rated.reduce((n, r) => n + r.f.usefulness!, 0) / rated.length) * 10) / 10 : null,
+      ratings: rated.length, catch_ups: reports.length,
+      average_rating: rated.length ? Math.round((rated.reduce((n, r) => n + r.f.rating!, 0) / rated.length) * 10) / 10 : null,
       open_items: conns.reduce((n, c) => n + mine(db, me, c.id, scenario).open.length, 0),
       often_care_about: [...tally].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 2).map(([value]) => ({ value, label: label(value) })),
     };

@@ -406,7 +406,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/connections/{connection_id}/follow-ups/{number}": {
+    "/connections/{connection_id}/catch-ups": {
         parameters: {
             query?: never;
             header?: never;
@@ -414,13 +414,32 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Report a catch-up
-         * @description Idempotent self-report; a pair is counted once (MD-015, AC-013).
+         * Log a catch-up
+         * @description My own log, seen only by me (CR-029). `422 date_in_future`, `409 catch_up_same_day`,
+         *     `409 catch_up_limit` at 100.
          */
-        put: operations["put_follow_up"];
-        post?: never;
+        post: operations["add_catch_up"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/catch-ups/{catch_up_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a catch-up */
+        put: operations["edit_catch_up"];
+        post?: never;
+        /** Delete a catch-up */
+        delete: operations["delete_catch_up"];
         options?: never;
         head?: never;
         patch?: never;
@@ -538,7 +557,7 @@ export interface paths {
         };
         /**
          * Prep card for one connection
-         * @description Built by code from my notes, items and check-ins and the person's public fields. No model
+         * @description Built by code from my notes, items and catch-ups and the person's public fields. No model
          *     is called, so it works with AI off. `409 blocked_by_you` while I block this person.
          */
         get: operations["get_prep_card"];
@@ -1070,7 +1089,7 @@ export interface paths {
         };
         /**
          * Who I enjoy meeting
-         * @description From my own check-ins and items on current connections. Changes nothing about matching.
+         * @description From my own catch-ups and items on current connections. Changes nothing about matching.
          */
         get: operations["get_reflection"];
         put?: never;
@@ -1622,6 +1641,35 @@ export interface components {
             user_id: string;
         };
         /**
+         * CatchUp
+         * @description An entry in my own log. The other person's entries are never sent (CR-029).
+         */
+        CatchUp: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * On Date
+             * @description Null when the day was not recorded.
+             */
+            on_date: string | null;
+            /** Rating */
+            rating: number | null;
+        };
+        /** CatchUpWrite */
+        CatchUpWrite: {
+            /**
+             * On Date
+             * Format: date
+             * @description The day we met: today or earlier, in Hong Kong.
+             */
+            on_date: string;
+            /** Rating */
+            rating?: number | null;
+        };
+        /**
          * Challenge
          * @enum {string}
          */
@@ -1861,13 +1909,16 @@ export interface components {
         /** Connection */
         Connection: {
             /**
+             * Catch Ups
+             * @description My own entries only, newest first.
+             */
+            catch_ups: components["schemas"]["CatchUp"][];
+            /**
              * Connected At
              * Format: date-time
              */
             connected_at: string;
             contact_sharing: components["schemas"]["ContactSharing"];
-            /** Follow Ups */
-            follow_ups: components["schemas"]["FollowUp"][];
             /**
              * Id
              * Format: uuid
@@ -2262,23 +2313,17 @@ export interface components {
              */
             venue_text?: string | null;
         };
-        /** ExportCheckIn */
-        ExportCheckIn: {
-            /** Met */
-            met: boolean;
-            /** Number */
-            number: number;
-            /** Period End */
-            period_end: string | null;
-            /** Period Start */
-            period_start: string | null;
+        /** ExportCatchUp */
+        ExportCatchUp: {
+            /** On Date */
+            on_date: string | null;
             /** Rating */
             rating: number | null;
         };
         /** ExportConnection */
         ExportConnection: {
-            /** Check Ins */
-            check_ins: components["schemas"]["ExportCheckIn"][];
+            /** Catch Ups */
+            catch_ups: components["schemas"]["ExportCatchUp"][];
             /**
              * Connected At
              * Format: date-time
@@ -2334,41 +2379,6 @@ export interface components {
             field: string;
             /** Message */
             message: string;
-        };
-        /**
-         * FollowUp
-         * @description A catch-up self-report. `met` null means no report; false means "we did not meet".
-         */
-        FollowUp: {
-            /** Met */
-            met?: boolean | null;
-            /**
-             * Number
-             * @enum {integer}
-             */
-            number: 1 | 2;
-            /** Period End */
-            period_end?: string | null;
-            /** Period Start */
-            period_start?: string | null;
-            /**
-             * Reported By Me
-             * @default false
-             */
-            reported_by_me: boolean;
-            /** Usefulness */
-            usefulness?: number | null;
-        };
-        /** FollowUpReport */
-        FollowUpReport: {
-            /** Met */
-            met: boolean;
-            /** Period End */
-            period_end?: string | null;
-            /** Period Start */
-            period_start?: string | null;
-            /** Usefulness */
-            usefulness?: number | null;
         };
         /**
          * FunnelUnit
@@ -3043,13 +3053,13 @@ export interface components {
         };
         /**
          * Reflection
-         * @description Computed from my own check-ins and items. Names and ranks no one (MD-029).
+         * @description Computed from my own catch-ups and items. Names and ranks no one (MD-029).
          */
         Reflection: {
             /** Average Rating */
             average_rating: number | null;
-            /** Check Ins */
-            check_ins: number;
+            /** Catch Ups */
+            catch_ups: number;
             /**
              * Often Care About
              * @description Most common public interests of people I rated 4 or 5; at most two.
@@ -3059,11 +3069,9 @@ export interface components {
             open_items: number;
             /**
              * Ratings
-             * @description How many check-ins I rated. Zero: show the empty wording.
+             * @description How many catch-ups I rated. Zero: show the empty wording.
              */
             ratings: number;
-            /** Times Met */
-            times_met: number;
         };
         /** RegistrationResult */
         RegistrationResult: {
@@ -4686,20 +4694,81 @@ export interface operations {
             };
         };
     };
-    put_follow_up: {
+    add_catch_up: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 connection_id: string;
-                /** @description First (1) or second (2) catch-up. */
-                number: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FollowUpReport"];
+                "application/json": components["schemas"]["CatchUpWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUp"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_catch_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                catch_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatchUpWrite"];
             };
         };
         responses: {
@@ -4709,8 +4778,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Connection"];
+                    "application/json": components["schemas"]["CatchUp"];
                 };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_catch_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                catch_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in */
             401: {

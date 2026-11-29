@@ -88,13 +88,14 @@ export type JournalMode = "ok" | "limits" | "unreadable";
 const JOURNAL_MODES: JournalMode[] = ["ok", "limits", "unreadable"];
 /** The named ones are journal refusals the screen normally prevents, e.g. after a change in another tab. */
 type FailStatus = 403 | 404 | 422 | 500 | "network" | keyof typeof REFUSALS;
-const REFUSALS: Record<"note_too_long" | "item_too_long" | "note_limit" | "item_limit", [status: number, message: string]> = {
+const REFUSALS: Record<"note_too_long" | "item_too_long" | "note_limit" | "item_limit" | "catch_up_limit", [status: number, message: string]> = {
   note_too_long: [422, "Keep it under 4,000 characters: 4,112 now."],
   item_too_long: [422, "Keep it under 280 characters: 281 now."],
   note_limit: [409, "You've reached 200 notes about Lily. Delete one to add another."],
+  catch_up_limit: [409, "You've reached 100 catch-ups with Lily. Delete one to add another."],
   item_limit: [409, "You have 50 open items with Lily. Finish or delete one first."],
 };
-const FAIL_STATUSES: FailStatus[] = [403, 404, 422, 500, "network", "note_too_long", "item_too_long", "note_limit", "item_limit"];
+const FAIL_STATUSES: FailStatus[] = [403, 404, 422, 500, "network", "note_too_long", "item_too_long", "note_limit", "item_limit", "catch_up_limit"];
 const AI_MODES: AiMode[] = ["ok", "slow", "partial", "ai_unavailable", "ai_timeout", "ai_budget_exhausted",
   "rate_limited", "no_candidates"];
 const SCENARIO_KEY = "pc.mock.scenario";
@@ -158,7 +159,8 @@ function saveDb(db: MockDb) {
 
 const CREATED = new Set<OpKey>(["POST /blocks", "POST /circles", "POST /events", "POST /reports",
   "POST /requests", "POST /admin/venues", "POST /events/{event_id}/attendance-claims",
-  "POST /connections/{connection_id}/notes", "POST /connections/{connection_id}/items"]);
+  "POST /connections/{connection_id}/notes", "POST /connections/{connection_id}/items",
+  "POST /connections/{connection_id}/catch-ups"]);
 const ARRAY_PARAMS = new Set(["stage", "interests", "challenges"]);
 /** Reachable before a persona is chosen. */
 const PUBLIC = new Set<OpKey>(["GET /session", "POST /session/demo-access", "DELETE /session", "GET /healthz"]);

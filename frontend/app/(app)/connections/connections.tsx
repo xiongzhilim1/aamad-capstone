@@ -50,7 +50,7 @@ function ConnectionsPage() {
   // Nothing to export, as far as this page can tell; the server has the last word (409 nothing_to_export).
   const blocked = new Set(blocks.data?.map((b) => b.person.id));
   const nothingWritten = !!past.data && past.data.length === 0 && !!connections.data?.every((c) =>
-    blocked.has(c.person.id) || (c.journal.notes + c.journal.open_items + c.journal.done_items === 0 && !c.follow_ups.some((f) => f.reported_by_me)));
+    blocked.has(c.person.id) || (c.journal.notes + c.journal.open_items + c.journal.done_items === 0 && c.catch_ups.length === 0));
 
   const error = inbox.error ?? connections.error;
   const loading = inbox.loading || connections.loading;

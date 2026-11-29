@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui";
  * Asks before unsaved text is lost (UX-046): in-app links and the rail's Sign out get a dialog,
  * closing or reloading the tab gets the browser's own warning. Browser Back is not covered.
  */
-export function useUnsavedGuard(unsaved: "note" | "item" | null, discard: () => void) {
+export function useUnsavedGuard(unsaved: "note" | "item" | "catch-up" | null, discard: () => void) {
   const router = useRouter();
   const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
   /** Set once the person chose Leave, so the click that follows goes through. */
@@ -55,7 +55,7 @@ export function useUnsavedGuard(unsaved: "note" | "item" | null, discard: () => 
         leaving?.go();
       }}
     >
-      <p>Your text isn&apos;t saved anywhere.</p>
+      <p>{unsaved === "catch-up" ? "Your answers aren't saved anywhere." : "Your text isn't saved anywhere."}</p>
     </ConfirmDialog>
   );
 }

@@ -119,12 +119,11 @@ export function Reflection() {
       ) : !r ? (
         <div role="status" aria-label="Loading your figures" className="pc-skeleton mt-3 h-3 w-3/4 rounded-md" />
       ) : r.ratings === 0 || r.average_rating === null ? (
-        <p className="mt-1">Rate a check-in to start seeing patterns here.</p>
+        <p className="mt-1">Rate a catch-up to start seeing patterns here.</p>
       ) : (
         <>
-          <dl className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-            <Figure label="Check-ins you reported" value={r.check_ins} />
-            <Figure label="Times you met" value={r.times_met} />
+          <dl className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+            <Figure label="Catch-ups you logged" value={r.catch_ups} />
             <Figure label="Your average rating" value={`${r.average_rating} of 5`} />
             <Figure label="Open items" value={r.open_items} />
           </dl>
@@ -133,7 +132,7 @@ export function Reflection() {
           )}
         </>
       )}
-      <p className="mt-2 text-meta text-muted">From your own check-ins and notes. Only you can see it. It changes nothing about who you&apos;re shown.</p>
+      <p className="mt-2 text-meta text-muted">From your own catch-ups and notes. Only you can see it. It changes nothing about who you&apos;re shown.</p>
     </section>
   );
 }
@@ -193,11 +192,11 @@ function ExportBody({ empty, onDone }: { empty: boolean; onDone: () => void }) {
     <div className="space-y-4">
       <div>
         <h3 className="text-body">In the file</h3>
-        <p>Your notes, open items and check-ins, with names and dates, including past connections.</p>
+        <p>Your notes, open items and catch-ups, with names and dates, including past connections.</p>
       </div>
       <div>
         <h3 className="text-body">Not in the file</h3>
-        <p>Contact details, anything others keep private, their check-ins or ratings, anyone you&apos;ve blocked.</p>
+        <p>Contact details, anything others keep private, their catch-ups or ratings, anyone you&apos;ve blocked.</p>
       </div>
       <Banner tone="warning" live={false}>This file holds your notes about other people, and it isn&apos;t encrypted. Keep it somewhere safe.</Banner>
       <div className="flex items-center gap-3">

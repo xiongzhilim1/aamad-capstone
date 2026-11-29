@@ -34,6 +34,10 @@ export function formatShortDay(iso: string, now: number) {
   const d = new Date(iso);
   return (d.getFullYear() === new Date(now).getFullYear() ? DAY_MONTH_SHORT : DAY).format(d);
 }
+/** A calendar day from the API ("2026-11-15") as a moment on that day, in the viewer's time zone. */
+export const atLocalDay = (day: string) => `${day}T00:00:00`;
+/** The viewer's calendar day as "2026-11-15". */
+export const localToday = (now: number) => toLocalInput(new Date(now).toISOString()).slice(0, 10);
 /** Whole calendar days between two moments, in the viewer's time zone. */
 export function daysBetween(from: string, to: number) {
   const day = (t: string | number) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };

@@ -46,7 +46,7 @@ export function EndConnection({ connectionId, name, journal }: { connectionId: s
         <ul className="list-disc space-y-1 pl-5">
           {notes && <li>{notes}</li>}
           <li>Contact sharing ends both ways. Details already seen can&apos;t be unseen.</li>
-          <li>Your check-in rating and dates are deleted too.</li>
+          <li>Your catch-up dates and ratings are deleted too.</li>
           <li>{name} won&apos;t get a message, but you&apos;ll no longer be in their connections. Anything they wrote for themselves stays with them.</li>
           <li>This can&apos;t be undone. You can send a new request later.</li>
         </ul>

@@ -23,7 +23,7 @@ Frontend built by `@frontend.eng` (`*develop-fe`, `*style-ui`, `*review-ui`, `*d
 ## 2. API client and mock
 
 - **Types**: `frontend/lib/api/schema.d.ts` is generated from `backend/openapi.json` with `npm run gen:api` (openapi-typescript). Nothing in it is edited by hand.
-- **Client**: `frontend/lib/api/client.ts` has one function per operation, all 88 operations in `openapi.json` (the 13 slice 1 operations since 2026-11-29), built on `openapi-fetch` so request and response types are checked at compile time. Screens import `api` and never call `fetch`.
+- **Client**: `frontend/lib/api/client.ts` has one function per operation, all 90 operations in `openapi.json`, built on `openapi-fetch` so request and response types are checked at compile time. Screens import `api` and never call `fetch`.
 - **Transport** (`lib/api/http.ts`): base URL `/api` (the rewrite in `next.config.ts` strips it), `credentials: "same-origin"`, no token anywhere: the session is the server-set HttpOnly cookie. Every non-2xx response becomes one `ApiError` built from the envelope `{"error": {code, message, fallback, trace_id, fields?, retry_at?}}`. Field errors (`fields`) are shown next to the named input; a 404 shows the not-found panel.
 - **Mock** (`lib/api/mock/`): while `NEXT_PUBLIC_API_MODE` is unset or `mock`, the client's `fetch` is replaced by an in-browser handler. Its handler table is typed `{ [operation]: handler }` over the generated paths, so **the build fails if an operation in `openapi.json` has no mock or a mock returns the wrong shape**. It mirrors the backend's rules closely enough for the UI states to be real: unlisted and blocked people never appear; Private: matching fields are stripped from other people's cards; filters match public fields only (the same rules as `services/discovery.py`); unpublished events are 404; the reconnection list needs confirmed attendance; check-in codes expire and lock after 5 wrong tries; contact details appear only when both sides share; a circle's facilitators are its members (§8). State lives in `sessionStorage`, like a server session. Seed data copies `backend/app/seed.py` (13 personas, 3 circles, 4 events, 2 venues). The mock access code is `demo`.
 - **AI fallbacks**: `POST /suggestions` and `POST /me/profile/draft` always return 200 with `status: "ok" | "draft" | "fallback"`, as the contract says. The mock produces each one; a reviewer picks it with a URL parameter:
@@ -224,13 +224,11 @@ PRD v1.3 slice 1, US-026 to US-030. No backend change, no model call, no AI word
 
 - **404 on save** is the §10.7 "no longer connected" state for a new note, an edit, an item and a tick; text stays. A 404 on *delete* counts as deleted, because the row is gone.
 - **End dialog** reloads the journal when opened and reads `totals`. If the journal can't be loaded, the line has no numbers.
-- **Own check-in on a chapter**: `FollowUp.met` is true when *either* person reported meeting (OQ-A14), so it can't be shown as the reader's own (MD-028). "You met" is shown only with the reader's own rating, "you didn't meet" only when nobody reported meeting; otherwise "reported by you".
 - **Prep card**: own-item questions are a section of their own, *From your open items*, before *Questions you could ask* (as in the prototype). It reloads when notes, items or a check-in change.
 - **Device storage**: drafts live in component state; both text controls set `autocomplete="off"`. The mock keeps its world in `sessionStorage`, so it stores only deleted ids and ticks there; text typed in mock mode is lost on reload. `/connections` is kept mounted and hidden by the router, so an opened Past entry stayed in the document of other screens; `ResetOnHide` clears it.
 - **Counting** is in characters after trimming, as on the server.
 - **Blocked by me**: the chapter drops Prepare, Write a note and the nudge, which would lead to hidden notes.
-- **Layout only**: the check-in form has one column from 1024 px to fit the right column; its behaviour is untouched.
-- **Mock aids**: `?mock_journal=limits|unreadable`; `mock_fail_status` also takes `note_too_long`, `item_too_long`, `note_limit`, `item_limit`. The mock seed has journal rows and an ended Sam–Grace connection that the backend seed has not. `met` in the mock now follows the backend.
+- **Mock aids**: `?mock_journal=limits|unreadable`; `mock_fail_status` also takes `note_too_long`, `item_too_long`, `note_limit`, `item_limit`. The mock seed has journal rows and an ended Sam–Grace connection that the backend seed has not.
 
 **Shared components changed**: `useDialog` ignores the close event that follows its own `close()`. Before this, *Block* and *Report* on every person card closed as soon as they opened (Block confirmed against the previous code; ux-review.md J-01). `ConfirmDialog` has `busyLabel` and cannot be dismissed while busy; `Button` takes a `ref`; `QueueSection` and `PageHeader` take a heading id.
 
@@ -244,13 +242,25 @@ Fifteen deliberate faults were tried; 14 were caught at first. The other (no res
 
 **Not followed, or not specified in §10**
 
-1. §10.2 "First check-in: you met": see the decision above; the API can't support it in every case.
+1. §10.2 "First check-in: you met": the API could not support it; closed by the catch-up log (§13).
 2. §10.2 "a section with nothing in it is left out" against "(both unchanged)" for *Needs your reply* and *Waiting on them*: kept unchanged, with their empty lines, so *Needs your reply* is always first. Reflection and export always show, because they have empty wording.
 3. §10.7 "Retry": a failed load uses the shared `ErrorBanner` ("Try again"), as elsewhere (H-013). Saves, deletes, ending and export say *Retry*.
 4. UX-046: browser Back is not guarded, as for create circle. Leaving with an unsaved *item* asks "Leave without saving this item?"; the line "Your text isn't saved anywhere." is mine. The rail's *Sign out* asks too.
 5. Wording not in §10, written here: delete and item failures, "Item added.", "Item saved.", "Item deleted.", "Note deleted.", "This item can't be opened.", "Keep note", "Keep notes", "Delete all", "Connected today", the export intro and its success toast.
 6. Same-day notes add the time to the heading, so two actions don't share a name.
-7. In the end dialog, "Your check-in rating and dates are deleted too." shows even with no check-in, as written in §10.5.
+7. In the end dialog, the line about catch-up dates and ratings shows even with none, as written in §10.5.
+
+## 13. Catch-up log (ux.md §11, approved 2026-11-29, built 2026-11-30)
+
+`app/(app)/connections/[id]/catch-ups.tsx` replaces the two fixed forms: one button, a form with a date and an optional rating, and the reader's own entries. The unsaved prompt moved up to the person page, so one prompt covers notes, items and catch-ups. The chapter shows "Last catch-up: 15 Nov"; the reflection has three figures. The mock mirrors the refusals and sends only the reader's entries.
+
+| Criterion | Evidence (`tests/catch-ups.spec.ts`, 375 / 768 / 1280) |
+|-----------|------|
+| UX-047 to UX-052 | one or more tests each; `a11y.spec.ts` has `catch-up-form` and `catch-up-saved` |
+
+Eight deliberate faults: seven caught at once, the eighth (a second accent button) after its test was tightened. A live walk-through passed on a scratch database: log, same-date refusal, delete, reload, and Lily seeing none of Sam's.
+
+**Not specified in §11, chosen here**: "Catch-up deleted.", "Keep catch-up", the link text "Write a note", and "Your answers aren't saved anywhere." in the leave prompt. The limit message comes from the server only.
 
 ## Sources
 
@@ -294,7 +304,7 @@ Fifteen deliberate faults were tried; 14 were caught at first. The other (no res
 - **For `@security.eng`** (2026-11-22): SEC-005 is fixed in the frontend for pages and assets (§10): `X-Frame-Options: DENY`, CSP with `frame-ancestors 'none'` (no-nonce form; `'unsafe-inline'` kept, see §10), `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. Residuals: `/api/*` responses carry only the backend's headers; production CSP not yet run in a browser. `security.md` status is yours to update.
 - **For `@devops.eng`**: set HSTS (and optionally `upgrade-insecure-requests`) at the HTTPS host; consider `nosniff` on `/api/*` at the host. After the next `next build`, run `test:live` once to confirm the production CSP blocks nothing.
 
-- **For `@product-mgr` / `@backend.eng`** (2026-11-29): the chapter needs the reader's own `met` per check-in. With OQ-A14, expose it on `FollowUp` so "you met" can always be shown.
+- **For the operator** (`*update-visual-baselines`, 2026-11-30): `connections-phone` differs because "check-in" became "catch-up". Not updated; `-tablet` and `-laptop` changed too but stay under the threshold.
 - **For `@qa.eng`**: `npm run lint` on this machine reports 440 errors, all in the untracked `frontend/.next-prototype/` build folder; a clean checkout has none. Left in place.
 
 ## Audit
@@ -323,3 +333,4 @@ Fifteen deliberate faults were tried; 14 were caught at first. The other (no res
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
 - 2026-11-29 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (PRD v1.3 slice 1, ux.md §10, operator-approved 2026-11-29) — branch `slice-1-journal` — results: eslint clean outside `.next-prototype/`; `tsc` and `next build` passed; `test:ui` 340 passed / 11 skipped; `journal.spec.ts` alone, rerun after a last mock change, 148 passed / 2 skipped (rail tests run at 1280 only), plus a Report test added last, 3 passed; `test:a11y` 183 passed, 0 serious or critical; `test:visual` 30 passed, **3 failed** (`connections-*`, intended, baselines not updated); `test:live` 16 passed on a scratch database, production build and CSP. A throwaway live journal walk-through (write, edit, prep, export, end, real 404 while writing, Past connections) passed; scratch database dropped, not committed. No model calls. Run in the main session as the persona; model: claude-opus-5-5; runtime: `crewai`.
 - 2026-11-29 — persona: `frontend-eng` — actions: `*update-visual-baselines`, `sync-docs` (both operator-approved) — `connections-*` regenerated (3), rerun 33 passed; `backend.md` and `user-guide.md` updated. Spec drift open: ux.md §10.2 "you met".
+- 2026-11-30 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (catch-up log) — eslint (outside `.next-prototype/`), tsc and a live-mode `next build` passed; `test:ui` 370 passed / 11 skipped; `test:a11y` 189 passed, 0 serious or critical; `test:visual` 32 passed, **1 failed** (`connections-phone`, intended, not updated); `test:live` 16 passed. The keyboard test was tightened after those runs and rerun (3 passed). Model: claude-opus-5-5; runtime: `crewai`; no model calls.

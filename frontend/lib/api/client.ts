@@ -2,7 +2,7 @@ import { http, unwrap } from "./http";
 import type { S } from "./types";
 
 /**
- * Typed API client: one function per backend operation (88 operations, 72 paths).
+ * Typed API client: one function per backend operation (90 operations, 73 paths).
  * Request and response types come from `schema.d.ts`, generated from backend/openapi.json
  * by `npm run gen:api`. Screens import from here and never call `fetch` themselves.
  */
@@ -57,13 +57,12 @@ export const api = {
     unwrap(
       http.PUT("/contact-shares/{connection_id}", { params: { path: { connection_id } }, body: { share } }),
     ),
-  putFollowUp: (connection_id: string, number: 1 | 2, body: S["FollowUpReport"]) =>
-    unwrap(
-      http.PUT("/connections/{connection_id}/follow-ups/{number}", {
-        params: { path: { connection_id, number } },
-        body,
-      }),
-    ),
+  addCatchUp: (connection_id: string, body: S["CatchUpWrite"]) =>
+    unwrap(http.POST("/connections/{connection_id}/catch-ups", { params: { path: { connection_id } }, body })),
+  editCatchUp: (connection_id: string, catch_up_id: string, body: S["CatchUpWrite"]) =>
+    unwrap(http.PUT("/connections/{connection_id}/catch-ups/{catch_up_id}", { params: { path: { connection_id, catch_up_id } }, body })),
+  deleteCatchUp: (connection_id: string, catch_up_id: string) =>
+    unwrap(http.DELETE("/connections/{connection_id}/catch-ups/{catch_up_id}", { params: { path: { connection_id, catch_up_id } } })),
   endConnection: (connection_id: string) =>
     unwrap(
       http.POST("/connections/{connection_id}/remove", { params: { path: { connection_id } }, body: { confirm: true } }),

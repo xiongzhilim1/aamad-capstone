@@ -129,6 +129,16 @@ const cases: Case[] = [
     await p.getByRole("button", { name: "Save note" }).click();
     await expect(p.getByText(/^You're no longer connected with Lily/)).toBeVisible();
   } },
+  { name: "catch-up-form", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Log a catch-up" }).click();
+    await p.getByLabel("When did you meet?").fill("2026-11-18");
+    await expect(p.getByText("Choose today or an earlier date.")).toBeVisible();
+  } },
+  { name: "catch-up-saved", persona: "Lily", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Log a catch-up" }).click();
+    await p.getByRole("button", { name: "Save catch-up" }).click();
+    await expect(p.getByText("Want to note something down?")).toBeVisible();
+  } },
   { name: "journal-end-dialog", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
     await p.getByRole("button", { name: "End this connection" }).click();
     await expect(p.getByRole("dialog", { name: "End your connection with Lily?" })).toBeVisible();

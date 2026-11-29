@@ -14,6 +14,7 @@ export type EventDetail = S["EventDetail"];
 export type OwnProfile = S["OwnProfile"];
 export type Vocabulary = S["Vocabulary"];
 export type Connection = S["Connection"];
+export type CatchUp = S["CatchUp"];
 export type JournalPage = S["JournalPage"];
 export type JournalNote = S["JournalNote"];
 export type JournalItem = S["JournalItem"];

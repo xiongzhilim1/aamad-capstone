@@ -42,33 +42,42 @@ const ordered = (items: JournalItem[]) => [
   ...items.filter((i) => i.done).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")),
 ];
 
-export function Journal({ connectionId, name, journal, checkInVersion }: {
-  connectionId: string; name: string; journal: JournalState; checkInVersion: number;
-}) {
-  const [dirty, setDirty] = useState<Record<string, "note" | "item" | null>>({});
+export type Unsaved = "note" | "item" | "catch-up";
+export type Mark = (key: string, kind: Unsaved) => (on: boolean) => void;
+
+/** Which texts and answers on the page are unsaved, and the prompt before they are lost. */
+export function useUnsaved() {
+  const [dirty, setDirty] = useState<Record<string, Unsaved | null>>({});
   const [round, setRound] = useState(0);
-  const mark = useCallback((key: string, kind: "note" | "item") => (on: boolean) =>
-    setDirty((prev) => ({ ...prev, [key]: on ? kind : null })), []);
+  const mark = useCallback<Mark>((key, kind) => (on) => setDirty((prev) => ({ ...prev, [key]: on ? kind : null })), []);
   const kinds = Object.values(dirty).filter((k) => k !== null);
   const guard = useUnsavedGuard(kinds.includes("note") ? "note" : kinds[0] ?? null, () => setRound((r) => r + 1));
-  const { data } = journal;
+  return { mark, guard, round };
+}
 
+export function Journal({ connectionId, name, journal, logged, mark, round }: {
+  connectionId: string; name: string; journal: JournalState;
+  /** Changes when a catch-up does, so an open prep card follows. */
+  logged: number;
+  mark: Mark;
+  /** Changes when unsaved text is thrown away. */
+  round: number;
+}) {
+  const { data } = journal;
+  if (data?.hidden_by_my_block) {
+    return (
+      <Banner live={false}>
+        You blocked {name}, so your notes about them are hidden.{" "}
+        <Link href="/connections#blocked" className="underline underline-offset-2">Unblock to see them again.</Link>
+      </Banner>
+    );
+  }
   return (
-    <>
-      {guard}
-      {data?.hidden_by_my_block ? (
-        <Banner live={false}>
-          You blocked {name}, so your notes about them are hidden.{" "}
-          <Link href="/connections#blocked" className="underline underline-offset-2">Unblock to see them again.</Link>
-        </Banner>
-      ) : (
-        <div key={round} className="space-y-6">
-          {(data || journal.error) && <Prepare connectionId={connectionId} name={name} version={journal.version + checkInVersion} />}
-          <Notes connectionId={connectionId} name={name} journal={journal} mark={mark} />
-          {data && <Items connectionId={connectionId} name={name} page={data} change={journal.change} mark={mark} />}
-        </div>
-      )}
-    </>
+    <div key={round} className="space-y-6">
+      {(data || journal.error) && <Prepare connectionId={connectionId} name={name} version={journal.version + logged} />}
+      <Notes connectionId={connectionId} name={name} journal={journal} mark={mark} />
+      {data && <Items connectionId={connectionId} name={name} page={data} change={journal.change} mark={mark} />}
+    </div>
   );
 }
 
@@ -178,7 +187,6 @@ const SkeletonLines = ({ label }: { label: string }) => (
 
 // --- Your notes ---
 
-type Mark = (key: string, kind: "note" | "item") => (on: boolean) => void;
 const PAGE = 10;
 
 function Notes({ connectionId, name, journal, mark }: { connectionId: string; name: string; journal: JournalState; mark: Mark }) {
@@ -261,7 +269,7 @@ function NotesBody({ connectionId, name, page, change, mark, onGone }: {
         <p>Never used for matching or suggestions.</p>
       </div>
       <NoteBox
-        ref={box} label="What do you want to remember?" value={text} onChange={setText} readOnly={action.pending !== null}
+        ref={box} label="What do you want to remember?" main value={text} onChange={setText} readOnly={action.pending !== null}
         error={refusal(action.error) ?? (full && n > 0 ? `You've reached ${NOTE_LIMIT} notes about ${name}. Delete one to add another.` : undefined)}
       />
       <SaveProblem error={action.error} what="note" name={name} onRetry={save} />

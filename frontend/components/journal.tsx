@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "re
 import { ApiError } from "@/lib/api/http";
 import type { Connection, JournalItem, JournalNote } from "@/lib/api/types";
 import { focusIfLost } from "@/lib/focus-after";
-import { daysBetween, formatDay, formatLongDay, formatShortDay, formatTime, plural } from "@/lib/format";
+import { atLocalDay, daysBetween, formatDay, formatLongDay, formatShortDay, formatTime, plural } from "@/lib/format";
 import { useAction } from "@/lib/use-query";
 import { Cover } from "./cover";
 import { Banner, Button, ConfirmDialog, cx, Field, LinkButton, Textarea } from "./ui";
@@ -25,7 +25,8 @@ export const ITEM_TOO_LONG = `Keep it under ${ITEM_MAX} characters.`;
 
 // --- failed saves (ux.md §10.7) ---
 
-const SAID_BY_SERVER = new Set(["note_too_long", "note_limit", "item_limit", "blocked_by_you", "unreadable", "validation_error"]);
+const SAID_BY_SERVER = new Set(["note_too_long", "note_limit", "item_limit", "blocked_by_you", "unreadable", "validation_error",
+  "catch_up_same_day", "catch_up_limit", "date_in_future"]);
 /** A refusal the person can act on, shown at the field. Anything else is a failed save. */
 export function refusal(error: ApiError | null) {
   if (!error) return undefined;
@@ -43,18 +44,18 @@ export async function goneIsFine(call: Promise<unknown>) {
 }
 
 /** A save that failed, or the connection that ended meanwhile (404). The text is always kept. */
-export function SaveProblem({ error, what, name, onRetry }: { error: ApiError | null; what: "note" | "item"; name: string; onRetry: () => void }) {
+export function SaveProblem({ error, what, name, onRetry }: { error: ApiError | null; what: "note" | "item" | "catch-up"; name: string; onRetry: () => void }) {
   if (!error || refusal(error)) return null;
   if (error.notFound) {
     return (
       <Banner tone="error" action={<LinkButton href="/connections">Back to Connections</LinkButton>}>
-        You&apos;re no longer connected with {name}, so this can&apos;t be saved. Copy your text if you need it.
+        You&apos;re no longer connected with {name}, so this can&apos;t be saved.{what !== "catch-up" && " Copy your text if you need it."}
       </Banner>
     );
   }
   return (
     <Banner tone="error" action={<Button onClick={onRetry}>Retry</Button>}>
-      Couldn&apos;t save your {what}. Your text is still here.
+      Couldn&apos;t save your {what}. Your {what === "catch-up" ? "answers are" : "text is"} still here.
     </Banner>
   );
 }
@@ -62,8 +63,11 @@ export function SaveProblem({ error, what, name, onRetry }: { error: ApiError | 
 // --- the note box, for a new note and for an edit ---
 
 export function NoteBox({
-  label, value, onChange, error, readOnly, ref,
-}: { label: string; value: string; onChange: (v: string) => void; error?: string; readOnly?: boolean; ref?: Ref<HTMLTextAreaElement> }) {
+  label, value, onChange, error, readOnly, main, ref,
+}: {
+  label: string;
+  /** The box for a new note: other sections send focus to it. */
+  main?: boolean; value: string; onChange: (v: string) => void; error?: string; readOnly?: boolean; ref?: Ref<HTMLTextAreaElement> }) {
   const n = textLength(value);
   const over = noteTooLong(n);
   // Spoken only from 3,900, in steps of 20, so it does not talk over every key press.
@@ -73,7 +77,7 @@ export function NoteBox({
       <Field label={label} error={over ?? error}>
         {(p) => (
           // autoComplete off: the browser must not keep the text to restore the form later.
-          <Textarea {...p} ref={ref} rows={4} dir="auto" autoComplete="off" value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
+          <Textarea {...p} data-note-box={main || undefined} ref={ref} rows={4} dir="auto" autoComplete="off" value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
         )}
       </Field>
       {n >= 3500 && !over && <p aria-hidden className="mt-1 text-meta text-muted">{count(n)} of {count(NOTE_MAX)} characters</p>}
@@ -211,22 +215,11 @@ export function ItemText({ item }: { item: JournalItem }) {
 
 const FOURTEEN_DAYS = 14;
 
-/**
- * The actor's own check-in. `met` on the connection is true when either person reported meeting, so on its
- * own it could show the other person's report (MD-028). It is stated only where it must be the actor's: not
- * met at all, or met with the actor's own rating, which the form asks for only after "Yes, we met".
- */
-function ownCheckIn(f: Connection["follow_ups"][number]) {
-  if (!f.reported_by_me) return "not reported by you yet";
-  if (f.met === false) return "you didn't meet";
-  return f.usefulness != null ? "you met" : "reported by you";
-}
-
 export function Chapter({ connection: c, now, blockedByMe }: { connection: Connection; now: number; blockedByMe: boolean }) {
   const id = useId();
   const name = c.person.display_name;
   const days = daysBetween(c.connected_at, now);
-  const [first, second] = [1, 2].map((n) => c.follow_ups.find((f) => f.number === n));
+  const last = c.catch_ups[0]; // the reader's own, newest first
   const counts = [
     c.journal.notes > 0 && plural(c.journal.notes, "note"),
     c.journal.open_items > 0 && plural(c.journal.open_items, "open item"),
@@ -234,7 +227,7 @@ export function Chapter({ connection: c, now, blockedByMe }: { connection: Conne
   const points: [text: ReactNode, reached: boolean][] = [
     [`Connected on ${formatDay(c.connected_at)}`, true],
     [`Contact details: you ${c.contact_sharing.mine ? "sharing" : "not yet"} · ${name} ${c.contact_sharing.theirs ? "sharing" : "not yet"}`, c.contact_sharing.mine && c.contact_sharing.theirs],
-    ...([["First", first], ["Second", second]] as const).flatMap(([n, f]): [string, boolean][] => (f ? [[`${n} check-in: ${ownCheckIn(f)}`, f.reported_by_me]] : [])),
+    [!last ? "No catch-up logged yet" : `Last catch-up: ${last.on_date ? formatShortDay(atLocalDay(last.on_date), now) : "date not recorded"}`, !!last],
   ];
   return (
     <article aria-labelledby={id} className="rounded-card-lg border border-line bg-surface p-4">
@@ -257,8 +250,8 @@ export function Chapter({ connection: c, now, blockedByMe }: { connection: Conne
         ))}
       </ol>
       {counts && <p className="mt-3 font-semibold">{counts}</p>}
-      {days >= FOURTEEN_DAYS && !first?.reported_by_me && !blockedByMe && (
-        <p className="mt-2 text-muted">How did it go with {name}? Add your first check-in.</p>
+      {days >= FOURTEEN_DAYS && !last && !blockedByMe && (
+        <p className="mt-2 text-muted">How did it go with {name}? Log your first catch-up.</p>
       )}
       {!blockedByMe && (
         <div className="mt-3 flex flex-wrap gap-2">
