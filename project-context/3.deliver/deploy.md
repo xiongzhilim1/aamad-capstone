@@ -326,4 +326,10 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
   - Data: production seeded once with `python -m app.seed` (operator, locally against the Supabase session pooler URL from the clipboard). Supabase DB password rotated after it was pasted in chat; old password verified rejected.
   - Not yet done / optional: read-only `test:live` against production; V-1 (visitor IP in Railway logs for a wrong code); anon REST refused check for SEC-004 (Data API was switched off in the dashboard, not yet probed); Railway memory ≥ 1 GB and Hobby plan (account was on the trial when configured; operator to confirm).
   - After the demo (O-9): revoke the demo Anthropic key, rotate `DEMO_ACCESS_CODE`, keep the Supabase free project active or it pauses after about a week.
-
+- 2026-11-29T10:49Z — persona: `devops-eng` (main session; operator asked to promote) — **Release: visual uplift** (ux.md §9, PR #1). Status: live.
+  - `main` and `production` at `3cd4ed8` (was `936ddf2`) via `promote.yml` run 46254164171, after green CI run 46253302992 (6 of 6 jobs, including `live-smoke`). Frontend only: no backend, config or migration change, and Railway did not redeploy ("watched paths not modified").
+  - Checks by agent: `deploy/smoke.sh` 10 of 10 passed (S-1 and the header and CORS checks); the Supabase anon REST check (SEC-004) was skipped because no key was set. Live `/login` in Chromium at 1280 and 375: Palette C, Fraunces loaded from this origin, no console errors, no foreign requests, no horizontal scroll.
+  - Not checked on the live host: any screen behind sign-in (no demo code used). CI `live-smoke` ran them on a production build with its own database. Operator click-through pending.
+  - Not in this release: Discover "One at a time" and the Connections journal (both wait for PRD v1.3).
+  - Rollback: Vercel *Instant Rollback* to the `936ddf2` deployment (§7); no data step.
+  - Prompt Trace: not applicable (no prompt authored). No secrets read or written. Model: claude-opus-5-5; runtime: `crewai`.
