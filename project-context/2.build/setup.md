@@ -15,7 +15,7 @@ aamad-capstone/
 │   ├── app/main.py           app factory; routes in app/api/routes (contract in backend/openapi.json)
 │   ├── app/ai/               the two crew wrappers go here (SAD §4 Runtime Integration Layer)
 │   ├── app/crews/config/     agents.yaml / tasks.yaml go here (CrewAI adapter rule)
-│   ├── migrations/           Alembic migrations (0001 to 0004, RLS enabled on every table)
+│   ├── migrations/           Alembic migrations (0001 to 0005, RLS enabled on every table)
 │   ├── tests/test_healthz.py smoke test
 │   ├── Dockerfile            python:3.12-slim + uv, locked install, /healthz HEALTHCHECK; non-root user `app`, `$PORT`-aware start
 │   └── .env.example          backend env names (SAD §4)
@@ -144,3 +144,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-28 — operator-approved `sync-docs` from `devops-eng` (Deliver): §1 tree (Dockerfile, CI and promote workflows), §6 CI jobs and manual promotion. Source: `backend/Dockerfile`, `.github/workflows/ci.yml`, `.github/workflows/promote.yml`.
 - 2026-11-29 — operator-approved `sync-docs` from `frontend-eng`: Assumptions, palette name (Palette C). Source: `frontend/app/tokens.css`.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
+- 2026-11-30 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — migration range. Source: migration `0005`.

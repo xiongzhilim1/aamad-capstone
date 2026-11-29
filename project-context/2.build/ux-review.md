@@ -178,7 +178,7 @@ Visual regression: **passed** (33 of 33) after the operator approved new `connec
 
 #### Catch-up log (2026-11-30, ux.md §11)
 
-Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (375), list after a save (375), form (1280). Kept in `screenshots/journal/`. Functional 30 passed; keyboard passed; axe 0 violations in two new states at three widths; live walk-through passed. J-03 is closed at its source: only the reader's own entries are sent. No new finding. The older screenshots of the person page, list and dialogs in that folder predate this change. **Human judgment by the operator: pending.** Not tested: screen readers; the native date picker on a phone.
+Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (375), list after a save (375), form (1280). Kept in `screenshots/journal/`. Functional 30 passed; keyboard passed; axe 0 violations in two new states at three widths; live walk-through passed. J-03 is closed at its source: only the reader's own entries are sent. No new finding. Visual regression passed (33 of 33) with the `connections-*` baselines the operator approved on 2026-11-30. The older screenshots of the person page, list and dialogs in that folder predate this change. **Human judgment by the operator: pending.** Not tested: screen readers; the native date picker on a phone.
 
 ### 6. Remaining limitations
 

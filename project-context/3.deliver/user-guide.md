@@ -25,7 +25,7 @@ It is for the capstone demo audience (the course instructor and invited viewers)
 - No chat, notifications, email, booking or payments. Contact details are shown in the app only after both people agree to share.
 - AI help is capped by a total budget for the demo; when it is used up, Suggest and Summarise switch to their manual alternatives.
 - Tested in Chromium (Chrome and Edge). Safari and Firefox were not tested (qa.md G-04). Screen-reader use was not tested (qa.md G-02).
-- Some rarer screens (for example submitting the follow-up form, and venue editing) were not exercised in the UI tests, although their server rules are tested (qa.md G-03).
+- Some rarer screens (for example venue editing) were not exercised in the UI tests, although their server rules are tested (qa.md G-03).
 
 ### 2. Prerequisites
 
@@ -138,3 +138,4 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 - 2026-11-29 — operator-approved `sync-docs` from `frontend-eng`: event registration path. Source: `frontend/app/(app)/events/[id]/event.tsx`.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — limitation line about untested screens. Source: `frontend/tests/journal.spec.ts`.
+- 2026-11-30 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — limitation line. Source: `frontend/tests/catch-ups.spec.ts`.
