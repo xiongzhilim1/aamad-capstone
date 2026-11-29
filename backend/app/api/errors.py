@@ -64,6 +64,15 @@ def _render(request: Request, status: int, body: ErrorBody) -> JSONResponse:
     return JSONResponse(status_code=status, content=content)
 
 
+def internal_error(request: Request) -> JSONResponse:
+    body = ErrorBody(
+        code="internal_error",
+        message="Something went wrong on our side. Nothing was lost; please try again.",
+        trace_id=trace_id_of(request),
+    )
+    return _render(request, 500, body)
+
+
 _STATUS_CODES = {
     400: "bad_request",
     401: "not_signed_in",
@@ -113,12 +122,7 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
         trace_id = trace_id_of(request)
         log.exception("unhandled error trace_id=%s", trace_id)
-        body = ErrorBody(
-            code="internal_error",
-            message="Something went wrong on our side. Nothing was lost; please try again.",
-            trace_id=trace_id,
-        )
-        return _render(request, 500, body)
+        return internal_error(request)
 
 
 def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:

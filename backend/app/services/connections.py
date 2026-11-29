@@ -14,6 +14,7 @@ from app.api.schemas.connections import (
     ContactSharing,
     FollowUp,
     FollowUpReport,
+    JournalCounts,
     ReportReceipt,
     RequestInbox,
 )
@@ -157,7 +158,9 @@ def decline(db: Session, actor: Actor, request_id: UUID) -> None:
     row.responded_at = policy.now()
 
 
-def connection_out(db: Session, conn: ConnectionRow, viewer_id: UUID) -> Connection:
+def connection_out(
+    db: Session, conn: ConnectionRow, viewer_id: UUID, counts: JournalCounts | None = None
+) -> Connection:
     other = policy.other_member(conn, viewer_id)
     sharers = set(
         db.scalars(select(ContactShare.user_id).where(ContactShare.connection_id == conn.id))
@@ -198,6 +201,7 @@ def connection_out(db: Session, conn: ConnectionRow, viewer_id: UUID) -> Connect
         contact_sharing=ContactSharing(mine=mine, theirs=theirs),
         their_contact=contact,
         follow_ups=follow_ups,
+        journal=counts or journal.counts(db, viewer_id, [conn])[conn.id],
     )
 
 
@@ -210,7 +214,8 @@ def list_connections(db: Session, actor: Actor) -> list[Connection]:
         )
         .order_by(ConnectionRow.created_at.desc())
     ).all()
-    return [connection_out(db, r, actor.id) for r in rows]
+    counts = journal.counts(db, actor.id, rows)
+    return [connection_out(db, r, actor.id, counts[r.id]) for r in rows]
 
 
 def set_contact_share(db: Session, actor: Actor, connection_id: UUID, share: bool) -> Connection:

@@ -54,6 +54,15 @@ class FollowUpReport(ApiModel):
     usefulness: int | None = Field(default=None, ge=1, le=5)
 
 
+class JournalCounts(ApiModel):
+    """My own journal counts for one connection, read without decrypting (ux.md OQ-UX12). All
+    zero while I block this person; the other person's block changes nothing."""
+
+    notes: int = 0
+    open_items: int = 0
+    done_items: int = 0
+
+
 class Connection(ApiModel):
     id: UUID
     person: PersonCard
@@ -63,6 +72,7 @@ class Connection(ApiModel):
         default=None, description="Present only while both sides share (AC-004)."
     )
     follow_ups: list[FollowUp]
+    journal: JournalCounts
 
 
 class ConnectionEnd(ApiModel):
