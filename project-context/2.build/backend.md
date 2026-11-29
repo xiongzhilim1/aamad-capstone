@@ -6,14 +6,15 @@ Backend built by `@backend.eng` (`*develop-be`, `*define-runtime`, `*implement-e
 
 | Area | Status | Where |
 |------|--------|-------|
-| API contract: Pydantic schemas + OpenAPI | Done. 61 paths, 75 operations | `backend/app/api/schemas/`, `backend/openapi.json` |
-| Data model and migration | Done. 24 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/0001_initial_schema.py` |
+| API contract: Pydantic schemas + OpenAPI | Done. 72 paths, 88 operations (2026-11-29) | `backend/app/api/schemas/`, `backend/openapi.json` |
+| Data model and migration | Done. 28 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/` (`0001` to `0004`) |
 | Policy module (all authorization and visibility rules) | Done | `backend/app/services/policy.py` |
 | Non-AI endpoints (Must US-001 to US-015, US-023; Should US-016 to US-022, US-025) | Done | `backend/app/api/routes/`, `backend/app/services/` |
 | Two crews with guardrails, traces and fallbacks | Done; verified live on Sonnet 5.5 | `backend/app/crews/`, `backend/app/ai/` |
 | Rate limit, spend breaker, circuit breaker | Done | `backend/app/ai/controls.py` |
 | Synthetic seed data and persona login | Done. 13 personas | `backend/app/seed.py` |
-| Tests | 89 passing against Postgres; none calls a model | `backend/tests/` |
+| PRD v1.3 slice 1: end a connection, journal, prep card, reflection, export (US-026 to US-030) | Done on branch `slice-1-journal`; see §10. No model is used | `backend/app/crypto.py`, `backend/app/services/{journal,prep_card,reflection,journal_export,connections}.py`, `backend/app/api/routes/journal.py` |
+| Tests | 402 passing against Postgres (2026-11-29); none calls a model | `backend/tests/` |
 
 ## 2. API contract
 
@@ -53,6 +54,7 @@ backend/
 │   ├── main.py              app factory; startup crew check (CR-008); error handlers
 │   ├── settings.py          env-based config
 │   ├── security.py          signed session cookie; event-code hashing
+│   ├── crypto.py            journal encryption; the only reader of JOURNAL_KEYS (CR-019)
 │   ├── seed.py              synthetic seed (python -m app.seed [--reset [--wipe-traces]]; --reset keeps model_traces)
 │   ├── domain/vocab.py      closed tag lists and enumerated states
 │   ├── api/
@@ -63,6 +65,8 @@ backend/
 │   ├── db/                  SQLAlchemy models; one transaction per request
 │   ├── services/
 │   │   ├── policy.py        every visibility, consent and role rule
+│   │   ├── journal.py       the only module that touches journal rows (CR-018, CR-020)
+│   │   ├── prep_card, reflection, journal_export   built from the author's own rows
 │   │   └── people, discovery, connections, circles, events, admin
 │   ├── ai/
 │   │   ├── suggestions.py   suggest(db, actor, trace_id): W06 → W07 → W08
@@ -87,10 +91,10 @@ The API routes never import CrewAI (SAD §4 Runtime Integration Layer). `app/ai/
 
 The editable source of this figure is `project-context/diagrams/backend-eng/data-model.html`. It shows the eleven core entities; the note on the figure lists the tables it leaves out.
 
-- All 24 tables are in `backend/app/db/models.py`. `alembic upgrade head` creates them and enables Row Level Security with no policies on each (SAD §4, §8). `alembic check` reports no drift.
+- All 28 tables are in `backend/app/db/models.py`. `alembic upgrade head` creates them and enables Row Level Security with no policies on each (SAD §4, §8). `alembic check` reports no drift.
 - `discovery_consents`: a row is a consent. `event_id` null is the directory consent; a non-null `event_id` is the per-event reconnection consent. Two partial unique indexes keep each unique.
 - `profile_fields`: one row per optional field with its `visibility`. Display name and stage are always public.
-- `connections` stores a pair once, with `user_a < user_b`. `contact_shares` has one row per side that granted; contacts show only when both rows exist.
+- `connections` stores a pair with `user_a < user_b`, and at most one row per pair is active (`ended_at` null; partial unique index, migration `0004`). Ending keeps the row; a reconnected pair gets a new one. `contact_shares` has one row per side that granted; contacts show only when both rows exist.
 - `attendance` has one writer function. Every change is appended to `attendance_log`, and leaving `confirmed` deletes the person's reconnection consent for that event in the same transaction.
 - `event_checkin_codes` stores a salted scrypt hash of the code, never the code. The code is returned once by `PUT /events/{id}/checkin-code`. See "Event-code hashing" below.
 - `model_traces` holds ids, counts, cost and latency only.
@@ -217,7 +221,7 @@ These are single runs on 13 personas, not the eval. The SAD sizing (50 candidate
 
 ## 8. Tests
 
-`uv run pytest -q` → **190 passed** (2026-11-23, after SEC-015 and the SEC-002 punctuation hardening; 160 on 2026-11-22, previously 93), against a real Postgres database `peers_test` that the test session creates and migrates with Alembic. Each test starts from a fresh seed. A full run also fails when any of the 75 API operations has no test that gets a 2xx from it (route-coverage check in `tests/conftest.py`).
+`uv run pytest -q` → **402 passed** (2026-11-29, slice 1; 193 before it; 190 on 2026-11-23 after SEC-015 and the SEC-002 punctuation hardening; 160 on 2026-11-22, previously 93), against a real Postgres database `peers_test` that the test session creates and migrates with Alembic. Each test starts from a fresh seed. A full run also fails when any of the 88 API operations has no test that gets a 2xx from it (route-coverage check in `tests/conftest.py`).
 
 | File | Covers |
 |------|--------|
@@ -230,6 +234,12 @@ These are single runs on 13 personas, not the eval. The SAD sizing (50 candidate
 | `test_guardrails.py` | W08 and W22 fault injection: bad ids, uncitable fields, rank-only leak, faith reason, length, untraceable tags, sensitive content. Added 2026-11-22: SEC-002 cross-candidate leak (the security probe case) and its exemptions; SEC-003 delimiter break-out; EV-001 false positives (13 cases) and true positives from the gold sets (28 cases); EV-003 manual-only tags and sensitive summaries. Added 2026-11-23: SEC-015 true positives for 15 inflected terms (faith terms through the W06 bio hold-back, W08 and W22; health terms through W22) and the 10 EV-001 false positives through `mentions_*` and W08; SEC-002 punctuation variants (own and cross-candidate) and a punctuation-only value |
 | `test_spend_and_call_bounds.py` (new, 2026-11-22) | SEC-001: 15 concurrent requests from one user → 1 model call (limit 10); burst at US$19.99 of US$20 → 1 call, overshoot within one reserved worst case; drafts serialised per user; suggestion and draft independent; global in-flight cap and stale reservations; timed-out running call charged then settled late; cancelled or refused call costs nothing; error after the call still charges; no candidates releases the reservation; worst-case arithmetic. EV-002 and runtime: real CrewAI against an in-process fake Anthropic transport (no network): invalid output → exactly 2 `/messages` calls (was 3); valid output → 1 call; full process queue → no call; timeout while running → `running_late` and a late settle; timeout while queued → cancelled with no call |
 | `test_ai.py` | AC-007, AC-008, AC-009, AC-017, AC-018; prompt contents (CR-001, CR-002, CR-015); display-time re-check; rate limit; spend cap; circuit breaker; missing key; crew config refusal (CR-008); the request hook; cost arithmetic |
+| `test_connection_end.py` (2026-11-29) | CR-021, AC-026, US-027: who may end a connection, everything lost at once, remover's rows gone and the other's kept, check-ins reduced to number and `met`, funnel unchanged by ending and reconnecting, all-or-nothing, five writes racing a removal, the opposite order |
+| `test_crypto.py` (2026-11-29) | CR-019: round trip, fresh nonce, moved, truncated and altered ciphertext, rotation, wrong key, ten malformed `JOURNAL_KEYS` values refuse to boot without printing the key |
+| `test_journal_access.py` (2026-11-29) | CR-018, AC-024: every journal route (list asserted against the contract) for the pair-mate, admin, facilitator, host, outsiders, removed, blocked, forged and signed-out actors |
+| `test_journal.py` (2026-11-29) | US-026, AC-027: save, edit, complete, delete, limits and their words, counts without decrypting, no plaintext in any table, unreadable rows, past connections, hiding on block |
+| `test_journal_isolation.py` (2026-11-29) | CR-020, AC-025: static import and reachability checks, byte-identical suggestion input, Discover, Directory and funnel with and without notes; CR-026: canary across success, validation, crash and database error; `no-store`; no model |
+| `test_prep_reflection_export.py` (2026-11-29) | US-028, US-029, US-030, CR-022, AC-028: card contents and labels, nothing from the other person's check-ins, AI off, public interests only, export field by field, no log row no file |
 
 Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic check`, `docker build`, and the built image booting against Postgres.
 
@@ -249,6 +259,56 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - **Future Work stubs**: none were needed. Booking, payments, chat, notifications and connectors have no endpoint, and a test asserts the booking and payment paths are absent.
 - **Trace file in a container**: `TRACE_LOG_DIR` defaults to a path relative to the repo. The image (`backend/Dockerfile`) sets `TRACE_LOG_DIR=/srv/logs`, which is ephemeral: the JSON-lines file is lost when the container is replaced. The `model_traces` table is the durable record.
 - **API docs off by default (SEC-011, 2026-11-28)**: `/docs`, `/redoc` and `/openapi.json` are served only when `API_DOCS_ENABLED=true` (`app/settings.py`, `app/main.py`); otherwise they return 404. Leave it unset (or `false`) in production; set it to `true` in `backend/.env` for local development. `scripts/export_openapi.py` calls `app.openapi()` directly and is unaffected. Test: `tests/test_api_docs.py`.
+
+## 10. PRD v1.3 slice 1 (2026-11-29, branch `slice-1-journal`)
+
+### Endpoints
+
+| Endpoint | Notes |
+|----------|-------|
+| `POST /connections/{id}/remove` `{"confirm": true}` | 204. Pair members only, else 404. CR-021 |
+| `GET /connections`, `GET /connections/{id}` (changed) | New `journal {notes, open_items, done_items}` for the actor, counted without decrypting (OQ-UX12). Zero while the actor blocks the person |
+| `GET /connections/{id}/journal` | Own `notes` (newest first) and `items` (open oldest first, then done); `hidden_by_my_block`; `totals {notes, items}`, true even while hidden, for the end-connection warning |
+| `POST`, `PUT`, `DELETE /connections/{id}/notes[/{note_id}]` | 422 `note_too_long`; 409 `note_limit`, `blocked_by_you`, `unreadable` |
+| `POST`, `PUT`, `DELETE /connections/{id}/items[/{item_id}]` | `PUT` takes `{text, done}`; 422 `item_too_long`; 409 `item_limit`, `blocked_by_you`, `unreadable` |
+| `GET /connections/{id}/prep` | Template card; 409 `blocked_by_you` |
+| `GET /journal/past`, `DELETE /journal/past/{connection_id}` | Ended connections with kept rows; name and dates only |
+| `GET /journal/reflection` | Four figures and at most two public interests |
+| `POST /journal/export` `{"format": "md" or "json", "confirm": true}` | Attachment; 409 `nothing_to_export` |
+
+### How the controls are met
+
+- **CR-018**: every query in `services/journal.py` filters on the actor. No journal path or body takes an author. Another person's id and an unknown id give the same 404.
+- **CR-019**: AES-256-GCM, 12-byte random nonce stored before the ciphertext, `key_id` per row, associated data `table|row|author|connection`. `JOURNAL_KEYS` is `<id>:<base64 of 32 bytes>`, comma separated; the highest id encrypts. `create_app` refuses to start without a valid value, and no error prints it.
+- **CR-020**: checked by imports and by reachability, so an indirect import fails too.
+- **CR-021**: one transaction. Every pair write (note, item, contact share, check-in, removal) takes the connection row with `FOR UPDATE` and re-reads `ended_at`, so it either finishes before the removal or gets 404. The remover's check-in `updated_at` is set to the connection's start date, because it is a date too. Deleting one's own kept rows needs no active connection.
+- **CR-022**: `JournalFile` is the allowlist; the log row is flushed before the file is built and committed before it is sent.
+- **CR-026 (journal)**: routes tagged `journal` get `Cache-Control: no-store` on every response, errors included. An unexpected exception on them is logged by class and trace id and stops there, because re-raising would make uvicorn print the traceback. The engine runs with `hide_parameters=True`.
+- **Migration `0004`**: checked up, down and up on a scratch database; `alembic check` shows no drift. Downgrade is refused while any ended connection exists.
+
+### Test-first record
+
+CR-021 tests: 17 failed, 4 passed before the feature (the 4 that passed only expect a 404). CR-018 tests: 2 failed and 110 errors before any journal route. Sixteen deliberate faults (author filters, row lock, active-only list, share and consent deletion, check-in scope, associated data, own-rows filters in card, reflection and export, hiding, one-way block on lists and on the page, `no-store`, log guard) were each caught by a test. A seventeenth, adding the author's own id to the hidden set, changes no behaviour and was not caught.
+
+### SAD points not followed, or not specified
+
+1. **CR-020 import list.** `services/connections.py` imports the journal and is not on the list. Ending a connection must delete journal rows in its own transaction (CR-021), and OQ-UX12 needs counts. The four forbidden modules still cannot reach it, even indirectly.
+2. **Migration reversibility (SAD §5).** The SAD says reversible until the first reconnect. Dropping `ended_at` would make ended connections active again, so downgrade is refused from the first *ending*.
+3. **`PrepCard` (SAD §2).** Only `mode: "template"` is in the contract and there is no `fallback` field, so nothing hints at AI (ux.md §10). Slice 2 widens it. The SAD's "public fields on the connection page" appear as questions, as ux.md §10.3 has it, with no separate profile section.
+4. **`prep_consents`.** The table exists and removal clears it. Nothing writes to it, and the block rule (CR-023) is slice 2.
+5. **Export of check-ins from ended connections.** Who ended a connection is not stored, so a remover's cleared check-ins cannot be told apart by themselves. They are exported only for ended connections where the author still keeps a note or item. A person who was removed and kept no notes therefore does not get those check-ins in the file.
+6. **Writing while the author blocks the person** is refused (409). The SAD covers reads, export and reflection only. Deleting own rows still works.
+7. **Stale requests (US-027 AC7).** A declined request from before the pair connected would silently swallow a later new request (OQ-06 reuse). Removal sets such rows to `withdrawn`. Not in CR-021.
+8. **Access logs.** "The remover's id is not stored" holds for the tables. The host's access log still holds the request path and visitor address, as for every request.
+9. **Done items** have no limit; MD-026 limits open items only.
+10. **Key rotation**: old rows stay on their old key until edited. There is no re-encryption command, so an old key must stay listed.
+
+### For the next personas
+
+- `@frontend.eng`: regenerate `schema.d.ts`; the mock needs the 13 new operations and `journal` on `Connection`. Frontend was not touched.
+- `@devops.eng`: `JOURNAL_KEYS` must be set in Railway **before** this is promoted, or the new backend will not start. `seed --reset` deletes every note. The eval runner and `scripts/export_openapi.py` load the app, so they need it in `backend/.env` too.
+- `@security.eng`: CR-018 to CR-022 and CR-026 (journal) are ready to check.
+- The check-in form still shows the other person's dates (OQ-A14, unchanged on instruction; a test pins it). The prep card does not use it.
 
 ## Sources
 
@@ -327,3 +387,4 @@ Also passing: `ruff check`, `ruff format --check`, `mypy --strict app`, `alembic
 - 2026-11-28 — persona: `backend-eng` — action: `*implement-endpoint` (update) — operator-approved fix for `security.md` SEC-011 (Info): new setting `API_DOCS_ENABLED` (default `false`) gates `/docs`, `/redoc` and `/openapi.json` (`app/settings.py`, `app/main.py`); `backend/.env.example` (commented entry); `tests/test_api_docs.py` (404 when disabled, 200 when enabled, default false). API contract unchanged; `scripts/export_openapi.py --check` passes. ruff check, ruff format --check, `mypy app`: clean. `uv run pytest -q`: 193 passed, on an isolated database (`sec011_test`, dropped afterwards; `peers` and `peers_test` not touched). Runtime resolved: `crewai`. **Model calls: 0. Spend: US$0.** The server on :8000 was not touched; local `/docs` now needs `API_DOCS_ENABLED=true` in `backend/.env` and a restart. Nothing committed.
 - 2026-11-28 — persona: `backend-eng` — action: `sync-docs` — operator approved in advance: §9 now states the image sets `TRACE_LOG_DIR=/srv/logs` (ephemeral) and that `model_traces` is the durable record, and records SEC-011. `security.md` and `deploy.md` not edited (owners `@security.eng`, `@devops.eng`).
 - 2026-11-28 — main session (fix by `frontend-eng`, root-caused from CI `live-smoke`) — `app/db/session.py`: `Db = Annotated[Session, Depends(get_db, scope="function")]` so the request's commit finishes **before** the response is sent. With FastAPI 0.163's default, the after-`yield` commit ran after the response, so a client's immediate follow-up GET could read pre-commit data (join chip missing; approved applicant still listed). Rule: write endpoints must commit before responding. pytest 193 passed.
+- 2026-11-29 — persona: `backend-eng` — action: `*develop-be`, `*implement-endpoint`, `*document-backend` (PRD v1.3 slice 1, US-026 to US-030) — output: `backend/**`, `.github/workflows/ci.yml` (throwaway `JOURNAL_KEYS` for `live-smoke`), `backend/.env.example` (name only), this file — sources: `sad.md` (v1.3) sections, `ux.md` §10, US-026 to US-030, `prd.md` and `system-description.md` v1.3 — `pytest` 402 passed, `ruff check`, `ruff format --check` and `mypy` (strict) clean, `alembic check` no drift, `docker build` and image import OK — `cryptography` 50.0.2 becomes a direct dependency — keys: random per test run, none stored — no model call; Prompt Trace omitted: no model is involved — no push, deploy or production database access — local scratch database created and dropped; `peers_test` recreated by the tests; the local `peers` database was not migrated — runtime resolved: `crewai` (`aamad.config.yml`) — mode: greenfield. Run in the main session as the persona, because `*sync-docs` needs the operator; model: claude-opus-5-5.
