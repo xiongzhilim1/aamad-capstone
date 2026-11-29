@@ -12,3 +12,11 @@ The draw-diagram skill vendors Diagram Design at `.cursor/skills/draw-diagram/ve
 - License: MIT (see `LICENSE` in that directory)
 
 Icons, and the other bundled sources, are listed in `THIRD_PARTY_LICENSES.md` inside that directory (Tabler Icons, Simple Icons, log-z/logos, Devicon, and the SIL OFL faces named there). The generated HTML uses system fonts and does not download those faces.
+
+## Fraunces
+
+The generated app self-hosts the Fraunces variable font (Latin, weight axis) at `frontend/app/fonts/`.
+
+- Source: https://github.com/undercasetype/Fraunces, packaged by `@fontsource-variable/fraunces` 5.3.0
+- Copyright: 2020 The Fraunces Project Authors
+- License: SIL Open Font License 1.1 (see `frontend/app/fonts/OFL.txt`)

@@ -77,7 +77,7 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 | Reply to requests | Connections → *Needs your reply* | Accept or decline. Only the recipient decides |
 | Share or stop sharing contacts | A connection's page | Both must share; you can stop sharing at any time |
 | Block or report | A person's card or connection | Block hides you from each other both ways; a report goes to the admin |
-| Register for an event | Events → event → Register | Registration is not attendance; the organiser confirms who attended |
+| Register for an event | Events → event → Go to registration → Register | Registration is not attendance; the organiser confirms who attended |
 | Host an event | Host (organisers) | Draft → submit → admin approves → published. Organisers manage attendance and the event code |
 | Facilitate a circle | Circle → Applicants | Approve or decline applicants; facilitators are members of the circles they facilitate |
 
@@ -135,3 +135,4 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 ## Audit
 
 - 2026-11-23T13:40Z — persona: `devops-eng` — action: `*document-user-guide` — output: `project-context/3.deliver/user-guide.md` (temp file then rename) — runtime resolved: `crewai` (`AAMAD_TARGET_RUNTIME`, matches `aamad.config.yml`) — model calls: 0 — no application code changed, nothing committed.
+- 2026-11-29 — operator-approved `sync-docs` from `frontend-eng`: event registration path. Source: `frontend/app/(app)/events/[id]/event.tsx`.

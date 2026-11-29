@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, MapPin, Wrench } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { ArrowLeft, MapPin, Wrench } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { EventStatusChips, PersonCard } from "@/components/cards";
+import { Cover } from "@/components/cover";
 import {
-  Banner, Button, Card, ConsequenceSummary, EmptyState, ErrorBanner, Field, LinkButton, NotFoundPanel, Sheet,
-  SkeletonCards, TabPanel, Tabs, TextInput,
+  ActionCard, Banner, Button, Card, ConsequenceSummary, EmptyState, ErrorBanner, FactTile, Field, Hero, HERO_SIZE, LinkButton,
+  NotFoundPanel, SectionLabel, Sheet, SkeletonCards, TabPanel, Tabs, TextInput,
 } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import type { EventDetail } from "@/lib/api/types";
 import { useToast } from "@/lib/app-context";
-import { formatEventWhen, formatPrice, formatTime, orUnknown, plural } from "@/lib/format";
+import {
+  formatDayNumber, formatLongDay, formatMonthShort, formatPrice, formatTime, formatTimeRange, formatWeekday, orUnknown, plural,
+} from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { useAction, useQuery } from "@/lib/use-query";
 
@@ -21,43 +25,143 @@ type Tab = "details" | "going" | "after";
 export function EventPage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery(`event:${id}`, () => api.getEvent(id));
+  return (
+    <div className="mx-auto max-w-5xl">
+      {q.data && !q.error && !q.loading ? (
+        <Loaded e={q.data} setData={q.setData} reload={q.reload} />
+      ) : (
+        <>
+          <Link href="/events" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
+            <ArrowLeft aria-hidden size={18} /> Events
+          </Link>
+          <div className="mt-2">
+            {/* An unpublished event is simply not found: no hint that it exists (MN-005). */}
+            {q.error?.notFound ? (
+              <NotFoundPanel backHref="/events" backLabel="Back to Events" />
+            ) : q.error ? (
+              <ErrorBanner error={q.error} what="load this event" onRetry={q.reload} />
+            ) : (
+              <SkeletonCards count={2} label="Loading event" />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Loaded({ e, setData, reload }: { e: EventDetail; setData: (e: EventDetail) => void; reload: () => void }) {
   const [tab, setTab] = useState<Tab | null>(null);
-  const e = q.data;
-  const current: Tab = tab ?? (e?.has_ended ? "after" : "details");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const now = useNow();
+  const current: Tab = tab ?? (e.has_ended ? "after" : "details");
+  const goTo = (t: Tab) => {
+    flushSync(() => setTab(t));
+    document.getElementById(`panel-${t}`)?.focus({ preventScroll: true });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    tabsRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  };
 
   return (
-    <div className="max-w-3xl">
-      <Link href="/events" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
-        <ArrowLeft aria-hidden size={18} /> Events
-      </Link>
-      <div className="mt-2">
-        {/* An unpublished event is simply not found: no hint that it exists (MN-005). */}
-        {q.error?.notFound ? (
-          <NotFoundPanel backHref="/events" backLabel="Back to Events" />
-        ) : q.error ? (
-          <ErrorBanner error={q.error} what="load this event" onRetry={q.reload} />
-        ) : q.loading || !e ? (
-          <SkeletonCards count={2} label="Loading event" />
-        ) : (
-          <>
+    <>
+      <Hero backHref="/events" backLabel="Events">
+        <Cover id={e.id} name={e.title} date={e.starts_at} variant="hero" muted={e.state === "cancelled"} className={HERO_SIZE} />
+      </Hero>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-x-10">
+        <div className="min-w-0 space-y-5 lg:col-start-2">
+          <header>
             <h1 className="break-words text-h1">{e.title}</h1>
             <div className="mt-2"><EventStatusChips event={e} showState={e.my.can_manage} /></div>
             {e.my.can_manage && (
               <div className="mt-3"><LinkButton href={`/host/events/${e.id}`}><Wrench aria-hidden size={18} />Host tools for this event</LinkButton></div>
             )}
-            <div className="mt-4">
-              <Tabs label="Event stages" value={current} onChange={setTab} tabs={[
-                { id: "details", label: "Details" }, { id: "going", label: "Going" }, { id: "after", label: "After the event" },
-              ]} />
-              <TabPanel id={current}>
-                {current === "details" && <Details event={e} />}
-                {current === "going" && <Going event={e} onChange={q.setData} reload={q.reload} />}
-                {current === "after" && <After event={e} reload={q.reload} />}
-              </TabPanel>
-            </div>
-          </>
-        )}
+          </header>
+          <div className="space-y-3">
+            <FactTile
+              title={`${formatWeekday(e.starts_at)} ${formatLongDay(e.starts_at, now)}`}
+              tile={(
+                <span className="grid size-full grid-rows-[auto_1fr] text-center leading-none">
+                  <span className="bg-base-2 py-1 text-meta leading-none">{formatMonthShort(e.starts_at)}</span>
+                  <span className="grid place-items-center text-lead font-semibold">{formatDayNumber(e.starts_at)}</span>
+                </span>
+              )}
+            >
+              {formatTimeRange(e.starts_at, e.ends_at)} ({e.timezone})
+            </FactTile>
+            <FactTile
+              title={e.mode === "online" ? "Online" : e.venue?.name ?? e.venue_text ?? "Venue to be confirmed"}
+              tile={<MapPin size={20} />}
+            >
+              {[e.mode !== "online" && e.venue?.area, e.mode === "hybrid" && "also online"].filter(Boolean).join(" · ")}
+            </FactTile>
+          </div>
+          <RegistrationCard event={e} current={current} goTo={goTo} />
+        </div>
+
+        <div ref={tabsRef} className="min-w-0 scroll-mt-4 lg:col-start-2">
+          <Tabs label="Event stages" value={current} onChange={setTab} tabs={[
+            { id: "details", label: "Details" }, { id: "going", label: "Going" }, { id: "after", label: "After the event" },
+          ]} />
+          <TabPanel id={current}>
+            {current === "details" && <Details event={e} />}
+            {current === "going" && <Going event={e} onChange={setData} reload={reload} />}
+            {current === "after" && <After event={e} reload={reload} />}
+          </TabPanel>
+        </div>
+
+        <aside aria-label="At a glance" className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <Glance event={e} />
+        </aside>
       </div>
+    </>
+  );
+}
+
+/** The one step that matters now. It opens the right stage tab and never registers by itself (UX-029). */
+function RegistrationCard({ event: e, current, goTo }: { event: EventDetail; current: Tab; goTo: (t: Tab) => void }) {
+  const a = e.my.attendance;
+  const [status, label, target]: [string, string?, Tab?] =
+    e.state === "cancelled" ? ["This event was cancelled. Registration is closed."]
+    : e.state !== "approved" ? ["Registration opens once the admin publishes this event."]
+    : e.has_ended && a === "confirmed" ? ["You were there. You can choose to reconnect.", "Reconnect with people", "after"]
+    : e.has_ended && a === "claimed" ? ["You asked the host to confirm you were there.", "See where it stands", "after"]
+    : e.has_ended && a === "declined" ? ["The host didn't confirm you. If you were there, you can enter the event code.", "Confirm my attendance", "after"]
+    : e.has_ended ? ["This event has ended. Were you there?", "Confirm my attendance", "after"]
+    : e.my.registered ? ["You plan to come. It isn't a booking or a payment.", "Manage my registration", "going"]
+    : ["Let the hosts know you plan to come.", "Go to registration", "going"];
+  return (
+    <ActionCard title="Registration">
+      <p>{status}</p>
+      {label && target && (
+        // One accent per view: the open tab holds its own primary action.
+        <Button variant={target === current ? "secondary" : "primary"} className="w-full" onClick={() => goTo(target)}>{label}</Button>
+      )}
+      <p className="text-meta text-muted">
+        {[formatPrice(e.price_amount, e.price_currency), e.includes && `Includes: ${e.includes}`, e.capacity != null && plural(e.capacity, "place")].filter(Boolean).join(" · ")}
+      </p>
+    </ActionCard>
+  );
+}
+
+function Glance({ event: e }: { event: EventDetail }) {
+  return (
+    <div className="space-y-5">
+      <section className="space-y-2">
+        <SectionLabel>Hosted by</SectionLabel>
+        <ul className="space-y-1">{[e.organiser, ...e.co_hosts].map((p) => <li key={p.id} className="break-words font-semibold">{p.display_name}</li>)}</ul>
+      </section>
+      <section className="space-y-2">
+        <SectionLabel>Price</SectionLabel>
+        <p>{formatPrice(e.price_amount, e.price_currency)} <span className="text-meta text-muted">(pay at the event; there is no booking or payment here)</span></p>
+      </section>
+      {e.includes && <section className="space-y-2"><SectionLabel>Includes</SectionLabel><p className="break-words">{e.includes}</p></section>}
+      {e.capacity != null && <section className="space-y-2"><SectionLabel>Capacity</SectionLabel><p>{e.capacity}</p></section>}
+      {e.circle && (
+        <section className="space-y-2">
+          <SectionLabel>Circle</SectionLabel>
+          <p><Link href={`/circles/${e.circle.id}`} className="underline underline-offset-2">{e.circle.display_name}</Link> <span className="text-meta text-muted">(registering doesn&apos;t make you a member)</span></p>
+        </section>
+      )}
     </div>
   );
 }
@@ -66,18 +170,7 @@ function Details({ event: e }: { event: EventDetail }) {
   return (
     <div className="space-y-4">
       {e.state === "cancelled" && <Banner tone="warning" title="This event was cancelled." live={false} />}
-      <p className="flex items-start gap-2"><CalendarDays aria-hidden size={18} className="mt-0.5 flex-none text-muted" />{formatEventWhen(e.starts_at, e.ends_at)} <span className="text-muted">({e.timezone})</span></p>
-      <p className="flex items-start gap-2"><MapPin aria-hidden size={18} className="mt-0.5 flex-none text-muted" />
-        <span>{e.mode === "online" ? "Online" : e.venue?.name ?? e.venue_text ?? "Venue to be confirmed"}{e.mode === "hybrid" && " · also online"}</span>
-      </p>
-      {e.description && <p className="whitespace-pre-line break-words">{e.description}</p>}
-      <dl className="grid gap-x-4 gap-y-1 md:grid-cols-[auto_1fr]">
-        <dt className="font-semibold">Price</dt><dd>{formatPrice(e.price_amount, e.price_currency)} <span className="text-meta text-muted">(pay at the event; there is no booking or payment here)</span></dd>
-        {e.includes && (<><dt className="font-semibold">Includes</dt><dd>{e.includes}</dd></>)}
-        <dt className="font-semibold">Hosted by</dt><dd>{[e.organiser, ...e.co_hosts].map((p) => p.display_name).join(", ")}</dd>
-        {e.capacity != null && (<><dt className="font-semibold">Capacity</dt><dd>{e.capacity}</dd></>)}
-        {e.circle && (<><dt className="font-semibold">Circle</dt><dd><Link href={`/circles/${e.circle.id}`} className="underline underline-offset-2">{e.circle.display_name}</Link> <span className="text-meta text-muted">(registering doesn&apos;t make you a member)</span></dd></>)}
-      </dl>
+      {e.description ? <p className="whitespace-pre-line break-words">{e.description}</p> : !e.venue && <p className="text-muted">The host hasn&apos;t added a description.</p>}
       {e.venue && (
         <Card>
           <h2 className="text-lead">Venue</h2>

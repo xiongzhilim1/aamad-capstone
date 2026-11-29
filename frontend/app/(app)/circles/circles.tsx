@@ -3,7 +3,7 @@
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { CircleCard } from "@/components/cards";
-import { Button, EmptyState, ErrorBanner, FilterChip, LinkButton, PageHeader, SkeletonCards } from "@/components/ui";
+import { Button, EmptyState, ErrorBanner, FilterChip, LinkButton, PageHeader, PosterSkeleton } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { useSession } from "@/lib/app-context";
 import { useQuery } from "@/lib/use-query";
@@ -55,15 +55,15 @@ export function Circles() {
         {q.error ? (
           <ErrorBanner error={q.error} what="load circles" onRetry={q.reload} />
         ) : q.loading || !q.data ? (
-          <SkeletonCards count={3} label="Loading circles" />
+          <PosterSkeleton label="Loading circles" />
         ) : q.data.length === 0 ? (
           <EmptyState title={show === "mine" ? "You're not in a circle yet" : "No circles here yet"}
             action={show !== "all" ? <Button onClick={() => setShow("all")}>Show all circles</Button> : undefined}>
             {show === "mine" ? "Join one from the full list." : "Try another filter."}
           </EmptyState>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {q.data.map((c) => <CircleCard key={`${c.id}:${c.my_membership}`} circle={c} />)}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {q.data.map((c) => <CircleCard key={`${c.id}:${c.my_membership}`} circle={c} poster />)}
           </div>
         )}
       </div>

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Check, CircleDot, EllipsisVertical, MapPin, Sparkles } from "lucide-react";
+import { BadgeCheck, Ban, CalendarDays, Check, Clock, EllipsisVertical, History, Hourglass, MapPin, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
 import type { CircleCard as CircleCardData, EventCard as EventCardData, PersonCard as PersonCardData } from "@/lib/api/types";
 import { useToast, useVocab } from "@/lib/app-context";
-import { formatEventWhen, formatPrice, plural } from "@/lib/format";
+import { formatEventWhen, formatPrice, formatTimeRange, plural } from "@/lib/format";
 import { useAction } from "@/lib/use-query";
+import { Cover } from "./cover";
 import { Banner, Button, Chip, ConfirmDialog, cx, Field, Sheet, Textarea } from "./ui";
 
 // --- ReasonLine: the AI label, the reason, and the fields it relied on (UX-004) ---
@@ -40,16 +41,16 @@ function Done({ children }: { children: ReactNode }) {
   );
 }
 
-function Avatar({ name, square }: { name: string; square?: boolean }) {
+function Avatar({ name }: { name: string }) {
   return (
-    <div aria-hidden className={cx("grid size-11 flex-none place-items-center bg-base-1 font-semibold text-on-base-1", square ? "rounded-card" : "rounded-full")}>
-      {square ? <CircleDot size={20} /> : name.charAt(0)}
+    <div aria-hidden className="grid size-11 flex-none place-items-center rounded-full bg-base-1 font-display font-semibold text-on-base-1">
+      {name.charAt(0)}
     </div>
   );
 }
 
 const CARD = "flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4";
-const AI_EDGE = "border-l-4 border-l-base-2";
+const AI_EDGE = "border-l-4 border-l-base-1";
 
 // --- PersonCard ---
 
@@ -109,7 +110,7 @@ export function PersonCard({
       <div className="flex items-start gap-3">
         <Avatar name={name} />
         <div className="min-w-0 flex-1">
-          <Heading className="break-words text-lead">{name}</Heading>
+          <Heading className="break-words font-display text-title">{name}</Heading>
           <p className="text-meta text-muted">{meta.join(" · ")}</p>
         </div>
         <button
@@ -216,8 +217,8 @@ export function CircleLabels({ circle }: { circle: Pick<CircleCardData, "faith_t
 }
 
 export function CircleCard({
-  circle, reason, citedFields, source,
-}: { circle: CircleCardData; reason?: string; citedFields?: string[]; source?: string }) {
+  circle, reason, citedFields, source, poster,
+}: { circle: CircleCardData; reason?: string; citedFields?: string[]; source?: string; poster?: boolean }) {
   const { label } = useVocab();
   const toast = useToast();
   const action = useAction();
@@ -241,11 +242,12 @@ export function CircleCard({
   const meta = ["Circle", circle.area && label(circle.area), circle.meeting_mode && label(circle.meeting_mode), open ? "Open to join" : "Facilitator approves"].filter(Boolean);
 
   return (
-    <article aria-label={circle.name} className={cx(CARD, reason && AI_EDGE)}>
+    <article aria-label={circle.name} className={cx(CARD, poster && "rounded-card-lg overflow-hidden", reason && AI_EDGE)}>
+      {poster && <Cover id={circle.id} name={circle.name} variant="poster" className="-mx-4 -mt-4 mb-1 aspect-video" />}
       <div className="flex items-start gap-3">
-        <Avatar name={circle.name} square />
+        {!poster && <Cover id={circle.id} name={circle.name} variant="tile" className="size-11 rounded-card" />}
         <div className="min-w-0 flex-1">
-          <h3 className="break-words text-lead">
+          <h3 className="break-words font-display text-title">
             <Link href={`/circles/${circle.id}`} className="inline-block min-h-6 underline-offset-2 hover:underline">{circle.name}</Link>
           </h3>
           <p className="text-meta text-muted">{meta.join(" · ")}</p>
@@ -294,12 +296,12 @@ export function EventStatusChips({ event, showState }: { event: EventCardData; s
   return (
     <p className="flex flex-wrap gap-1.5">
       {showState && <Chip tone={event.state === "approved" ? "tint" : "base"}>{STATE_LABEL[event.state]}</Chip>}
-      {!showState && event.state === "cancelled" && <Chip tone="base">Cancelled</Chip>}
-      {event.added_after_event && <Chip tone="outline">Added after the event</Chip>}
-      {event.has_ended && <Chip tone="outline">Ended</Chip>}
-      {event.my.registered && <Chip>You registered</Chip>}
-      {event.my.attendance === "confirmed" && <Chip>Attendance confirmed</Chip>}
-      {event.my.attendance === "claimed" && <Chip>Waiting for the host</Chip>}
+      {!showState && event.state === "cancelled" && <Chip tone="stop"><Ban aria-hidden size={14} />Cancelled</Chip>}
+      {event.added_after_event && <Chip tone="outline"><History aria-hidden size={14} />Added after the event</Chip>}
+      {event.has_ended && <Chip tone="outline"><Clock aria-hidden size={14} />Ended</Chip>}
+      {event.my.registered && <Chip tone="good"><Check aria-hidden size={14} />You registered</Chip>}
+      {event.my.attendance === "confirmed" && <Chip tone="good"><BadgeCheck aria-hidden size={14} />Attendance confirmed</Chip>}
+      {event.my.attendance === "claimed" && <Chip tone="wait"><Hourglass aria-hidden size={14} />Waiting for the host</Chip>}
     </p>
   );
 }
@@ -320,6 +322,27 @@ export function EventCard({ event, href, showState }: { event: EventCardData; hr
       </p>
       <p className="text-meta text-muted">{formatPrice(event.price_amount, event.price_currency)}</p>
       <EventStatusChips event={event} showState={showState} />
+    </article>
+  );
+}
+
+/** Timeline card (ux.md §9.3): time first, cover on the right. The title link covers the whole card. */
+export function TimelineEventCard({ event: e, href }: { event: EventCardData; href: string }) {
+  return (
+    <article aria-label={e.title} className="relative flex gap-3 rounded-card-lg border border-line bg-surface p-3 pl-4 hover:border-line-strong">
+      <div className="min-w-0 flex-1 space-y-1 py-1">
+        <p className="text-muted">{formatTimeRange(e.starts_at, e.ends_at)}</p>
+        <h3 className={cx("break-words font-display text-title", e.state === "cancelled" && "line-through decoration-1")}>
+          <Link href={href} className="inline-block min-h-6 underline-offset-2 after:absolute after:inset-0 hover:underline">{e.title}</Link>
+        </h3>
+        <p className="flex items-start gap-1.5 text-muted">
+          <MapPin aria-hidden size={16} className="mt-1 flex-none" />
+          <span className="min-w-0 break-words">{e.mode === "online" ? "Online" : e.venue_name ?? "Venue to be confirmed"}{e.mode === "hybrid" && " · also online"}</span>
+        </p>
+        <p className="text-muted">{formatPrice(e.price_amount, e.price_currency)}</p>
+        <EventStatusChips event={e} />
+      </div>
+      <Cover id={e.id} name={e.title} variant="card" muted={e.state === "cancelled"} className="size-20 rounded-cover md:size-28" />
     </article>
   );
 }

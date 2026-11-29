@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, DoorOpen, Lock, MapPin } from "lucide-react";
 import { useState } from "react";
 import { CircleLabels } from "@/components/cards";
+import { Cover } from "@/components/cover";
 import {
-  Banner, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBanner, Field, NotFoundPanel, Select, Sheet,
+  ActionCard, Banner, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBanner, FactTile, Field, Hero, HERO_SIZE, NotFoundPanel,
+  SectionLabel, Select, Sheet,
   SkeletonCards, TabPanel, Tabs, TagPicker, Textarea, TextInput, Toggle,
 } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -25,49 +27,96 @@ const VISIBILITY_TEXT: Record<S["MemberListVisibility"], string> = {
 export function CircleDetailPage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery(`circle:${id}`, () => api.getCircle(id));
-  const [tab, setTab] = useState<"about" | "applicants" | "settings">("about");
-
   return (
-    <div className="max-w-3xl">
-      <Link href="/circles" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
-        <ArrowLeft aria-hidden size={18} /> Circles
-      </Link>
-      <div className="mt-2">
-        {q.error?.notFound ? (
-          <NotFoundPanel backHref="/circles" backLabel="Back to Circles" />
-        ) : q.error ? (
-          <ErrorBanner error={q.error} what="load this circle" onRetry={q.reload} />
-        ) : q.loading || !q.data ? (
-          <SkeletonCards count={2} label="Loading circle" />
-        ) : (
-          <>
-            <h1 className="break-words text-h1">{q.data.name}</h1>
-            <div className="mt-2"><CircleLabels circle={q.data} /></div>
-            {q.data.i_am_facilitator || q.data.pending_applications != null ? (
-              <div className="mt-4">
-                <Tabs label="Circle sections" value={tab} onChange={setTab} tabs={[
-                  { id: "about", label: "About" },
-                  { id: "applicants", label: "Applicants", count: q.data.pending_applications ?? 0 },
-                  { id: "settings", label: "Settings" },
-                ]} />
-                <TabPanel id={tab}>
-                  {tab === "about" && <About circle={q.data} onChange={q.setData} />}
-                  {tab === "applicants" && <Applicants circle={q.data} onChanged={q.reload} />}
-                  {tab === "settings" && <Settings key={JSON.stringify(q.data)} circle={q.data} onChange={q.setData} />}
-                </TabPanel>
-              </div>
+    <div className="mx-auto max-w-5xl">
+      {q.data && !q.error && !q.loading ? (
+        <Loaded circle={q.data} setData={q.setData} reload={q.reload} />
+      ) : (
+        <>
+          <Link href="/circles" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
+            <ArrowLeft aria-hidden size={18} /> Circles
+          </Link>
+          <div className="mt-2">
+            {q.error?.notFound ? (
+              <NotFoundPanel backHref="/circles" backLabel="Back to Circles" />
+            ) : q.error ? (
+              <ErrorBanner error={q.error} what="load this circle" onRetry={q.reload} />
             ) : (
-              <div className="mt-4"><About circle={q.data} onChange={q.setData} /></div>
+              <SkeletonCards count={2} label="Loading circle" />
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: CircleDetail) => void }) {
+function Loaded({ circle, setData, reload }: { circle: CircleDetail; setData: (c: CircleDetail) => void; reload: () => void }) {
   const { label } = useVocab();
+  const [tab, setTab] = useState<"about" | "applicants" | "settings">("about");
+  const open = circle.admission_policy === "open";
+  return (
+    <>
+      <Hero backHref="/circles" backLabel="Circles">
+        <Cover id={circle.id} name={circle.name} variant="hero" className={HERO_SIZE} />
+      </Hero>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-x-10">
+        <div className="min-w-0 space-y-5 lg:col-start-2">
+          <header className="space-y-2">
+            <h1 className="break-words text-h1">{circle.name}</h1>
+            <CircleLabels circle={circle} />
+            <p className="break-words text-lead">{circle.purpose}</p>
+          </header>
+          <div className="space-y-3">
+            <FactTile tile={<MapPin size={20} />} title={circle.area ? label(circle.area) : "Area not set"}>
+              {circle.meeting_mode ? label(circle.meeting_mode) : "Meeting style not set"}
+            </FactTile>
+            <FactTile tile={<DoorOpen size={20} />} title={open ? "Open: join straight away." : "The facilitator approves each request."}>
+              Joining never adds anything to your profile
+            </FactTile>
+          </div>
+          <Membership circle={circle} onChange={setData} />
+        </div>
+
+        <div className="min-w-0 lg:col-start-2">
+          {circle.i_am_facilitator || circle.pending_applications != null ? (
+            <>
+              <Tabs label="Circle sections" value={tab} onChange={setTab} tabs={[
+                { id: "about", label: "About" },
+                { id: "applicants", label: "Applicants", count: circle.pending_applications ?? 0 },
+                { id: "settings", label: "Settings" },
+              ]} />
+              <TabPanel id={tab}>
+                {tab === "about" && <About circle={circle} />}
+                {tab === "applicants" && <Applicants circle={circle} onChanged={reload} />}
+                {tab === "settings" && <Settings key={JSON.stringify(circle)} circle={circle} onChange={setData} />}
+              </TabPanel>
+            </>
+          ) : <About circle={circle} />}
+        </div>
+
+        <aside aria-label="At a glance" className="min-w-0 space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <section className="space-y-2">
+            <SectionLabel>Facilitated by</SectionLabel>
+            <ul className="space-y-1">{circle.facilitators.map((f) => <li key={f.id} className="break-words font-semibold">{f.display_name}</li>)}</ul>
+          </section>
+          {(circle.tags?.length ?? 0) > 0 && (
+            <section className="space-y-2">
+              <SectionLabel>Topics</SectionLabel>
+              <ul aria-label="Topics" className="flex flex-wrap gap-1.5">{circle.tags!.map((t) => <li key={t}><Chip>{label(t)}</Chip></li>)}</ul>
+            </section>
+          )}
+          {circle.member_count != null && (
+            <section className="space-y-2"><SectionLabel>Size</SectionLabel><p>{plural(circle.member_count, "member")}</p></section>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}
+
+/** Every membership control, once per page (UX-031). */
+function Membership({ circle, onChange }: { circle: CircleDetail; onChange: (c: CircleDetail) => void }) {
   const action = useAction();
   const toast = useToast();
   const [leaving, setLeaving] = useState(false);
@@ -104,18 +153,7 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
   };
 
   return (
-    <div className="space-y-5">
-      <p className="break-words text-lead">{circle.purpose}</p>
-      <dl className="grid gap-x-4 gap-y-1 md:grid-cols-[auto_1fr]">
-        <dt className="font-semibold">How to join</dt><dd>{open ? "Open: join straight away." : "The facilitator approves each request."}</dd>
-        <dt className="font-semibold">Where</dt><dd>{circle.area ? label(circle.area) : "Not set"}{circle.meeting_mode && ` · ${label(circle.meeting_mode)}`}</dd>
-        <dt className="font-semibold">Facilitator</dt><dd>{circle.facilitators.map((f) => f.display_name).join(", ")}</dd>
-        {circle.member_count != null && (<><dt className="font-semibold">Size</dt><dd>{plural(circle.member_count, "member")}</dd></>)}
-      </dl>
-      {(circle.tags?.length ?? 0) > 0 && (
-        <ul aria-label="Topics" className="flex flex-wrap gap-1.5">{circle.tags!.map((t) => <li key={t}><Chip>{label(t)}</Chip></li>)}</ul>
-      )}
-
+    <ActionCard title="Membership">
       {action.error && <ErrorBanner error={action.error} what="do that" />}
       <div className="flex flex-wrap items-center gap-2">
         {circle.i_am_facilitator && <Chip tone="base">You facilitate this circle</Chip>}
@@ -131,7 +169,13 @@ function About({ circle, onChange }: { circle: CircleDetail; onChange: (c: Circl
       <ConfirmDialog open={leaving} onClose={() => setLeaving(false)} onConfirm={leave} title={`Leave ${circle.name}?`} confirmLabel="Leave circle" busy={action.pending === "leave"}>
         <p>You stop being a member straight away. Nobody is told why.</p>
       </ConfirmDialog>
+    </ActionCard>
+  );
+}
 
+function About({ circle }: { circle: CircleDetail }) {
+  return (
+    <div className="space-y-5">
       <section aria-labelledby="members">
         <h2 id="members" className="text-title">Members</h2>
         <p className="text-meta text-muted">{VISIBILITY_TEXT[circle.member_list_visibility]}</p>

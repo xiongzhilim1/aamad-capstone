@@ -1,32 +1,39 @@
 /*
- * Design tokens — ux.md §4, Palette A (Ink / Azure / Vermillion), chosen by the operator.
+ * Design tokens — ux.md §9.1, Palette C (Forest / Cream / Vermillion), chosen by the operator.
  * This is the only file that holds colour values. Components use the Tailwind utilities
  * these create (bg-base-1, text-muted, …) or var(--color-*) directly.
- * To add another palette, override the --color-* values under [data-palette="B"].
+ * To add another palette, override the --color-* values under [data-palette="…"].
  */
 @theme {
   --color-*: initial;
-  --color-base-1: #16213a;
-  --color-base-2: #2b6cb0;
-  --color-paper: #fbf8f2;
-  --color-surface: #ffffff;
-  --color-ink: #16213a;
-  --color-muted: #5c6270;
+  --color-base-1: #24402f;
+  --color-base-2: #f4eddc; /* cream surfaces only: never text, icons or borders */
+  --color-paper: #fbf7ee;
+  --color-surface: #fffdf8;
+  --color-ink: #1f3328;
+  --color-muted: #5a6b60;
   --color-accent: #c2410c;
   --color-on-accent: #ffffff;
   --color-on-base-1: #ffffff;
-  --color-line: color-mix(in srgb, #16213a 12%, transparent);
-  --color-line-strong: color-mix(in srgb, #16213a 48%, transparent);
-  --color-tint: color-mix(in srgb, #2b6cb0 8%, #ffffff);
+  --color-line: color-mix(in srgb, #1f3328 12%, transparent);
+  --color-line-strong: color-mix(in srgb, #1f3328 56%, transparent);
+  --color-tint: color-mix(in srgb, #24402f 8%, #fffdf8);
   --color-danger: #b42318;
   --color-success: #2f6b3f;
   --color-warn-surface: #fff7e6;
   --color-warn-line: #e9c46a;
   --color-warn-ink: #3d2e00;
-  --color-transparent: transparent;
-  --color-scrim: color-mix(in srgb, #16213a 45%, transparent);
+  --color-good-surface: #e3efe4;
+  --color-good-ink: #1f4a2c;
+  --color-wait-surface: #fdf0d5;
+  --color-wait-ink: #5c3d00;
+  --color-stop-surface: #fbe4dc;
+  --color-stop-ink: #8a2c0b;
 
-  /* Type scale: 13 / 15 / 17 / 20 / 26 / 34 px (ux.md §4). */
+  --color-transparent: transparent;
+  --color-scrim: color-mix(in srgb, #1f3328 45%, transparent);
+
+  /* Type scale: 13 / 15 / 17 / 20 / 30 / 38 px (ux.md §4, §9.1). */
   --text-*: initial;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.5;
@@ -36,19 +43,39 @@
   --text-lead--line-height: 1.35;
   --text-title: 1.25rem;
   --text-title--line-height: 1.2;
-  --text-h1: 1.625rem;
+  --text-h1: 1.875rem;
   --text-h1--line-height: 1.2;
-  --text-display: 2.125rem;
+  --text-display: 2.375rem;
   --text-display--line-height: 1.2;
 
   --radius-*: initial;
   --radius-control: 8px;
   --radius-card: 10px;
+  --radius-card-lg: 20px;
+  --radius-cover: 14px;
   --radius-chip: 999px;
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
   --breakpoint-*: initial;
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
+}
+
+/* static: these are read through var() by the Cover component, so Tailwind must not drop them as unused. */
+@theme static {
+  /* Generated covers (ux.md §9.2). The motif is drawn at 25% at most, so the lettering stays >= 4.5:1 over it. */
+  --color-cover-forest: #24402f;
+  --color-cover-forest-ink: #f4eddc;
+  --color-cover-forest-motif: #c9a961;
+  --color-cover-cream: #f4eddc;
+  --color-cover-cream-ink: #24402f;
+  --color-cover-cream-motif: #c2410c;
+  --color-cover-brick: #9a3412;
+  --color-cover-brick-ink: #fbf7ee;
+  --color-cover-brick-motif: #f0b27a;
+  --color-cover-ochre: #e9c46a;
+  --color-cover-ochre-ink: #1f3328;
+  --color-cover-ochre-motif: #24402f;
 }
