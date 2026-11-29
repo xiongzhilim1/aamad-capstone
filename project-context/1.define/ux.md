@@ -291,6 +291,119 @@ Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the
 | UX-031 | On the circle page the membership action appears exactly once, with unchanged copy and outcomes | US-011, US-016 | Existing suites plus render |
 | UX-032 | No horizontal scroll at 375 px on any restyled route | All | `scrollWidth` check |
 
+### 10. Relationship journal and Remove connection (PRD v1.3 slice 1, 2026-11-29)
+
+Covers US-026 to US-030. AI prep (US-031) is **not** here; it gets its own revision before slice 2, and nothing in slice 1 may hint at it. Where this section conflicts with §2 *Connections* it wins once approved. Basis: the operator's variant 3 ("Relationship journal"), with three operator answers of 2026-11-29 that change it: notes live on each person's page, notes are dated entries with a Save button, and the reflection and export sit below the chapters.
+
+#### 10.1 What changes from the prototype, and why
+
+| Prototype | Now | Reason |
+|-----------|-----|--------|
+| Notes in full on the list | Counts on the list, notes on the person's page | Operator; length and needless decryption |
+| Two boxes that autosave on the device | Dated notes with Save, on the server | Operator; SAD §4 |
+| "Only you see it. Nothing on this page is shared." | Wording in §10.4 | Untrue: contact details on the same page are shared |
+| Timeline says "Reported by Lily" | Own check-ins only | MD-028; another person's check-in is not the author's to show |
+| Export includes contact details and prep cards | Neither | MD-030 |
+| "In the real app this could be AI-drafted" | Removed | Not in slice 1 |
+
+#### 10.2 Connections list (`/connections`)
+
+Order: **Needs your reply** → **Waiting on them** (both unchanged) → **Connected**, as chapters → **Past connections** → **Who you enjoy meeting** → **Your journal file** (export) → **Blocked** (unchanged). A section with nothing in it is left out, except Connected, which keeps its empty state.
+
+- **Chapter**: round `Cover` (decorative, from the person's id), "Connected 5 days" in meta text, the name as H3 and the link to the page, then a short timeline: connected date; contact sharing ("Contact details: you sharing · Lily not yet"); own first and second check-in ("First check-in: you met" / "you didn't meet" / "not reported by you yet"). Then "3 notes · 2 open items", left out when both are zero, and two secondary actions: **Prepare** and **Write a note**. They go to the page and move focus to the card or to the note box. Note text never appears on the list.
+- **Nudge** (prototype idea, kept): 14 days after connecting, with no own first check-in, one muted line "How did it go with Lily? Add your first check-in." It stops once reported.
+- **Past connections**: "People you're no longer connected with. Your notes are read-only. Delete them whenever you like." Each entry has the name, "Connected 24 Nov 2026, ended 2 Dec 2026", and its notes and items behind a *Show notes (3)* disclosure, each with **Delete**, plus **Delete all my notes about Lily**. No profile, link, photo, check-ins, Prepare or editing. The entry goes when its last note does. It never says who ended the connection.
+
+#### 10.3 Person page (`/connections/[id]`)
+
+- **Order on phones**: back link → H1 "You and Lily" and connected date → **Prepare** → **Your notes** → **Open items** → person card → contact sharing → catch-up check-ins → **End this connection**. From 1024 px: Prepare, notes and items in the wider left column; person card, sharing and check-ins on the right; End this connection last, full width.
+- **One accent**: *Save note* is the only primary button; *Share my contact details* becomes secondary. Copy and behaviour of sharing and check-ins are unchanged.
+- **Prepare** (template card, US-028): a secondary button "Prepare for our next meet-up" that expands a card in place and moves focus to its heading, "Before you meet Lily". Sections:
+  - *Last time*: own latest check-in ("You met, and rated it 4 of 5"), or "You connected on 24 November. You haven't reported a meet-up yet."
+  - *From your note*: up to 3 newest notes as quotes with their dates, each cut at 220 characters with *Read in full* leading to the note.
+  - *Open items*: up to 5, as text, with "and 3 more below".
+  - *Questions you could ask*: at most 4, from fixed patterns over open items and public challenges or looking-for, ending with "What would make the next month a good one for you?" A question built on an open item sits under *From your open items*, so it stays marked as the author's own.
+  - *Footer*: "Put together from your notes, your check-ins and what Lily shows on this page." There is no AI label, because there is no AI.
+  - With nothing written: *Last time*, the fixed question and "Nothing noted yet. Write a line after you meet."
+- **Your notes**: lock icon, H2, the privacy text (§10.4), one box labelled "What do you want to remember?", a counter that shows from 3,500 characters, and **Save note**, disabled while empty. Notes follow, newest first, each with its date ("edited 4 Nov" when changed) and **Edit** and **Delete**. Ten show at first; *Show older notes* adds ten. Edit turns the note into the same box with *Save changes* and *Cancel*. Line breaks are kept; text is never rendered as HTML or Markdown.
+- **Open items**: a checklist with **Add** (Enter adds). Done items move below, struck through **and** labelled "Done", with *Undo* by unticking. Each has Edit and Delete.
+- **Delete**: a `ConfirmDialog` for a note ("Delete this note? It can't be brought back.") and for *Delete all*. An item is deleted at once, with a toast that offers no undo, so its button reads "Delete" and not "Remove".
+- **Unsaved text**: in-app links ask "Leave without saving this note?" (*Keep writing* focused / *Leave*); closing the tab uses the browser's own warning. Nothing is kept in device storage.
+- **Blocked by the reader**: in place of notes, items and Prepare: "You blocked Lily, so your notes about them are hidden. Unblock to see them again." with a link to *Blocked*. **If the other person blocked the reader, the journal looks exactly as before.**
+
+#### 10.4 Words that must be exact
+
+- **Privacy text** (operator, SAD §8): "Only you can see this in the app. Notes are encrypted before they're stored. The people who run the service hold the key, so please don't write anything here you must keep secret." It is always visible above the note box, never behind a tooltip.
+- **Never used in matching**: second line, "Never used for matching or suggestions." (MN-018).
+- **Do not use**: "private" on its own, "nobody can read", "never shared with the admin", "secure".
+
+#### 10.5 End this connection (US-027)
+
+A quiet danger button at the page end, **End this connection**. It opens a `ConfirmDialog` titled "End your connection with Lily?", focus on *Keep connection*:
+
+- "Your 3 notes and 3 items about Lily, done ones included, will be deleted." (left out when there are none)
+- "Contact sharing ends both ways. Details already seen can't be unseen."
+- "Your check-in rating and dates are deleted too."
+- "Lily won't get a message, but you'll no longer be in their connections. Anything they wrote for themselves stays with them."
+- "This can't be undone. You can send a new request later."
+
+Buttons: **End connection** (danger) and **Keep connection**. While running: "Ending…", both disabled. Success: toast "You and Lily are no longer connected." and `router.replace('/connections')`, focus on the H1. Failure: banner in the dialog, "Couldn't end the connection. Nothing changed." with Retry. The word *Remove* is not used for people.
+
+#### 10.6 Who you enjoy meeting, and export
+
+- **Reflection** (US-029): cream panel; four figures (check-ins you reported, times you met, your average rating, open items) and one sentence, "People you rated 4 or 5 most often care about Social impact and Sustainability." Meta line: "From your own check-ins and notes. Only you can see it. It changes nothing about who you're shown." No ranking of people, no names. With no ratings: "Rate a check-in to start seeing patterns here." and no figures.
+- **Export** (US-030): button "Export my journal" opens a `Sheet`. *In the file*: your notes, open items and check-ins, with names and dates, including past connections. *Not in the file*: contact details, anything others keep private, their check-ins or ratings, anyone you've blocked. Warning banner: "This file holds your notes about other people, and it isn't encrypted. Keep it somewhere safe." Checkbox "I understand" enables **Download Markdown** and **Download JSON**. Running: "Preparing your file…". Failure: banner with Retry, "Nothing was downloaded." Empty journal: "There's nothing to export yet." and no buttons.
+
+#### 10.7 States
+
+| State | Where | What the user sees | Next action |
+|-------|-------|--------------------|-------------|
+| Loading | Person page, notes | Skeleton lines labelled "Loading your notes"; the rest of the page is usable | Wait |
+| Empty | Your notes / Open items | "Nothing here yet. Two lines after you meet is plenty." / "Nothing to follow up." | Write; add |
+| Running | Save, add, delete | The button is busy; a second press is ignored | Wait |
+| Success | Save note | Toast "Note saved."; box cleared; the note is first in the list; focus returns to the box | Write another |
+| Validation | Note over 4,000 | "Keep it under 4,000 characters: 4,112 now." Text kept, Save disabled | Shorten |
+| Validation | 51st open item, 200th note, item over 280 | "You have 50 open items with Lily. Finish or delete one first." / "You've reached 200 notes about Lily. Delete one to add another." / "Keep it under 280 characters." Text kept | Delete or shorten |
+| Error | Save or delete fails | "Couldn't save your note. Your text is still here." with Retry | Retry |
+| Error | One note can't be decrypted | In its place: "This note can't be opened." with its date and Delete | Delete |
+| Error | Journal store unavailable | Banner in the notes section only; sharing and check-ins work | Retry |
+| Conflict | The other person ended the connection while writing | "You're no longer connected with Lily, so this can't be saved. Copy your text if you need it." The text stays selectable | Copy; back to Connections |
+| Permission | Anyone else's note or an ended id | Not found, no hint it exists | Back to Connections |
+| Blocked by me | Notes area | §10.3 text | Unblock |
+
+#### 10.8 Responsive and accessibility
+
+- Viewports as §6. Single column to 1023 px; the `max-w-3xl` page widens to `max-w-5xl` for the two columns. No horizontal scroll at 375. Save is not sticky, so it never covers the tab bar.
+- Headings: H1, then H2 per section, H3 per note date. Note Edit and Delete have names that include the date ("Delete note from 3 November"). Counter and toasts use a polite live region; the counter speaks only from 3,900.
+- Prepare uses `aria-expanded` and `aria-controls`; dialogs trap and return focus. All targets ≥ 24 px, main actions ≥ 44 px. Chinese and mixed text wrap anywhere; the box and notes set `dir="auto"`.
+
+#### 10.9 Components
+
+Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, EmptyState, Skeleton, Cover, QueueSection. **New (two)**: `NoteEntry` (dated text with actions) and `Chapter` (timeline card). No new token; the dotted rail is the one built for the Events list (§9.3).
+
+#### 10.10 Acceptance criteria
+
+| ID | Criterion | Story | How it is observed |
+|----|-----------|-------|--------------------|
+| UX-033 | The privacy text of §10.4 is visible, word for word, without interaction, wherever notes can be written | US-026 AC6 | Render at 375 and 1280 |
+| UX-034 | Saving, editing and deleting a note or item updates the list in place; a failed save keeps the text and says so | US-026 AC1, AC4 | Force a 500 and a network error |
+| UX-035 | Limits show their message before and after the server refuses, with text kept | US-026 AC5 | 4,001 characters; 51st item; 281 characters |
+| UX-036 | No note text appears on `/connections` outside an opened Past connections entry, in a URL, or in device storage | US-026 | DOM, address and storage check |
+| UX-037 | The Connections order is §10.2; "Needs your reply" is always first | US-026, US-029 | Render with every section present |
+| UX-038 | The prep card works with AI off and with nothing written, quotes are dated and marked "From your note", and it shows nothing from the other person's check-ins | US-028 | Persona whose pair-mate reported and who did not |
+| UX-039 | The end dialog lists the true counts and consequences; Cancel changes nothing; focus starts on Keep connection | US-027 AC1 | Render with and without notes |
+| UX-040 | After ending, the remover sees no trace; the other person sees the Past entry (or nothing), read-only, never saying who ended it | US-027 AC2, AC3 | Both personas |
+| UX-041 | Blocking hides notes with the §10.3 text and unblocking restores them; being blocked changes nothing in the journal | US-027 AC5, AC6 | Both personas, before-and-after DOM compare |
+| UX-042 | The reflection names and ranks no one, and shows the empty wording with no ratings | US-029 | Render both |
+| UX-043 | Export cannot start before the warning is ticked; the listed contents match the file | US-030 AC1 to AC3 | Compare the file with the sheet |
+| UX-044 | Writing, editing, deleting, Prepare, ending and export are keyboard-only completable, focus lands as specified, and axe reports no serious issue | All | Keyboard pass; axe at 375/768/1280 |
+| UX-045 | At most one accent-filled button is visible on the person page | US-026 | Computed style check in each state |
+| UX-046 | Leaving with unsaved text asks first | US-026 | In-app link and tab close |
+
+#### 10.11 Prototype
+
+`project-context/1.define/prototypes/journal.html`: static, synthetic, no network or storage; the person page (the hardest screen) and the list, with a reviewer state switcher (populated, empty, save failed, prep open, end dialog, blocked, past connections). Rendered 2026-11-29 (Playwright, Chromium) in ten states at 375, 768 and 1280: no horizontal scroll, at most one accent button, the privacy text present wherever notes can be written, dialog focus on *Keep connection*. Fixed while rendering: dialog focus, the item count (done items are deleted too), a missing gap and cramped item rows on phones. **Not checked**: full keyboard pass, axe, screen reader, the export sheet (specified, not drawn). Emoji lock stands in for the line icon.
+
 ## Assumptions and approval
 
 **Approval status**: `approved` (operator, 2026-11-15) ; the admin create-circle addition is approved separately (below). The late-attendance additions (UX-013, UX-014) were made at the operator's request the same day and are covered by this approval.
@@ -298,6 +411,8 @@ Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the
 **Admin create-circle addition (2026-11-21)**: `approved` (operator, 2026-11-21). This adds scope (a new route, entry point and picker), so it is not covered by the 2026-11-15 approval. It covers §2 "Admin: create a circle" and its Recovery-path bullet, the §4 note, the §5 rows dated 2026-11-21 for `/circles` and `/circles/new`, the §6 "Create circle" bullets and UX-017 to UX-023. Cleared for `@frontend.eng` to build.
 
 **Visual uplift, §9 (2026-11-29)**: `approved` (operator, 2026-11-29), with the title as a heading below the cover and covers that carry no meaning. Cleared for `@frontend.eng` to build.
+
+**Relationship journal, §10 (2026-11-29)**: `approved` (operator, 2026-11-29). Cleared for `@frontend.eng` to build.
 
 - **Unresolved decisions**: none blocking (OQ-UX03 remains open; OQ-UX04 kept at its default, 2026-11-21).
 - **Catch-up revision (2026-11-21)**: records operator decisions and approved built pieces only: facilitators are members (2026-11-21), the five inventory additions (2026-11-19), and the phone rate-limit banner (2026-11-17). No new scope; these were already approved by the operator, so the `approved` status stands.
@@ -342,6 +457,9 @@ Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the
 - **OQ-UX10** (2026-11-29) A real event category field, which the prototype guessed from titles, needs a PRD, SAD and API change. Deferred to the Define pass.
 - **OQ-UX11** (2026-11-29) Whether cancelled events should stay in the Events list. The prototype changed the mock to list them, but the API lists approved events only. Not changed here.
 
+- **OQ-UX12** (2026-11-29) The list needs per-connection note and open-item counts, which the SAD's indicative endpoints don't name. Proposed: counts on `GET /connections` rows for the actor, read without decrypting. For `@system.arch` or `@backend.eng` to confirm.
+- **OQ-UX13** (2026-11-29, SAD OQ-A14) The check-in form on the person page still prefills the other person's dates. §10 leaves that form unchanged; `@product-mgr` decides.
+
 ## Audit
 
 - 2026-11-15 — persona: `ux-designer` — action: `*design-ux` — output: `project-context/1.define/ux.md`, `project-context/1.define/prototypes/discover.html` — `ui.design_system_mode`: `create` (default; no `ui` section in config) — `project.mode`: greenfield — contrast ratios computed locally (WCAG 2.x formula).
@@ -354,3 +472,5 @@ Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the
 - 2026-11-22 — persona: `ux-designer` — action: `*design-ux` (operator-requested sync) — output: `project-context/1.define/ux.md` only — §6 reason length aligned to OQ-B01 (about 25 words, at most 35; dropped, never truncated) and OQ-UX06 struck as resolved; recorded the H-011 state (operator decision 2026-11-21, `project-context/2.build/ux-review.md`): §2 Circles bullet, §5 row, UX-022 success text. Circle cards intentionally unchanged. No prototype, diagram or other file changed; no commit; no visual verification claimed. `ui.design_system_mode`: `create` — `project.mode`: greenfield.
 - 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (visual uplift revision, operator-requested) — output: `project-context/1.define/ux.md` only — added §9 (tokens, Cover, Events A and D, Circles posters and page, UX-024 to UX-032), OQ-UX10 and OQ-UX11; OQ-UX05 unparked; approval `pending`. The prototype was viewed as screenshots; nothing on this branch is visually verified yet. `ui.design_system_mode`: `create` — `project.mode`: greenfield — runtime: `crewai`. Run in the main session as the persona; model: claude-opus-5-5.
 - 2026-11-29 — operator approved §9 in the main session (title below the cover; covers carry no meaning); status line updated, no other change.
+- 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (PRD v1.3 slice 1) — output: `project-context/1.define/ux.md` §10 and `project-context/1.define/prototypes/journal.html` — three operator questions asked before writing; UX-033 to UX-046, OQ-UX12 and OQ-UX13 added; approval `pending` — sources: PRD v1.3, SAD (2026-11-29 update), US-026 to US-030, `connections.tsx` and `connection.tsx`, prototype branch commit 60515d8 (code and screenshots) — `ui.design_system_mode`: `create` — `project.mode`: greenfield — runtime: `crewai`. Run in the main session as the persona; model: claude-opus-5-5. No application source changed.
+- 2026-11-29 — operator approved §10 in the main session; status line updated, no other change.
