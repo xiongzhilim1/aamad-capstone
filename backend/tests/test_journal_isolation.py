@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select, text
@@ -39,8 +40,7 @@ MAY_IMPORT_JOURNAL = {
 }
 FORBIDDEN = ("ai/suggestions.py", "services/discovery.py", "services/people.py",
              "services/admin.py", "ai/profile_assistant.py")  # fmt: skip
-MAY_TOUCH_ROWS = {"db/models.py", "services/journal.py", "services/journal_export.py",
-                  "api/routes/journal.py", "api/schemas/journal.py"}  # fmt: skip
+MAY_TOUCH_ROWS = {"db/models.py", "services/journal.py"}
 
 
 def imports(path: Path) -> set[str]:
@@ -89,7 +89,12 @@ def test_cr020_only_the_journal_module_names_its_tables() -> None:
     users = set()
     for path in ROOT.rglob("*.py"):
         source = path.read_text()
-        names = {n.name for n in ast.walk(ast.parse(source)) if isinstance(n, ast.alias)}
+        names = {
+            alias.name
+            for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.ImportFrom) and node.module == "app.db.models"
+            for alias in node.names
+        }
         if names & {"JournalNote", "JournalItem"} or "journal_notes" in source:
             users.add(path.relative_to(ROOT).as_posix())
     assert users <= MAY_TOUCH_ROWS, users - MAY_TOUCH_ROWS
@@ -189,7 +194,7 @@ def test_other_paths_still_log_a_traceback(
 def test_cr026_database_errors_hide_their_parameters() -> None:
     assert get_engine().hide_parameters is True
     with new_session() as db, pytest.raises(IntegrityError) as err:
-        db.add(User(display_name=CANARY, persona_blurb=CANARY, is_admin=None))
+        db.add(User(id=UUID(uid("sam")), display_name=CANARY, persona_blurb=CANARY))
         db.flush()
     assert "[SQL parameters hidden due to hide_parameters=True]" in str(err.value)
 

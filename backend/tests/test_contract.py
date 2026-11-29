@@ -56,6 +56,17 @@ def test_sad_section_4_endpoints_are_declared() -> None:
         ("get", "/admin/events/queue"), ("post", "/admin/events/{event_id}/decision"),
         ("get", "/admin/reports"), ("get", "/admin/users/{user_id}/matching-fields"),
         ("get", "/admin/access-log"), ("post", "/admin/venues"), ("get", "/admin/metrics"),
+        ("get", "/connections/{connection_id}/journal"),
+        ("post", "/connections/{connection_id}/notes"),
+        ("put", "/connections/{connection_id}/notes/{note_id}"),
+        ("delete", "/connections/{connection_id}/notes/{note_id}"),
+        ("post", "/connections/{connection_id}/items"),
+        ("put", "/connections/{connection_id}/items/{item_id}"),
+        ("delete", "/connections/{connection_id}/items/{item_id}"),
+        ("get", "/journal/past"), ("delete", "/journal/past/{connection_id}"),
+        ("get", "/journal/reflection"), ("post", "/journal/export"),
+        ("post", "/connections/{connection_id}/remove"),
+        ("get", "/connections/{connection_id}/prep"),
         ("get", "/healthz"),
     }  # fmt: skip
     declared = {(m, p) for p, item in SPEC["paths"].items() for m in item}

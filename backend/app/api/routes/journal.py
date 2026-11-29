@@ -9,15 +9,20 @@ from fastapi import APIRouter, Response
 from app.api.deps import CurrentActor
 from app.api.errors import error_responses
 from app.api.schemas.journal import (
+    JournalExport,
+    JournalFile,
     JournalItem,
     JournalItemUpdate,
     JournalNote,
     JournalPage,
     JournalText,
     PastConnection,
+    PrepCard,
+    Reflection,
 )
 from app.db.session import Db
-from app.services import journal
+from app.services import journal, journal_export, prep_card, reflection
+from app.services.prep_card import HONG_KONG
 
 router = APIRouter(tags=["journal"], responses=error_responses(401))
 
@@ -123,3 +128,46 @@ def list_past_connections(actor: CurrentActor, db: Db) -> list[PastConnection]:
 def delete_past_connection(connection_id: UUID, actor: CurrentActor, db: Db) -> Response:
     journal.delete_past(db, actor, connection_id)
     return Response(status_code=204)
+
+
+@router.get(
+    "/connections/{connection_id}/prep",
+    response_model=PrepCard,
+    responses=error_responses(404, 409),
+    summary="Prep card for one connection",
+)
+def get_prep_card(connection_id: UUID, actor: CurrentActor, db: Db) -> PrepCard:
+    """Built by code from my notes, items and check-ins and the person's public fields. No model
+    is called, so it works with AI off. `409 blocked_by_you` while I block this person."""
+    return prep_card.template_card(db, actor, connection_id)
+
+
+@router.get("/journal/reflection", response_model=Reflection, summary="Who I enjoy meeting")
+def get_reflection(actor: CurrentActor, db: Db) -> Reflection:
+    """From my own check-ins and items on current connections. Changes nothing about matching."""
+    return reflection.reflect(db, actor)
+
+
+@router.post(
+    "/journal/export",
+    response_model=JournalFile,  # documents the JSON file; the response itself is an attachment
+    responses={
+        200: {
+            "description": "The file, as an attachment: JSON or Markdown, as asked.",
+            "content": {"text/markdown": {"schema": {"type": "string"}}},
+        },
+        **error_responses(409, 422),
+    },
+    summary="Export my journal",
+)
+def export_journal(body: JournalExport, actor: CurrentActor, db: Db) -> Response:
+    """Built on request and not kept. Logs my id, the time and the format, never content.
+    `409 nothing_to_export` when the journal is empty."""
+    text, file = journal_export.export(db, actor, body.format)
+    media = "text/markdown" if body.format == "md" else "application/json"
+    name = f"my-journal-{file.exported_at.astimezone(HONG_KONG):%Y-%m-%d}.{body.format}"
+    return Response(
+        text.encode(),
+        media_type=f"{media}; charset=utf-8",
+        headers={"content-disposition": f'attachment; filename="{name}"'},
+    )
