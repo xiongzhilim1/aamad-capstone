@@ -5,8 +5,9 @@ live against the database at request time (no cached eligibility), because conse
 and attendance can change at any moment (SAD Reference Architecture).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -25,9 +26,16 @@ from app.db.models import (
     EventHost,
 )
 
+HONG_KONG = ZoneInfo("Asia/Hong_Kong")
+
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def today() -> date:
+    """The calendar day in Hong Kong, where the product runs."""
+    return now().astimezone(HONG_KONG).date()
 
 
 # --- blocks (MD-008) -------------------------------------------------------------------

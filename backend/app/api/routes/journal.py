@@ -137,14 +137,14 @@ def delete_past_connection(connection_id: UUID, actor: CurrentActor, db: Db) -> 
     summary="Prep card for one connection",
 )
 def get_prep_card(connection_id: UUID, actor: CurrentActor, db: Db) -> PrepCard:
-    """Built by code from my notes, items and check-ins and the person's public fields. No model
+    """Built by code from my notes, items and catch-ups and the person's public fields. No model
     is called, so it works with AI off. `409 blocked_by_you` while I block this person."""
     return prep_card.template_card(db, actor, connection_id)
 
 
 @router.get("/journal/reflection", response_model=Reflection, summary="Who I enjoy meeting")
 def get_reflection(actor: CurrentActor, db: Db) -> Reflection:
-    """From my own check-ins and items on current connections. Changes nothing about matching."""
+    """From my own catch-ups and items on current connections. Changes nothing about matching."""
     return reflection.reflect(db, actor)
 
 

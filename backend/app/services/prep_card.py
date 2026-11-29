@@ -1,15 +1,12 @@
 """The template prep card (US-028, MD-028): fixed rules over rows the author may already see.
 
-No model, no AI controls and no other person's check-ins. It reads the author's own check-in
-rows directly instead of `connection_out().follow_ups`, which mixes in the other person's dates
-and `met` (SAD OQ-A14). Own text is always labelled as such and never merged (MN-021).
+No model, no AI controls and no other person's catch-ups (CR-029). Own text is always labelled
+as such and never merged (MN-021).
 """
 
 from datetime import datetime
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor
@@ -22,8 +19,8 @@ from app.api.schemas.journal import (
     PrepSection,
     PrepUsed,
 )
-from app.db.models import ConnectionRow, FollowUpReportRow
-from app.services import journal, people, policy
+from app.db.models import ConnectionRow
+from app.services import catch_ups, journal, people, policy
 
 QUOTES = 3  # ux.md §10.3
 QUOTE_MAX = 220
@@ -63,7 +60,7 @@ LOOKING_FOR_QUESTIONS = {
     "learning_group": "Are you still looking for a learning group?",
     "fellowship": "Are you still looking for fellowship?",
 }
-HONG_KONG = ZoneInfo("Asia/Hong_Kong")
+HONG_KONG = policy.HONG_KONG
 
 
 def day(moment: datetime) -> str:
@@ -72,22 +69,13 @@ def day(moment: datetime) -> str:
 
 
 def _last_time(db: Session, actor: Actor, conn: ConnectionRow) -> str:
-    """The author's own latest check-in. The other person's rows are never read."""
-    report = db.scalar(
-        select(FollowUpReportRow)
-        .where(
-            FollowUpReportRow.connection_id == conn.id,
-            FollowUpReportRow.reporter_id == actor.id,
-        )
-        .order_by(FollowUpReportRow.number.desc())
-        .limit(1)
-    )
-    if report is None:
-        return f"You connected on {day(conn.created_at)}. You haven't reported a meet-up yet."
-    said = "You met" if report.met else "You reported that you didn't meet"
-    if report.usefulness is not None:
-        return f"{said}, and rated it {report.usefulness} of 5."
-    return f"{said}."
+    """The author's own latest catch-up. The other person's rows are never read."""
+    mine = catch_ups.own(db, actor.id, conn.id)
+    if not mine:
+        return f"You connected on {day(conn.created_at)}. You haven't logged a catch-up yet."
+    last = mine[0]
+    said = f"You met on {last.on_date.day} {last.on_date:%B}" if last.on_date else "You met"
+    return f"{said}, and rated it {last.rating} of 5." if last.rating else f"{said}."
 
 
 def _quote(note: JournalNote) -> PrepEntry:
@@ -148,7 +136,7 @@ def template_card(db: Session, actor: Actor, connection_id: UUID) -> PrepCard:
         title=f"Before you meet {person.display_name}",
         sections=sections,
         empty_note=None if quotes or open_items else EMPTY,
-        footer=f"Put together from your notes, your check-ins and what {person.display_name} "
+        footer=f"Put together from your notes, your catch-ups and what {person.display_name} "
         "shows on this page.",
         used=PrepUsed(
             notes=len(quotes), items=min(len(open_items), ITEMS), cut=any(q.cut for q in quotes)

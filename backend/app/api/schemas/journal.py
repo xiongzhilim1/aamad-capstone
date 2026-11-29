@@ -105,11 +105,10 @@ class PrepCard(ApiModel):
 
 
 class Reflection(ApiModel):
-    """Computed from my own check-ins and items. Names and ranks no one (MD-029)."""
+    """Computed from my own catch-ups and items. Names and ranks no one (MD-029)."""
 
-    ratings: int = Field(description="How many check-ins I rated. Zero: show the empty wording.")
-    check_ins: int
-    times_met: int
+    ratings: int = Field(description="How many catch-ups I rated. Zero: show the empty wording.")
+    catch_ups: int
     average_rating: float | None
     open_items: int
     often_care_about: list[LabelledValue] = Field(
@@ -136,11 +135,8 @@ class ExportItem(ExportNote):
     done_at: datetime | None
 
 
-class ExportCheckIn(ApiModel):
-    number: int
-    met: bool
-    period_start: date | None
-    period_end: date | None
+class ExportCatchUp(ApiModel):
+    on_date: date | None
     rating: int | None
 
 
@@ -150,7 +146,7 @@ class ExportConnection(ApiModel):
     ended_at: datetime | None
     notes: list[ExportNote]
     items: list[ExportItem]
-    check_ins: list[ExportCheckIn]
+    catch_ups: list[ExportCatchUp]
 
 
 class JournalFile(ApiModel):

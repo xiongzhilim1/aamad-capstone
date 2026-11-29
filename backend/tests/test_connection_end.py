@@ -11,14 +11,14 @@ from datetime import date
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.api.deps import Actor
 from app.db.models import (
+    CatchUpRow,
     ConnectionRequestRow,
     ConnectionRow,
     ContactShare,
-    FollowUpReportRow,
     JournalItem,
     JournalNote,
     PrepConsent,
@@ -92,7 +92,7 @@ def test_ac026_the_pair_loses_every_shared_view_at_once(api: ApiFactory) -> None
         assert "example.test" not in json.dumps(who.ok("GET", "/connections"))
         who.error("GET", f"/connections/{CONN}", 404)
         who.error("PUT", f"/contact-shares/{CONN}", 404, {"share": True})
-        who.error("PUT", f"/connections/{CONN}/follow-ups/1", 404, {"met": True})
+        who.error("POST", f"/connections/{CONN}/catch-ups", 404, {"on_date": "2026-01-01"})
         who.error("POST", REMOVE, 404, YES)
         inbox = who.ok("GET", "/requests")  # no message of any kind is sent
         assert inbox["incoming"] == [] and not [
@@ -124,33 +124,37 @@ def test_the_removers_notes_about_other_people_are_untouched(api: ApiFactory) ->
         assert {str(i) for i in db.scalars(select(JournalNote.connection_id))} == {other}
 
 
-def test_check_ins_keep_only_number_and_met_for_the_remover(api: ApiFactory) -> None:
-    body = {"met": True, "usefulness": 5, "period_start": "2026-11-20", "period_end": "2026-11-21"}
+def test_catch_ups_of_the_remover_are_kept_for_counts_only(api: ApiFactory) -> None:
+    with new_session() as db:
+        db.execute(delete(CatchUpRow))
+        db.commit()
     for who in ("sam", "lily"):
-        api(who).ok("PUT", f"/connections/{CONN}/follow-ups/1", body)
+        body = {"on_date": "2026-01-20", "rating": 5}
+        api(who).ok("POST", f"/connections/{CONN}/catch-ups", body, 201)
     api("sam").ok("POST", REMOVE, YES, status=204)
     with new_session() as db:
         conn = db.get(ConnectionRow, UUID(CONN))
-        rows = {r.reporter_id: r for r in db.scalars(select(FollowUpReportRow))}
+        rows = {r.author_id: r for r in db.scalars(select(CatchUpRow))}
         assert conn is not None
         mine, theirs = rows[UUID(uid("sam"))], rows[UUID(uid("lily"))]
-        assert (mine.number, mine.met) == (1, True)
-        assert mine.usefulness is mine.period_start is mine.period_end is None
-        assert mine.updated_at == conn.created_at  # says nothing about when, or who ended it
-        assert (theirs.usefulness, theirs.period_start) == (5, date(2026, 11, 20))
+        assert mine.on_date is mine.rating is None
+        # says nothing about when, or who ended it
+        assert mine.created_at == mine.updated_at == conn.created_at
+        assert (theirs.rating, theirs.on_date) == (5, date(2026, 1, 20))
 
 
 def test_removal_and_reconnecting_never_change_past_funnel_counts(api: ApiFactory) -> None:
-    api("sam").ok("PUT", f"/connections/{CONN}/follow-ups/2", {"met": True})
+    api("lily").ok("POST", f"/connections/{CONN}/catch-ups", {"on_date": "2026-01-01"}, 201)
     before = funnel(api)
     assert before["first_catch_ups"] == (1, 1)
     api("sam").ok("POST", REMOVE, YES, status=204)
     assert funnel(api) == before
     again = reconnect(api)
-    api("lily").ok("PUT", f"/connections/{again}/follow-ups/1", {"met": True})
+    api("lily").ok("POST", f"/connections/{again}/catch-ups", {"on_date": "2026-01-02"}, 201)
     after = funnel(api)
     assert after["first_catch_ups"] == (1, 1)  # one pair, met once and connected once
-    assert after["second_catch_ups"] == before["second_catch_ups"]
+    # Lily has now logged two with Sam over both connections: the pair's second, once.
+    assert (before["second_catch_ups"], after["second_catch_ups"]) == ((0, 1), (1, 1))
 
 
 def test_a_reconnected_pair_starts_clean_on_a_new_row(api: ApiFactory) -> None:
@@ -161,7 +165,7 @@ def test_a_reconnected_pair_starts_clean_on_a_new_row(api: ApiFactory) -> None:
     assert again != CONN
     fresh = api("sam").ok("GET", f"/connections/{again}")
     assert fresh["contact_sharing"] == {"mine": False, "theirs": False}
-    assert [f["met"] for f in fresh["follow_ups"]] == [None, None]
+    assert fresh["catch_ups"] == []
     api("sam").error("GET", f"/connections/{CONN}", 404)
     with new_session() as db:
         kept = db.scalars(select(JournalNote)).all()
@@ -209,7 +213,7 @@ def test_all_or_nothing_when_a_step_fails(api: ApiFactory, monkeypatch: pytest.M
         ("POST", f"/connections/{CONN}/notes", {"text": "Written while it ends"}),
         ("POST", f"/connections/{CONN}/items", {"text": "Written while it ends"}),
         ("PUT", f"/contact-shares/{CONN}", {"share": True}),
-        ("PUT", f"/connections/{CONN}/follow-ups/1", {"met": True, "usefulness": 5}),
+        ("POST", f"/connections/{CONN}/catch-ups", {"on_date": "2026-01-01", "rating": 5}),
         ("POST", REMOVE, YES),
     ],
 )

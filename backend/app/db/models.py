@@ -337,19 +337,22 @@ class CheckinAttempt(Base):
     created_at: Mapped[datetime] = _now()
 
 
-class FollowUpReportRow(Base):
-    """One member's self-report for catch-up 1 or 2. No conversation content (MD-015)."""
+class CatchUpRow(Base):
+    """One person's log entry that they met a connection (US-021). No conversation content
+    (MD-015); only its author sees it (CR-029). `on_date` is null once the author ended it."""
 
-    __tablename__ = "follow_up_reports"
-    connection_id: Mapped[uuid.UUID] = _fk("connections.id", primary_key=True)
-    number: Mapped[int] = mapped_column(Integer, primary_key=True)
-    reporter_id: Mapped[uuid.UUID] = _fk("users.id", primary_key=True)
-    met: Mapped[bool] = mapped_column(Boolean)
-    period_start: Mapped[date | None] = mapped_column(Date)
-    period_end: Mapped[date | None] = mapped_column(Date)
-    usefulness: Mapped[int | None] = mapped_column(Integer)
+    __tablename__ = "catch_ups"
+    id: Mapped[uuid.UUID] = _pk()
+    connection_id: Mapped[uuid.UUID] = _fk("connections.id")
+    author_id: Mapped[uuid.UUID] = _fk("users.id")
+    on_date: Mapped[date | None] = mapped_column(Date)
+    rating: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
-    __table_args__ = (CheckConstraint("number in (1, 2)", name="number_valid"),)
+    __table_args__ = (
+        CheckConstraint("rating between 1 and 5", name="rating_valid"),
+        Index("ix_catch_ups_author", "author_id", "connection_id"),
+    )
 
 
 class JournalNote(Base):

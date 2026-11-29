@@ -1,7 +1,7 @@
 """MP-004 / AC-014: the scripted end-to-end journey on the seed dataset (added by @qa.eng).
 
 admin approves event -> attendance confirmed -> opt in -> AI suggestion -> request -> accept
--> mutual contact share -> follow-up report -> join circle.
+-> mutual contact share -> catch-up log -> join circle.
 
 Every step goes through the HTTP API with a session per persona; only the model is a stand-in
 (`fake_crew`), so the test spends nothing. The event is created fresh by the organiser, so the
@@ -127,10 +127,11 @@ def test_mp004_scripted_journey_end_to_end(api: ApiFactory, fake_crew: FakeCrew)
     assert ravi.ok("GET", f"/connections/{cid}")["their_contact"]["email"] == "dee@example.test"
     assert felix.error("GET", f"/connections/{cid}", 404)  # MN-006
 
-    # 9. Follow-up self-report counts once in the funnel (AC-013, MP-005).
+    # 9. A logged catch-up counts once in the funnel (AC-013, MP-005).
     funnel = {u["key"]: u for u in ada.ok("GET", "/admin/metrics")["funnel"]}
-    dee.ok("PUT", f"/connections/{cid}/follow-ups/1", {"met": True, "usefulness": 4})
-    dee.ok("PUT", f"/connections/{cid}/follow-ups/1", {"met": True, "usefulness": 4})
+    entry = {"on_date": "2026-01-10", "rating": 4}
+    dee.ok("POST", f"/connections/{cid}/catch-ups", entry, 201)
+    dee.error("POST", f"/connections/{cid}/catch-ups", 409, entry)
     after = {u["key"]: u for u in ada.ok("GET", "/admin/metrics")["funnel"]}
     assert after["first_catch_ups"]["count"] == funnel["first_catch_ups"]["count"] + 1
 

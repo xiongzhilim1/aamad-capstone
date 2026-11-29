@@ -500,6 +500,79 @@
         "title": "BlockCreate",
         "type": "object"
       },
+      "CatchUp": {
+        "additionalProperties": false,
+        "description": "An entry in my own log. The other person's entries are never sent (CR-029).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the day was not recorded.",
+            "title": "On Date"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "id",
+          "on_date",
+          "rating"
+        ],
+        "title": "CatchUp",
+        "type": "object"
+      },
+      "CatchUpWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "on_date": {
+            "description": "The day we met: today or earlier, in Hong Kong.",
+            "format": "date",
+            "title": "On Date",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "on_date"
+        ],
+        "title": "CatchUpWrite",
+        "type": "object"
+      },
       "Challenge": {
         "enum": [
           "validating_idea",
@@ -1167,6 +1240,14 @@
       "Connection": {
         "additionalProperties": false,
         "properties": {
+          "catch_ups": {
+            "description": "My own entries only, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CatchUp"
+            },
+            "title": "Catch Ups",
+            "type": "array"
+          },
           "connected_at": {
             "format": "date-time",
             "title": "Connected At",
@@ -1174,13 +1255,6 @@
           },
           "contact_sharing": {
             "$ref": "#/components/schemas/ContactSharing"
-          },
-          "follow_ups": {
-            "items": {
-              "$ref": "#/components/schemas/FollowUp"
-            },
-            "title": "Follow Ups",
-            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -1210,7 +1284,7 @@
           "person",
           "connected_at",
           "contact_sharing",
-          "follow_ups",
+          "catch_ups",
           "journal"
         ],
         "title": "Connection",
@@ -2209,18 +2283,10 @@
         "title": "EventWrite",
         "type": "object"
       },
-      "ExportCheckIn": {
+      "ExportCatchUp": {
         "additionalProperties": false,
         "properties": {
-          "met": {
-            "title": "Met",
-            "type": "boolean"
-          },
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "period_end": {
+          "on_date": {
             "anyOf": [
               {
                 "format": "date",
@@ -2230,19 +2296,7 @@
                 "type": "null"
               }
             ],
-            "title": "Period End"
-          },
-          "period_start": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period Start"
+            "title": "On Date"
           },
           "rating": {
             "anyOf": [
@@ -2257,23 +2311,20 @@
           }
         },
         "required": [
-          "number",
-          "met",
-          "period_start",
-          "period_end",
+          "on_date",
           "rating"
         ],
-        "title": "ExportCheckIn",
+        "title": "ExportCatchUp",
         "type": "object"
       },
       "ExportConnection": {
         "additionalProperties": false,
         "properties": {
-          "check_ins": {
+          "catch_ups": {
             "items": {
-              "$ref": "#/components/schemas/ExportCheckIn"
+              "$ref": "#/components/schemas/ExportCatchUp"
             },
-            "title": "Check Ins",
+            "title": "Catch Ups",
             "type": "array"
           },
           "connected_at": {
@@ -2318,7 +2369,7 @@
           "ended_at",
           "notes",
           "items",
-          "check_ins"
+          "catch_ups"
         ],
         "title": "ExportConnection",
         "type": "object"
@@ -2449,129 +2500,6 @@
           "message"
         ],
         "title": "FieldError",
-        "type": "object"
-      },
-      "FollowUp": {
-        "additionalProperties": false,
-        "description": "A catch-up self-report. `met` null means no report; false means \"we did not meet\".",
-        "properties": {
-          "met": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Met"
-          },
-          "number": {
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Number",
-            "type": "integer"
-          },
-          "period_end": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period End"
-          },
-          "period_start": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period Start"
-          },
-          "reported_by_me": {
-            "default": false,
-            "title": "Reported By Me",
-            "type": "boolean"
-          },
-          "usefulness": {
-            "anyOf": [
-              {
-                "maximum": 5.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Usefulness"
-          }
-        },
-        "required": [
-          "number"
-        ],
-        "title": "FollowUp",
-        "type": "object"
-      },
-      "FollowUpReport": {
-        "additionalProperties": false,
-        "properties": {
-          "met": {
-            "title": "Met",
-            "type": "boolean"
-          },
-          "period_end": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period End"
-          },
-          "period_start": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period Start"
-          },
-          "usefulness": {
-            "anyOf": [
-              {
-                "maximum": 5.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Usefulness"
-          }
-        },
-        "required": [
-          "met"
-        ],
-        "title": "FollowUpReport",
         "type": "object"
       },
       "FunnelUnit": {
@@ -4056,7 +3984,7 @@
       },
       "Reflection": {
         "additionalProperties": false,
-        "description": "Computed from my own check-ins and items. Names and ranks no one (MD-029).",
+        "description": "Computed from my own catch-ups and items. Names and ranks no one (MD-029).",
         "properties": {
           "average_rating": {
             "anyOf": [
@@ -4069,8 +3997,8 @@
             ],
             "title": "Average Rating"
           },
-          "check_ins": {
-            "title": "Check Ins",
+          "catch_ups": {
+            "title": "Catch Ups",
             "type": "integer"
           },
           "often_care_about": {
@@ -4086,19 +4014,14 @@
             "type": "integer"
           },
           "ratings": {
-            "description": "How many check-ins I rated. Zero: show the empty wording.",
+            "description": "How many catch-ups I rated. Zero: show the empty wording.",
             "title": "Ratings",
-            "type": "integer"
-          },
-          "times_met": {
-            "title": "Times Met",
             "type": "integer"
           }
         },
         "required": [
           "ratings",
-          "check_ins",
-          "times_met",
+          "catch_ups",
           "average_rating",
           "open_items",
           "often_care_about"
@@ -6598,10 +6521,98 @@
         ]
       }
     },
-    "/connections/{connection_id}/follow-ups/{number}": {
-      "put": {
-        "description": "Idempotent self-report; a pair is counted once (MD-015, AC-013).",
-        "operationId": "put_follow_up",
+    "/connections/{connection_id}/catch-ups": {
+      "post": {
+        "description": "My own log, seen only by me (CR-029). `422 date_in_future`, `409 catch_up_same_day`,\n`409 catch_up_limit` at 100.",
+        "operationId": "add_catch_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatchUpWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Log a catch-up",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/connections/{connection_id}/catch-ups/{catch_up_id}": {
+      "delete": {
+        "operationId": "delete_catch_up",
         "parameters": [
           {
             "in": "path",
@@ -6614,38 +6625,18 @@
             }
           },
           {
-            "description": "First (1) or second (2) catch-up.",
             "in": "path",
-            "name": "number",
+            "name": "catch_up_id",
             "required": true,
             "schema": {
-              "description": "First (1) or second (2) catch-up.",
-              "maximum": 2,
-              "minimum": 1,
-              "title": "Number",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Catch Up Id",
+              "type": "string"
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FollowUpReport"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Connection"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "401": {
@@ -6684,7 +6675,103 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Report a catch-up",
+        "summary": "Delete a catch-up",
+        "tags": [
+          "connections"
+        ]
+      },
+      "put": {
+        "operationId": "edit_catch_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "catch_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Catch Up Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatchUpWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Edit a catch-up",
         "tags": [
           "connections"
         ]
@@ -7275,7 +7362,7 @@
     },
     "/connections/{connection_id}/prep": {
       "get": {
-        "description": "Built by code from my notes, items and check-ins and the person's public fields. No model\nis called, so it works with AI off. `409 blocked_by_you` while I block this person.",
+        "description": "Built by code from my notes, items and catch-ups and the person's public fields. No model\nis called, so it works with AI off. `409 blocked_by_you` while I block this person.",
         "operationId": "get_prep_card",
         "parameters": [
           {
@@ -9811,7 +9898,7 @@
     },
     "/journal/reflection": {
       "get": {
-        "description": "From my own check-ins and items on current connections. Changes nothing about matching.",
+        "description": "From my own catch-ups and items on current connections. Changes nothing about matching.",
         "operationId": "get_reflection",
         "responses": {
           "200": {

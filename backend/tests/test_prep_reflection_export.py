@@ -8,9 +8,9 @@ import pytest
 from sqlalchemy import func, select
 
 from app.db.models import (
+    CatchUpRow,
     ConnectionRequestRow,
     ConnectionRow,
-    FollowUpReportRow,
     JournalExportLog,
     JournalNote,
     User,
@@ -18,7 +18,7 @@ from app.db.models import (
 from app.db.session import new_session
 from app.domain import vocab
 from app.main import app
-from app.services import journal_export, prep_card
+from app.services import journal_export, policy, prep_card
 from app.settings import get_settings
 from tests.helpers import Api, uid
 
@@ -46,6 +46,11 @@ def add(c: Api, kind: str, value: str, conn: str = CONN) -> str:
     return str(c.ok("POST", f"/connections/{conn}/{kind}", {"text": value}, 201)["id"])
 
 
+def log(c: Api, day: str, rating: int | None = None, conn: str = CONN) -> str:
+    body = {"on_date": day, "rating": rating}
+    return str(c.ok("POST", f"/connections/{conn}/catch-ups", body, 201)["id"])
+
+
 def sections(c: Api, conn: str = CONN) -> dict[str, list[dict[str, object]]]:
     card = c.ok("GET", f"/connections/{conn}/prep")
     return {s["key"]: s["entries"] for s in card["sections"]}
@@ -61,11 +66,13 @@ def export(c: Api, fmt: str = "json") -> str:
 
 
 def test_us028_card_with_nothing_written(api: ApiFactory) -> None:
-    card = api("lily").ok("GET", f"{BASE}/prep")  # Lily has reported nothing
+    card = api("lily").ok("GET", f"{BASE}/prep")  # Lily has logged nothing
     assert card["mode"] == "template" and card["title"] == "Before you meet Sam"
     assert [s["key"] for s in card["sections"]] == ["last_time", "questions"]
     last = card["sections"][0]["entries"][0]["text"]
-    assert last.startswith("You connected on ") and last.endswith("reported a meet-up yet.")
+    assert last.startswith("You connected on ") and last.endswith(
+        "You haven't logged a catch-up yet."
+    )
     assert card["sections"][1]["entries"][-1]["text"] == prep_card.LAST_QUESTION
     assert card["empty_note"] == "Nothing noted yet. Write a line after you meet."
     assert card["used"] == {"notes": 0, "items": 0, "cut": False}
@@ -85,7 +92,9 @@ def test_us028_card_quotes_notes_lists_items_and_marks_both(api: ApiFactory) -> 
     card = sam.ok("GET", f"{BASE}/prep")
     by = {s["key"]: s for s in card["sections"]}
     assert list(by) == ["last_time", "notes", "open_items", "questions"]
-    assert by["last_time"]["entries"][0]["text"] == "You met, and rated it 4 of 5."
+    assert by["last_time"]["entries"][0]["text"] == (
+        f"You met on {prep_card.day(policy.now())}, and rated it 4 of 5."
+    )
     quotes = by["notes"]["entries"]
     assert [q["text"] for q in quotes[1:]] == ["third", "second"]  # newest three
     assert quotes[0]["note_id"] == cut_id and quotes[0]["cut"] is True
@@ -103,20 +112,17 @@ def test_us028_card_quotes_notes_lists_items_and_marks_both(api: ApiFactory) -> 
     assert card["used"] == {"notes": 3, "items": 5, "cut": True} and card["empty_note"] is None
 
 
-def test_us028_ac4_nothing_from_the_other_persons_check_ins(api: ApiFactory) -> None:
-    """Lily reports dates and a rating; Sam, who has no second report, must not see any of it."""
+def test_us028_ac4_nothing_from_the_other_persons_catch_ups(api: ApiFactory) -> None:
+    """Lily logs dates and ratings; Sam, who has logged none, must not see any of it."""
     with new_session() as db:
-        for row in db.scalars(select(FollowUpReportRow)):
+        for row in db.scalars(select(CatchUpRow)):
             db.delete(row)
         db.commit()
     before = api("sam").ok("GET", f"{BASE}/prep")
-    body = {"met": True, "period_start": "2026-03-07", "period_end": "2026-03-08", "usefulness": 1}
-    for number in (1, 2):
-        api("lily").ok("PUT", f"{BASE}/follow-ups/{number}", body)
+    assert "You haven't logged a catch-up yet." in json.dumps(before)
+    for day in ("2026-03-07", "2026-03-08"):
+        log(api("lily"), day, 1)
     assert api("sam").ok("GET", f"{BASE}/prep") == before
-    # the form itself is unchanged by this slice (OQ-A14)
-    shown = api("sam").ok("GET", BASE)["follow_ups"][0]
-    assert (shown["met"], shown["period_start"], shown["usefulness"]) == (True, "2026-03-07", None)
 
 
 def test_us028_uses_only_what_the_connection_page_shows(api: ApiFactory) -> None:
@@ -137,10 +143,17 @@ def test_us028_works_with_ai_switched_off(api: ApiFactory, monkeypatch: pytest.M
     assert api("sam").ok("GET", f"{BASE}/prep")["mode"] == "template"
 
 
-def test_us028_reports_a_meet_up_that_did_not_happen(api: ApiFactory) -> None:
+def test_us028_last_time_is_the_latest_by_date_not_by_entry(api: ApiFactory) -> None:
     sam = api("sam")
-    sam.ok("PUT", f"{BASE}/follow-ups/2", {"met": False})
-    assert sections(sam)["last_time"][0]["text"] == "You reported that you didn't meet."
+    with new_session() as db:
+        for row in db.scalars(select(CatchUpRow)):
+            db.delete(row)
+        db.commit()
+    log(sam, "2026-03-08")
+    log(sam, "2026-01-02", 5)
+    assert sections(sam)["last_time"][0]["text"] == "You met on 8 March."
+    log(sam, "2026-03-09", 3)
+    assert sections(sam)["last_time"][0]["text"] == "You met on 9 March, and rated it 3 of 5."
 
 
 def test_every_vocabulary_value_has_a_question() -> None:
@@ -154,12 +167,13 @@ def test_every_vocabulary_value_has_a_question() -> None:
 def test_us029_counts_my_own_ratings_only(api: ApiFactory) -> None:
     sam = api("sam")
     mei, ken = connect("sam", "mei"), connect("sam", "ken")
-    sam.ok("PUT", f"/connections/{mei}/follow-ups/1", {"met": True, "usefulness": 5})
-    sam.ok("PUT", f"/connections/{ken}/follow-ups/1", {"met": False, "usefulness": 1})
-    api("lily").ok("PUT", f"{BASE}/follow-ups/2", {"met": True, "usefulness": 1})  # not Sam's
+    log(sam, "2026-01-01", 5, mei)
+    log(sam, "2026-01-01", 1, ken)
+    log(sam, "2026-01-02", None, ken)
+    log(api("lily"), "2026-01-01", 1)  # not Sam's
     add(sam, "items", "open")
     out = sam.ok("GET", "/journal/reflection")
-    assert (out["ratings"], out["check_ins"], out["times_met"]) == (3, 3, 2)
+    assert (out["ratings"], out["catch_ups"]) == (3, 4)
     assert out["average_rating"] == 3.3 and out["open_items"] == 1
     assert len(out["often_care_about"]) <= 2
     liked = api("sam").ok("GET", "/directory")["people"]
@@ -172,12 +186,12 @@ def test_us029_counts_my_own_ratings_only(api: ApiFactory) -> None:
 def test_us029_the_most_common_public_interests_win(api: ApiFactory) -> None:
     sam = api("sam")
     with new_session() as db:
-        for row in db.scalars(select(FollowUpReportRow)):
+        for row in db.scalars(select(CatchUpRow)):
             db.delete(row)
         db.commit()
     for other in ("mei", "ravi", "dee"):
         conn = connect("sam", other)
-        sam.ok("PUT", f"/connections/{conn}/follow-ups/1", {"met": True, "usefulness": 4})
+        log(sam, "2026-01-01", 4, conn)
     people = {p["display_name"]: p for p in sam.ok("GET", "/directory")["people"]}
     tally: dict[str, int] = {}
     for n in ("Mei", "Ravi", "Dee"):
@@ -219,21 +233,19 @@ def test_ac028_json_holds_exactly_the_allowed_fields(api: ApiFactory) -> None:
     sam, lily = api("sam"), api("lily")
     sam.ok("PUT", f"/contact-shares/{CONN}", {"share": True})
     lily.ok("PUT", f"/contact-shares/{CONN}", {"share": True})  # contacts are visible in the app
-    lily.ok("PUT", f"{BASE}/follow-ups/1", {"met": True, "usefulness": 2})
-    lily.ok("PUT", f"{BASE}/follow-ups/2", {"met": True, "usefulness": 2})
+    log(lily, "2026-01-01", 2)
     add(lily, "notes", "lily-only-note")
     add(sam, "notes", "Sam's note")
     add(sam, "items", "Sam's item")
     data = json.loads(export(sam))
     assert set(data) == {"exported_at", "connections"}
     (c,) = data["connections"]
-    assert set(c) == {"display_name", "connected_at", "ended_at", "notes", "items", "check_ins"}
+    assert set(c) == {"display_name", "connected_at", "ended_at", "notes", "items", "catch_ups"}
     assert c["display_name"] == "Lily" and c["ended_at"] is None
-    (note,), (item,), (check,) = c["notes"], c["items"], c["check_ins"]
+    (note,), (item,), (check,) = c["notes"], c["items"], c["catch_ups"]
     assert set(note) == {"text", "unreadable", "created_at", "edited_at"}
     assert set(item) == {*note, "done", "done_at"}
-    assert check == {"number": 1, "met": True, "period_start": None, "period_end": None,
-                     "rating": 4}  # fmt: skip
+    assert check == {"on_date": policy.today().isoformat(), "rating": 4}
     for fmt in ("json", "md"):
         text = export(sam, fmt)
         for forbidden in ("example.test", "WhatsApp", "lily-only", uid("sam"), uid("lily"), CONN,
@@ -253,7 +265,9 @@ def test_markdown_holds_the_same_content(api: ApiFactory) -> None:
         db.commit()
     text = export(sam, "md")
     assert "> Line one\n> # not a heading" in text and "- [x] Send it (" in text
-    assert "- Check-in 1: you met, rated 4 of 5" in text
+    today = policy.today()
+    assert "### Catch-ups" in text
+    assert f"- {today.day} {today:%B %Y}, rated 4 of 5" in text
     assert "## Lily \\[x\\](http://evil.example) \\<b\\>" in text
 
 
@@ -305,11 +319,11 @@ def test_nothing_to_export(api: ApiFactory) -> None:
 def test_export_includes_kept_past_notes_and_leaves_out_blocked_people(api: ApiFactory) -> None:
     sam, lily = api("sam"), api("lily")
     add(lily, "notes", "kept")
-    lily.ok("PUT", f"{BASE}/follow-ups/1", {"met": True, "usefulness": 5})
+    log(lily, "2026-01-01", 5)
     sam.ok("POST", f"{BASE}/remove", YES, status=204)
     (c,) = json.loads(export(lily))["connections"]
-    assert c["ended_at"] and c["notes"][0]["text"] == "kept" and c["check_ins"][0]["rating"] == 5
-    # the remover's cleared check-ins are never exported
+    assert c["ended_at"] and c["notes"][0]["text"] == "kept" and c["catch_ups"][0]["rating"] == 5
+    # the remover's cleared catch-ups are never exported
     assert sam.error("POST", "/journal/export", 409, {"format": "md", **YES})
     lily.ok("POST", "/blocks", {"user_id": uid("sam")}, status=201)
     assert lily.error("POST", "/journal/export", 409, {"format": "md", **YES})

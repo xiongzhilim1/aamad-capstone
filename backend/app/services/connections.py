@@ -1,4 +1,4 @@
-"""Requests, connections, contact sharing, blocks, reports, follow-ups (US-007-010, US-021)."""
+"""Requests, connections, contact sharing, blocks, reports, catch-ups (US-007-010, US-021)."""
 
 from uuid import UUID
 
@@ -12,8 +12,6 @@ from app.api.schemas.connections import (
     Connection,
     ConnectionRequest,
     ContactSharing,
-    FollowUp,
-    FollowUpReport,
     JournalCounts,
     ReportReceipt,
     RequestInbox,
@@ -24,12 +22,11 @@ from app.db.models import (
     ConnectionRequestRow,
     ConnectionRow,
     ContactShare,
-    FollowUpReportRow,
     PrepConsent,
     ReportRow,
     User,
 )
-from app.services import journal, people, policy
+from app.services import catch_ups, journal, people, policy
 
 
 def _request_out(db: Session, row: ConnectionRequestRow, viewer_id: UUID) -> ConnectionRequest:
@@ -174,33 +171,13 @@ def connection_out(
         contact = ContactDetails(
             email=p.contact_email, phone=p.contact_phone, other=p.contact_other
         )
-    reports = db.scalars(
-        select(FollowUpReportRow).where(FollowUpReportRow.connection_id == conn.id)
-    ).all()
-    follow_ups = []
-    for number in (1, 2):
-        mine_r = next(
-            (r for r in reports if r.number == number and r.reporter_id == viewer_id), None
-        )
-        any_r = [r for r in reports if r.number == number]
-        shown = mine_r or (any_r[0] if any_r else None)
-        follow_ups.append(
-            FollowUp(
-                number=number,
-                met=(any(r.met for r in any_r) if any_r else None),
-                period_start=shown.period_start if shown else None,
-                period_end=shown.period_end if shown else None,
-                usefulness=mine_r.usefulness if mine_r else None,
-                reported_by_me=mine_r is not None,
-            )
-        )
     return Connection(
         id=conn.id,
         person=people.person_card(db, viewer_id, other),
         connected_at=conn.created_at,
         contact_sharing=ContactSharing(mine=mine, theirs=theirs),
         their_contact=contact,
-        follow_ups=follow_ups,
+        catch_ups=catch_ups.own(db, viewer_id, conn.id),
         journal=counts or journal.counts(db, viewer_id, [conn])[conn.id],
     )
 
@@ -229,26 +206,6 @@ def set_contact_share(db: Session, actor: Actor, connection_id: UUID, share: boo
     return connection_out(db, conn, actor.id)
 
 
-def report_follow_up(
-    db: Session, actor: Actor, connection_id: UUID, number: int, body: FollowUpReport
-) -> Connection:
-    conn = policy.connection_for_member(db, connection_id, actor.id, lock=True)
-    if body.period_start and body.period_end and body.period_end < body.period_start:
-        raise ApiError(422, "validation_error", "The end date is before the start date.")
-    row = db.get(FollowUpReportRow, (conn.id, number, actor.id))
-    if row is None:
-        row = FollowUpReportRow(
-            connection_id=conn.id, number=number, reporter_id=actor.id, met=False
-        )
-        db.add(row)
-    row.met = body.met
-    row.period_start, row.period_end = body.period_start, body.period_end
-    row.usefulness = body.usefulness
-    row.updated_at = policy.now()
-    db.flush()
-    return connection_out(db, conn, actor.id)
-
-
 def _close_open_requests(db: Session, a: UUID, b: UUID) -> None:
     """A declined request left from before the pair connected would make a later request look
     already sent, and the other person would never see it (US-027 AC7)."""
@@ -268,23 +225,16 @@ def _close_open_requests(db: Session, a: UUID, b: UUID) -> None:
 def end(db: Session, actor: Actor, connection_id: UUID) -> None:
     """End the connection for both sides (CR-021). One transaction, row locked: all or nothing.
 
-    The remover's journal goes, the other person's stays. The remover's check-ins keep only
-    number and `met`, so funnel counts hold. Who ended it is not stored and nobody is told.
+    The remover's journal goes, the other person's stays. The remover's catch-ups are kept for
+    counts only, so the funnel holds. Who ended it is not stored and nobody is told.
     """
     conn = policy.connection_for_member(db, connection_id, actor.id, lock=True)
     conn.ended_at = policy.now()
     journal.delete_all(db, actor.id, conn.id)
     db.execute(delete(PrepConsent).where(PrepConsent.connection_id == conn.id))
     db.execute(delete(ContactShare).where(ContactShare.connection_id == conn.id))
-    db.execute(
-        update(FollowUpReportRow)
-        .where(
-            FollowUpReportRow.connection_id == conn.id,
-            FollowUpReportRow.reporter_id == actor.id,
-        )
-        # `updated_at` is a date too: set to the connection's own start, it says nothing.
-        .values(usefulness=None, period_start=None, period_end=None, updated_at=conn.created_at)
-    )
+    # Its own start says nothing about when it ended or who ended it.
+    catch_ups.clear(db, actor.id, conn.id, conn.created_at)
     _close_open_requests(db, conn.user_a, conn.user_b)
     db.flush()
 
