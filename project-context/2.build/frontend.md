@@ -295,7 +295,6 @@ Fifteen deliberate faults were tried; 14 were caught at first. The other (no res
 - **For `@devops.eng`**: set HSTS (and optionally `upgrade-insecure-requests`) at the HTTPS host; consider `nosniff` on `/api/*` at the host. After the next `next build`, run `test:live` once to confirm the production CSP blocks nothing.
 
 - **For `@product-mgr` / `@backend.eng`** (2026-11-29): the chapter needs the reader's own `met` per check-in. With OQ-A14, expose it on `FollowUp` so "you met" can always be shown.
-- **For the operator** (`*update-visual-baselines`): `connections-phone`, `-tablet` and `-laptop` differ as intended (reflection and export sections). Not updated.
 - **For `@qa.eng`**: `npm run lint` on this machine reports 440 errors, all in the untracked `frontend/.next-prototype/` build folder; a clean checkout has none. Left in place.
 
 ## Audit
@@ -323,3 +322,4 @@ Fifteen deliberate faults were tried; 14 were caught at first. The other (no res
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — setup.md (palette name) and user-guide.md (registration path); spec drift: none.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
 - 2026-11-29 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (PRD v1.3 slice 1, ux.md §10, operator-approved 2026-11-29) — branch `slice-1-journal` — results: eslint clean outside `.next-prototype/`; `tsc` and `next build` passed; `test:ui` 340 passed / 11 skipped; `journal.spec.ts` alone, rerun after a last mock change, 148 passed / 2 skipped (rail tests run at 1280 only), plus a Report test added last, 3 passed; `test:a11y` 183 passed, 0 serious or critical; `test:visual` 30 passed, **3 failed** (`connections-*`, intended, baselines not updated); `test:live` 16 passed on a scratch database, production build and CSP. A throwaway live journal walk-through (write, edit, prep, export, end, real 404 while writing, Past connections) passed; scratch database dropped, not committed. No model calls. Run in the main session as the persona; model: claude-opus-5-5; runtime: `crewai`.
+- 2026-11-29 — persona: `frontend-eng` — actions: `*update-visual-baselines`, `sync-docs` (both operator-approved) — `connections-*` regenerated (3), rerun 33 passed; `backend.md` and `user-guide.md` updated. Spec drift open: ux.md §10.2 "you met".

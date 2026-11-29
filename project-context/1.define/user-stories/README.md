@@ -47,7 +47,7 @@ MVP user stories for Entrepreneur Peers, Circles & Events. There is one file per
 
 Must stories cover the end-to-end journey (MP-004, AC-014): US-001 → US-023 (with US-024) → US-013 → US-014 → US-015 → US-004 → US-006 → US-007 → US-008 → US-009 → US-011. Should stories (US-016 to US-022) are PRD P1.
 
-**Increment v1.3 build order**: slice 1 US-026 to US-030 → slice 2 US-031 → slice 3 US-032 to US-036 → slice 4 US-037 to US-039 → slice 5 US-040. "Must" and "Should" in US-026 to US-040 rank within v1.3. MP-010 (the pattern comparison) is a learning deliverable for `@system.arch` and `@qa.eng`; it gates US-031 and has no story of its own.
+**Increment v1.3 build order**: slice 1 US-026 to US-030 → slice 2 US-040 → slice 3 US-032 to US-036 → slice 4 US-031 → slice 5 US-037 to US-039 (reordered 2026-11-29). "Must" and "Should" in US-026 to US-040 rank within v1.3. MP-010 (the pattern comparison) is a learning deliverable for `@system.arch` and `@qa.eng`; it gates US-031 and has no story of its own.
 
 **Earlier stories that v1.3 adds to** (their text is unchanged; the new story wins where they differ): US-002 (avatar, US-034), US-005 (One at a time, US-040), US-010 (blocking hides notes, US-027), US-012 and US-013 (category and cover, US-035, US-032), US-016 (several facilitators and handover, US-036; its "Deferred: multiple facilitators" no longer applies) and the facilitator exception in US-011 (US-036).
 

@@ -1,7 +1,7 @@
 # System Architecture Document (SAD) — Entrepreneur Peers, Circles & Events
 
 ## Context & Instructions
-Greenfield SAD produced by `@system.arch`, built step by step with the operator. **Status: complete SAD v1 (2026-11-15)**: all four steps done (`*decompose-work`, `*select-pattern`, `*define-controls`, `*create-sad` + `*define-eval-criteria`). It is the blueprint for Build; open items are listed under Open Questions. **Update 2026-11-29 for PRD v1.3, slices 1 and 2** (journal, Remove connection, AI meet-up prep; US-026 to US-031): new content is marked **(v1.3)** in place. Slices 3 to 5 (US-032 to US-040) are not designed yet and must not be built from this version.
+Greenfield SAD produced by `@system.arch`, built step by step with the operator. **Status: complete SAD v1 (2026-11-15)**: all four steps done (`*decompose-work`, `*select-pattern`, `*define-controls`, `*create-sad` + `*define-eval-criteria`). It is the blueprint for Build; open items are listed under Open Questions. **Update 2026-11-29 for PRD v1.3, slices 1 and 4** (AI prep was slice 2 before the reorder of 2026-11-29) (journal, Remove connection, AI meet-up prep; US-026 to US-031): new content is marked **(v1.3)** in place. Slices 3 to 5 (US-032 to US-040) are not designed yet and must not be built from this version.
 This is the blueprint for Build-phase personas. Work ownership and the pattern decision come before any runtime roles; the app is not assumed to be a multi-agent crew or a chat interface.
 
 ## Input Requirements
@@ -61,7 +61,7 @@ The editable source of this figure is `project-context/diagrams/system-arch/work
 **Feasibility verdict**: `feasible with constraints`
 **Load-bearing constraint**: the model owns exactly three steps, all drafts that a person reviews: W07 (rank and explain suggestions), W21 (draft profile fields from the author's own free text) and, in v1.3, W30 (draft prep for one connection). W30 receives only what W29 selected, and its output is neither stored nor sent. W07 receives only the candidate set the server has already filtered and minimised (W06). W21 sees only the author's own text, and its output is saved only when the author accepts it. None of the three has a write path to any record. Every access, consent, publication and counting decision is deterministic code or a human decision. If this constraint is relaxed, for example by letting the model choose who is eligible, the privacy guarantees in MP-001 can no longer be proven by tests.
 
-**Feasibility, v1.3 slices 1 and 2**: `feasible with constraints`. Slice 1 uses no model and is feasible as scoped. Slice 2 is feasible only while the prep sources stay a closed list that code assembles (W29). The work-ownership figure above still shows the MVP steps only.
+**Feasibility, v1.3 slices 1 and 4**: `feasible with constraints`. Slice 1 uses no model and is feasible as scoped. Slice 4 is feasible only while the prep sources stay a closed list that code assembles (W29). The work-ownership figure above still shows the MVP steps only.
 
 ### Pattern Decision
 
@@ -454,9 +454,9 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 
 **Increment v1.3, slices 1 and 2 (in order)**
 
-1. `@ux.designer` revises `ux.md` for slice 1 (wording in §8), then for slice 2 (card sections, consent text).
+1. `@ux.designer` revises `ux.md` for slice 1 (wording in §8), then for slice 4 (card sections, consent text).
 2. Slice 1: `@backend.eng` (migration → soft-ended connections and their tests → crypto → journal → template card → reflection → export), `@frontend.eng`, `@integration.eng`, `@qa.eng` (EC-026), `@security.eng` (CR-018 to CR-022, and CR-026 for the journal), promotion on the operator's word.
-3. Slice 2: spend check (CR-028) → twin tests and W29 → W31 → cases frozen → P-A and P-B → evals and rating → selection rule → UI wiring → security re-check → promotion on the operator's word. Nothing AI ships if a bar fails.
+3. Slice 4: spend check (CR-028) → twin tests and W29 → W31 → cases frozen → P-A and P-B → evals and rating → selection rule → UI wiring → security re-check → promotion on the operator's word. Nothing AI ships if a bar fails.
 
 ## Architecture Validation Checklist
 
@@ -504,11 +504,11 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - ~~**OQ-UX12** Counts per connection.~~ Resolved 2026-11-29 (build): `journal {notes, open_items, done_items}` on `GET /connections`, for the actor only.
 - ~~**OQ-18** Prep output shape and rating.~~ Resolved 2026-11-29: §2 `PrepDraft` and §9 procedure.
 - **OQ-A10** (v1.3) Community-tagged circles (shared background, for example country of origin) never reach the suggestion model today. MN-019 would let a shared one be named to the prep model. **Left out of prep input**: the operator replied "ok continue" on 2026-11-29, so the default stands.
-- **OQ-A11** (v1.3) `@security.eng` confirms the model provider's retention and training terms for the account used, for the consent text. Blocks slice 2 release.
+- **OQ-A11** (v1.3) `@security.eng` confirms the model provider's retention and training terms for the account used, for the consent text. Blocks slice 4 release.
 - **OQ-A12** (v1.3) The proposed limits in Assumptions stand: presented to the operator 2026-11-29, who replied "ok continue" without changes.
 - **OQ-A13** (v1.3) SFS files for US-026 to US-031 do not exist; the stories expect them. `*create-sfs` per story if the operator wants them.
 - **OQ-A14** (v1.3) Existing behaviour found while reading: the connection page shows the other person's check-in dates and a combined `met` when the viewer has no report. MN-019 keeps it out of prep and the template card; whether the page itself should change is `@product-mgr`'s call.
-- **OQ-19**, **OQ-20** (PRD) belong to slices 3 and 4 and are not addressed here.
+- **OQ-19**, **OQ-20** (PRD) belong to slices 3 and 5 and are not addressed here.
 
 ## Audit
 
@@ -535,3 +535,4 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - 2026-11-29 — persona: `system-arch` — actions: `*decompose-work` (W24 to W31), `*select-pattern` (W30: augmented call, with a prompt-chaining challenger for MP-010), `*define-controls` (CR-018 to CR-028), `*define-eval-criteria` (EC-017 to EC-027) for PRD v1.3 slices 1 and 2 — output: `sad.md` — operator asked 8 questions before writing; OQ-15 and OQ-18 resolved, OQ-A10 to OQ-A14 opened — no existing control, threshold or criterion weakened; production spend cap changes from 17 to 8 (MC-008) when slice 2 ships — run in the main session as the persona, because the questions need the operator; model: claude-opus-5-5 — no code, PRD, story or ux change; no model call to the app; Prompt Trace omitted: Define-phase artifact — runtime resolved: `crewai` (env `AAMAD_TARGET_RUNTIME`, matches `aamad.config.yml`) — mode: greenfield.
 - 2026-11-29 — persona: `system-arch` — action: `*draw-diagram` — files: `project-context/diagrams/system-arch/meetup-prep.html`, `meetup-prep.svg` — type: architecture (server trust boundary) — `diagram-design` commit `0b9b10cab3dbf695642fa1a6c4b4f60df9083689` — self_check OK; rendered and viewed in this session.
 - 2026-11-29 — persona: `system-arch` — action: spec sync (operator-approved 2026-11-29) — from `backend.md` §10: CR-020 import list adds `services/connections.py`; §5 reversibility of migration `0004`; OQ-UX12 closed. No control weakened, no threshold changed. Runtime resolved: `crewai`.
+- 2026-11-29 — persona: `system-arch` — action: slice references only — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.

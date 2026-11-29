@@ -293,7 +293,7 @@ Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the
 
 ### 10. Relationship journal and Remove connection (PRD v1.3 slice 1, 2026-11-29)
 
-Covers US-026 to US-030. AI prep (US-031) is **not** here; it gets its own revision before slice 2, and nothing in slice 1 may hint at it. Where this section conflicts with §2 *Connections* it wins once approved. Basis: the operator's variant 3 ("Relationship journal"), with three operator answers of 2026-11-29 that change it: notes live on each person's page, notes are dated entries with a Save button, and the reflection and export sit below the chapters.
+Covers US-026 to US-030. AI prep (US-031) is **not** here; it gets its own revision before slice 4, and nothing in slice 1 may hint at it. Where this section conflicts with §2 *Connections* it wins once approved. Basis: the operator's variant 3 ("Relationship journal"), with three operator answers of 2026-11-29 that change it: notes live on each person's page, notes are dated entries with a Save button, and the reflection and export sit below the chapters.
 
 #### 10.1 What changes from the prototype, and why
 
@@ -474,3 +474,4 @@ Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, Empty
 - 2026-11-29 — operator approved §9 in the main session (title below the cover; covers carry no meaning); status line updated, no other change.
 - 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (PRD v1.3 slice 1) — output: `project-context/1.define/ux.md` §10 and `project-context/1.define/prototypes/journal.html` — three operator questions asked before writing; UX-033 to UX-046, OQ-UX12 and OQ-UX13 added; approval `pending` — sources: PRD v1.3, SAD (2026-11-29 update), US-026 to US-030, `connections.tsx` and `connection.tsx`, prototype branch commit 60515d8 (code and screenshots) — `ui.design_system_mode`: `create` — `project.mode`: greenfield — runtime: `crewai`. Run in the main session as the persona; model: claude-opus-5-5. No application source changed.
 - 2026-11-29 — operator approved §10 in the main session; status line updated, no other change.
+- 2026-11-29 — persona: `ux-designer` — action: slice reference only — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.

@@ -5,7 +5,7 @@ User story produced by `@product-mgr` `*create-stories` from the PRD and system 
 
 ## Input Requirements
 
-**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 5; FR-041)
+**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 2; FR-041)
 **System Description** (optional): `project-context/1.define/system-description.md`
 **Story ID**: US-040
 
@@ -34,7 +34,7 @@ As a participant, I want to look at one person, circle or event at a time, so th
 
 ### 4. Scope Notes
 
-- **In Scope for MVP**: Increment v1.3, slice 5. Cards, three rows, Previous, Not now, Next.
+- **In Scope for MVP**: Increment v1.3, slice 2. Cards, three rows, Previous, Not now, Next.
 - **Deferred**: AI-ranked events; the "What do you need right now?" chooser.
 
 ### 5. Traceability
@@ -59,3 +59,4 @@ As a participant, I want to look at one person, circle or event at a time, so th
 ## Audit
 
 - 2026-11-29 — persona: `product-mgr` — action: `*create-stories` — runtime resolved: `crewai`
+- 2026-11-29 — persona: `product-mgr` — action: `*create-stories` (operator change) — slice number follows the new v1.3 build order (prd.md §4).

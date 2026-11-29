@@ -5,7 +5,7 @@ User story produced by `@product-mgr` `*create-stories` from the PRD and system 
 
 ## Input Requirements
 
-**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 4; FR-039)
+**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 5; FR-039)
 **System Description** (optional): `project-context/1.define/system-description.md`
 **Story ID**: US-038
 
@@ -31,7 +31,7 @@ As the admin, I want to feature good resources, so that participants find them f
 
 ### 4. Scope Notes
 
-- **In Scope for MVP**: Increment v1.3, slice 4. Label and filter.
+- **In Scope for MVP**: Increment v1.3, slice 5. Label and filter.
 - **Deferred**: Ranking.
 
 ### 5. Traceability
@@ -56,3 +56,4 @@ As the admin, I want to feature good resources, so that participants find them f
 ## Audit
 
 - 2026-11-29 — persona: `product-mgr` — action: `*create-stories` — runtime resolved: `crewai`
+- 2026-11-29 — persona: `product-mgr` — action: `*create-stories` (operator change) — slice number follows the new v1.3 build order (prd.md §4).

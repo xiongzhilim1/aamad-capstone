@@ -174,7 +174,7 @@ Renderer: Playwright 1.65.1 / Chromium, mocked API. Rendered at 375 × 812, 768 
 | J-08 | Person page, 1280, Blocked or unavailable | Left column is nearly empty beside a long right column | Low | Accepted by design (§10.3 order) |
 | J-09 | Person card on the person page | *Open connection* links to the page it is on (as before this slice) | Low | Open, for `@ux.designer` |
 
-Visual regression: **3 of 33 differ** (`connections-phone`, `-tablet`, `-laptop`): intended, baselines not updated, operator approval pending. No baseline covers the person page. **Human judgment by the operator: pending.** Not tested: screen readers, browser Back with unsaved text, zoom to 200 %.
+Visual regression: **passed** (33 of 33) after the operator approved new `connections-phone`, `-tablet` and `-laptop` baselines on 2026-11-29. No baseline covers the person page. **Human judgment by the operator: pending.** Not tested: screen readers, browser Back with unsaved text, zoom to 200 %.
 
 ### 6. Remaining limitations
 
@@ -221,3 +221,4 @@ Visual regression: **3 of 33 differ** (`connections-phone`, `-tablet`, `-laptop`
 - 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (visual uplift, ux.md §9) — findings VU-01 to VU-06; baselines not updated; operator judgment pending. Model: claude-opus-5-5.
 - 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 33 snapshots regenerated; rerun 33 passed.
 - 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (PRD v1.3 slice 1, ux.md §10) — findings J-01 to J-09; baselines not updated; operator judgment pending. Model: claude-opus-5-5.
+- 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 3 snapshots regenerated; rerun 33 passed.
