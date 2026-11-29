@@ -150,6 +150,32 @@ Renderer: Playwright / Chromium, mocked API. Viewports rendered: 375 × 812, 768
 
 Visual regression: **passed** (33 of 33) after the operator accepted the look and all 33 new baselines on 2026-11-29 (`frontend/tests/visual.spec.ts`, `frontend/tests/__screenshots__/visual.spec.ts/`). Human judgment by the operator: **accepted** from six renders.
 
+#### Relationship journal and End this connection (2026-11-29, ux.md §10)
+
+Renderer: Playwright 1.65.1 / Chromium, mocked API. Rendered at 375 × 812, 768 × 1024 and 1280 × 800 in 18 states by `tests/journal.spec.ts` (`JOURNAL_SHOTS=<dir>`). **Looked at by eye** (not every state at every width): person page (375, 1280), prep (375, 768, 1280), save failed (1280), no longer connected (375), blocked (768), notes unavailable (1280), end dialog (375), leave dialog (375), list with every section (375, 1280), list (768), empty list (375), Past open (375), export (375). Kept in `project-context/2.build/screenshots/journal/` (17 files; the full-page ones show the fixed tab bar mid-page, a capture artefact).
+
+| Gate | Result |
+|------|--------|
+| Functional | `journal.spec.ts` 151 passed (148 in one run, then 3 for a test added last), 2 skipped by design |
+| Keyboard | Whole journey by Tab, Enter, Space and Escape at all three widths, with a focus-ring check on each stop. Passed |
+| axe (WCAG A / AA) | 13 new states + 2 existing, three widths: 0 violations of any impact. "Incomplete" contrast on dialog and sheet text over a backdrop needs a person |
+| Contract | No horizontal scroll at any width; at most one accent-filled button; privacy text word for word |
+| Real backend | Journal walk-through passed on a scratch database with the production CSP |
+
+| ID | Route, state, viewport | Impact | Severity | Resolution |
+|----|------------------------|--------|----------|------------|
+| J-01 | Person card menu, all screens and widths | *Block* and *Report* closed as soon as they opened: nobody could block or report from a card. Present before this slice | High | Fixed in `useDialog`; Block covered by UX-039, UX-041 and axe, Report by its own test |
+| J-02 | `/connections`, leaving with a Past entry open | Its notes stayed in the hidden page's DOM on other screens | High | Fixed (`ResetOnHide`); tested |
+| J-03 | `/connections` chapter | "You met" could have been the other person's report | High | Fixed ("reported by you" when unsure); tested. Backend field requested |
+| J-04 | Open items, ticking | Focus jumped back to the ticked item after the person had moved on | Medium | Fixed; found by the keyboard pass |
+| J-05 | Prep card | Profile questions read as if they were "From your open items" | Medium | Fixed (own section) |
+| J-06 | Person page, phones | Double gap between Open items and the person card | Low | Fixed |
+| J-07 | Past connections | Note date and *Open items* not bold; *Show notes* indented | Low | Fixed |
+| J-08 | Person page, 1280, Blocked or unavailable | Left column is nearly empty beside a long right column | Low | Accepted by design (§10.3 order) |
+| J-09 | Person card on the person page | *Open connection* links to the page it is on (as before this slice) | Low | Open, for `@ux.designer` |
+
+Visual regression: **3 of 33 differ** (`connections-phone`, `-tablet`, `-laptop`): intended, baselines not updated, operator approval pending. No baseline covers the person page. **Human judgment by the operator: pending.** Not tested: screen readers, browser Back with unsaved text, zoom to 200 %.
+
 ### 6. Remaining limitations
 
 - Open human-judgment findings: none. H-011 covers the circle page only; an admin still sees *Join circle* / *Ask to join* on circle **cards** in lists (`CircleCard` has no manage signal), outside the operator's decision.
@@ -194,3 +220,4 @@ Visual regression: **passed** (33 of 33) after the operator accepted the look an
 - 2026-11-22 — persona: `frontend-eng` — action: `review-ui` (QA-004 fix, operator-approved 2026-11-22) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812 and 1280 × 800 rendered and inspected (Mei, `mock_ai=slow`, after 5 s); axe at all three — API: mocked — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed, no snapshot changed; `test:a11y` 144 passed, 0 serious/critical. No model calls.
 - 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (visual uplift, ux.md §9) — findings VU-01 to VU-06; baselines not updated; operator judgment pending. Model: claude-opus-5-5.
 - 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 33 snapshots regenerated; rerun 33 passed.
+- 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (PRD v1.3 slice 1, ux.md §10) — findings J-01 to J-09; baselines not updated; operator judgment pending. Model: claude-opus-5-5.

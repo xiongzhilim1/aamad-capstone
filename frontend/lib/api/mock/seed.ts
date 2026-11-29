@@ -105,6 +105,8 @@ export interface MockDb {
     a: string;
     b: string;
     connected_at: string;
+    /** Null while active (CR-021). */
+    ended_at: string | null;
     shares: string[];
     follow_ups: {
       number: 1 | 2;
@@ -115,6 +117,8 @@ export interface MockDb {
       usefulness: number | null;
     }[];
   }[];
+  /** Which journal rows are gone or ticked. Never any text: that stays in memory (mock/journal.ts). */
+  journal: { deleted: string[]; done: Record<string, string | null> };
   circles: MockCircle[];
   venues: S["Venue"][];
   events: MockEvent[];
@@ -131,7 +135,7 @@ export interface MockDb {
   };
 }
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 export const MOCK_ACCESS_CODE = "demo";
 export const SEED_EVENT_CODE = "CAFE42";
 
@@ -272,10 +276,13 @@ export function seedDb(nowMs: number): MockDb {
     ],
     connections: [
       {
-        id: id(6, 1), a: U.sam, b: U.lily, connected_at: at(-5), shares: [U.sam],
+        id: id(6, 1), a: U.sam, b: U.lily, connected_at: at(-5), ended_at: null, shares: [U.sam],
         follow_ups: [{ number: 1, reporter: U.sam, met: true, period_start: null, period_end: null, usefulness: 4 }],
       },
+      // Not in the backend seed: Grace ended it and Sam kept notes, so Past connections can be shown.
+      { id: id(6, 2), a: U.sam, b: U.grace, connected_at: at(-60), ended_at: at(-20), shares: [], follow_ups: [] },
     ],
+    journal: { deleted: [], done: {} },
     circles: [
       {
         id: C.table, name: "Founders' Table",

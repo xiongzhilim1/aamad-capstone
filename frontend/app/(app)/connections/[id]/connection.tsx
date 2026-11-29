@@ -12,34 +12,59 @@ import { api } from "@/lib/api/client";
 import type { Connection, S } from "@/lib/api/types";
 import { useToast } from "@/lib/app-context";
 import { formatDay } from "@/lib/format";
+import { ResetOnHide } from "@/lib/reset-on-hide";
 import { useAction, useQuery } from "@/lib/use-query";
+import { EndConnection } from "./end-connection";
+import { Journal, useJournal } from "./journal";
 
 export function ConnectionDetail() {
+  return <ResetOnHide><ConnectionPage /></ResetOnHide>;
+}
+
+function ConnectionPage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery(`connection:${id}`, () => api.getConnection(id));
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl lg:max-w-5xl">
       <Link href="/connections" className="-ml-1 inline-flex min-h-11 items-center gap-1 underline underline-offset-2">
         <ArrowLeft aria-hidden size={18} /> Connections
       </Link>
       <div className="mt-2 space-y-6">
         {q.error?.notFound ? (
           <NotFoundPanel backHref="/connections" backLabel="Back to Connections" />
-        ) : q.error ? (
+        ) : q.error && !q.data ? (
           <ErrorBanner error={q.error} what="load this connection" onRetry={q.reload} />
         ) : q.loading || !q.data ? (
           <SkeletonCards count={2} label="Loading connection" />
         ) : (
-          <>
-            <h1 className="text-h1">You and {q.data.person.display_name}</h1>
-            <p className="-mt-4 text-muted">Connected since {formatDay(q.data.connected_at)}. Only the two of you can see this page.</p>
-            <PersonCard person={q.data.person} headingLevel={2} />
-            <ContactSharing connection={q.data} onChange={q.setData} />
-            <FollowUps connection={q.data} onChange={q.setData} />
-          </>
+          <Loaded connection={q.data} onChange={q.setData} onReload={q.reload} />
         )}
       </div>
     </div>
+  );
+}
+
+/** ux.md §10.3: reading order is the phone order; from lg the first three sections are the left column. */
+function Loaded({ connection, onChange, onReload }: { connection: Connection; onChange: (c: Connection) => void; onReload: () => void }) {
+  const journal = useJournal(connection.id);
+  const [checkIns, setCheckIns] = useState(0);
+  const name = connection.person.display_name;
+  return (
+    <>
+      <h1 className="text-h1 break-words">You and {name}</h1>
+      <p className="-mt-4 text-muted">Connected since {formatDay(connection.connected_at)}.</p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div className="min-w-0 space-y-6">
+          <Journal connectionId={connection.id} name={name} journal={journal} checkInVersion={checkIns} />
+        </div>
+        <div className="min-w-0 space-y-6">
+          <PersonCard person={connection.person} headingLevel={2} onBlocked={() => { journal.reload(); onReload(); }} />
+          <ContactSharing connection={connection} onChange={onChange} />
+          <FollowUps connection={connection} onChange={(c) => { onChange(c); setCheckIns((n) => n + 1); }} />
+        </div>
+      </div>
+      <EndConnection connectionId={connection.id} name={name} journal={journal} />
+    </>
   );
 }
 
@@ -89,7 +114,7 @@ function ContactSharing({ connection, onChange }: { connection: Connection; onCh
         {mine ? (
           <Button variant="danger" onClick={() => setConfirm(true)}>Stop sharing my details</Button>
         ) : (
-          <Button variant="primary" onClick={() => set(true)} busy={action.pending === "share"}>Share my contact details</Button>
+          <Button onClick={() => set(true)} busy={action.pending === "share"}>Share my contact details</Button>
         )}
         <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={() => set(false)} title="Stop sharing your details?"
           confirmLabel="Stop sharing" busy={action.pending === "share"}>
@@ -144,7 +169,7 @@ function FollowUpForm({ connectionId, followUp, onChange }: { connectionId: stri
       <p className="text-meta text-muted">
         {followUp.reported_by_me ? `You reported: ${followUp.met ? "met" : "did not meet"}.` : "No report from you yet."}
       </p>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-1">
         <Field label="Did you meet?">
           {(p) => (
             <Select {...p} value={met} onChange={(e) => setMet(e.target.value as typeof met)}>

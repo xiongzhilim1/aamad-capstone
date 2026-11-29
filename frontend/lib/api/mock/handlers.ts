@@ -1,8 +1,9 @@
 import type { S } from "../types";
 import {
   conflict, forbidden, invalid, MockError, notFound, sleep,
-  type AiMode, type Handlers,
+  type AiMode, type Handlers, type Scenario,
 } from "./fetch";
+import { deleteAllMine, journalCounts, journalHandlers } from "./journal";
 import {
   CHALLENGES, INDUSTRIES, INTERESTS, label, LOOKING_FOR, MOCK_ACCESS_CODE, PROFILE_FIELDS, VOCABULARY,
   type FieldValues, type MockCircle, type MockDb, type MockEvent, type MockUser,
@@ -53,7 +54,7 @@ const isBlocked = (db: MockDb, a: string, b: string) =>
   db.blocks.some((x) => (x.blocker === a && x.blocked === b) || (x.blocker === b && x.blocked === a));
 
 const connectionOf = (db: MockDb, a: string, b: string) =>
-  db.connections.find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  db.connections.find((c) => c.ended_at === null && ((c.a === a && c.b === b) || (c.a === b && c.b === a)));
 
 function relationship(db: MockDb, me: string, other: string): S["Relationship"] {
   const connection = connectionOf(db, me, other);
@@ -324,7 +325,7 @@ function applyEvent(db: MockDb, e: MockEvent, body: S["EventWrite"]) {
 
 // --- connections ---
 
-function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUser): S["Connection"] {
+function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUser, scenario: Scenario): S["Connection"] {
   const otherId = c.a === me.id ? c.b : c.a;
   const other = db.users[otherId];
   const mine = c.shares.includes(me.id);
@@ -334,7 +335,8 @@ function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUse
     const own = c.follow_ups.find((f) => f.number === number && f.reporter === me.id);
     const report = own ?? c.follow_ups.find((f) => f.number === number);
     return report
-      ? { number, met: report.met, period_start: report.period_start, period_end: report.period_end,
+      // As the backend: `met` is true when either of the pair reported meeting (SAD OQ-A14).
+      ? { number, met: c.follow_ups.some((f) => f.number === number && f.met), period_start: report.period_start, period_end: report.period_end,
           usefulness: own ? own.usefulness : null, reported_by_me: !!own }
       : { number, met: null, period_start: null, period_end: null, usefulness: null, reported_by_me: false };
   };
@@ -344,10 +346,11 @@ function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUse
     // Contact details exist in the response only when both sides share (AC-004).
     their_contact: mine && theirs && !blocked ? other.contact : null,
     follow_ups: [followUp(1), followUp(2)],
+    journal: journalCounts(db, me, c, scenario),
   };
 }
 function myConnection(db: MockDb, id: string, me: MockUser) {
-  const c = db.connections.find((x) => x.id === id && (x.a === me.id || x.b === me.id));
+  const c = db.connections.find((x) => x.id === id && x.ended_at === null && (x.a === me.id || x.b === me.id));
   if (!c) throw notFound();
   return c;
 }
@@ -751,15 +754,15 @@ export const handlers: Handlers = {
     if (r.sender !== me.id) throw forbidden("Only the sender can withdraw a request.");
     r.status = "withdrawn";
   },
-  "POST /requests/{request_id}/accept": ({ db, me, path }) => {
+  "POST /requests/{request_id}/accept": ({ db, me, path, scenario }) => {
     const r = db.requests.find((x) => x.id === path.request_id && (x.sender === me.id || x.recipient === me.id));
     if (!r || r.status !== "pending") throw notFound();
     if (r.recipient !== me.id) throw forbidden("Only the person who received a request can answer it.");
     r.status = "accepted";
     const [a, b] = [r.sender, r.recipient].sort();
-    const connection = { id: newId(), a, b, connected_at: iso(), shares: [], follow_ups: [] };
+    const connection = { id: newId(), a, b, connected_at: iso(), ended_at: null, shares: [], follow_ups: [] };
     db.connections.push(connection);
-    return connectionOut(db, connection, me);
+    return connectionOut(db, connection, me, scenario);
   },
   "POST /requests/{request_id}/decline": ({ db, me, path }) => {
     const r = db.requests.find((x) => x.id === path.request_id && (x.sender === me.id || x.recipient === me.id));
@@ -767,16 +770,16 @@ export const handlers: Handlers = {
     if (r.recipient !== me.id) throw forbidden("Only the person who received a request can answer it.");
     r.status = "declined";
   },
-  "GET /connections": ({ db, me }) =>
-    db.connections.filter((c) => c.a === me.id || c.b === me.id).map((c) => connectionOut(db, c, me)),
-  "GET /connections/{connection_id}": ({ db, me, path }) => connectionOut(db, myConnection(db, path.connection_id, me), me),
-  "PUT /contact-shares/{connection_id}": ({ db, me, path, body }) => {
+  "GET /connections": ({ db, me, scenario }) =>
+    db.connections.filter((c) => c.ended_at === null && (c.a === me.id || c.b === me.id)).map((c) => connectionOut(db, c, me, scenario)),
+  "GET /connections/{connection_id}": ({ db, me, path, scenario }) => connectionOut(db, myConnection(db, path.connection_id, me), me, scenario),
+  "PUT /contact-shares/{connection_id}": ({ db, me, path, body, scenario }) => {
     const c = myConnection(db, path.connection_id, me);
     c.shares = c.shares.filter((id) => id !== me.id);
     if (body.share) c.shares.push(me.id);
-    return connectionOut(db, c, me);
+    return connectionOut(db, c, me, scenario);
   },
-  "PUT /connections/{connection_id}/follow-ups/{number}": ({ db, me, path, body }) => {
+  "PUT /connections/{connection_id}/follow-ups/{number}": ({ db, me, path, body, scenario }) => {
     const c = myConnection(db, path.connection_id, me);
     if (body.period_start && body.period_end && body.period_end < body.period_start) {
       throw invalid([{ field: "period_end", message: "The end date is before the start date." }]);
@@ -787,8 +790,20 @@ export const handlers: Handlers = {
       number: path.number as 1 | 2, reporter: me.id, met: body.met, period_start: body.period_start ?? null,
       period_end: body.period_end ?? null, usefulness: body.met ? body.usefulness ?? null : null,
     });
-    return connectionOut(db, c, me);
+    return connectionOut(db, c, me, scenario);
   },
+  "POST /connections/{connection_id}/remove": ({ db, me, path }) => {
+    const c = myConnection(db, path.connection_id, me);
+    c.ended_at = iso();
+    c.shares = [];
+    for (const f of c.follow_ups) if (f.reporter === me.id) f.usefulness = f.period_start = f.period_end = null;
+    deleteAllMine(db, me, c.id);
+    for (const r of db.requests) {
+      const between = [r.sender, r.recipient].every((u) => u === c.a || u === c.b);
+      if (between && (r.status === "pending" || r.status === "declined")) r.status = "withdrawn";
+    }
+  },
+  ...journalHandlers,
   "GET /blocks": ({ db, me }) =>
     db.blocks.filter((b) => b.blocker === me.id).map((b) => ({ person: ref(db.users[b.blocked]), created_at: b.created_at })),
   "POST /blocks": ({ db, me, body }) => {
