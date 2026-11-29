@@ -160,6 +160,7 @@ jobs:
         run: |
           echo "DEMO_ACCESS_CODE=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "JOURNAL_KEYS=1:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
           echo "TRACE_LOG_DIR=$RUNNER_TEMP/traces" >> "$GITHUB_ENV"
       - name: Backend up (migrate, seed, serve)
         working-directory: backend

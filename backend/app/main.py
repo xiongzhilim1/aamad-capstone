@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
+from app import crypto
 from app.api.errors import error_responses, install_error_handlers
 from app.api.routes import admin, circles, connections, discovery, events, profile, session
 from app.crews.runtime import validate_config
@@ -31,6 +32,7 @@ def _operation_id(route: APIRoute) -> str:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    crypto.validate_keys()  # CR-019: refuse to boot without a valid JOURNAL_KEYS
     validate_config()  # CR-008: refuse to boot if a tool is bound or the crew YAML is off-contract
     app = FastAPI(
         title="Peers & Circles API",
