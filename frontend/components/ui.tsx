@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {
-  Check, CircleAlert, Eye, Info, Lock, TriangleAlert, X,
+  ArrowLeft, Check, CircleAlert, Eye, Info, Lock, TriangleAlert, X,
 } from "lucide-react";
 import {
   useEffect, useId, useRef,
@@ -54,7 +54,7 @@ export function LinkButton({
 
 // --- Chips ---
 
-export function Chip({ children, tone = "tint" }: { children: ReactNode; tone?: "tint" | "outline" | "base" }) {
+export function Chip({ children, tone = "tint" }: { children: ReactNode; tone?: "tint" | "outline" | "base" | "good" | "wait" | "stop" }) {
   return (
     <span
       className={cx(
@@ -62,6 +62,9 @@ export function Chip({ children, tone = "tint" }: { children: ReactNode; tone?: 
         tone === "tint" && "bg-tint text-ink",
         tone === "outline" && "border border-line-strong text-ink",
         tone === "base" && "bg-base-1 text-on-base-1",
+        tone === "good" && "bg-good-surface text-good-ink",
+        tone === "wait" && "bg-wait-surface text-wait-ink",
+        tone === "stop" && "bg-stop-surface text-stop-ink",
       )}
     >
       {children}
@@ -199,6 +202,80 @@ export function SkeletonCards({ count = 3, label = "Loading" }: { count?: number
   );
 }
 
+/** Same shape as the events timeline: a line of text block and a cover square. */
+export function TimelineSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="space-y-3 pl-6 md:pl-7">
+      {[0, 1, 2].map((i) => (
+        <div key={i} aria-hidden className="flex gap-3 rounded-card-lg border border-line bg-surface p-3 pl-4">
+          <div className="flex-1 py-1">
+            <div className="pc-skeleton my-2 h-3 w-1/4 rounded-md" />
+            <div className="pc-skeleton my-2 h-4 w-3/4 rounded-md" />
+            <div className="pc-skeleton my-2 h-3 w-1/2 rounded-md" />
+          </div>
+          <div className="pc-skeleton size-20 rounded-cover md:size-28" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Same shape as the circle poster grid. */
+export function PosterSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} aria-hidden className="overflow-hidden rounded-card-lg border border-line bg-surface">
+          <div className="pc-skeleton aspect-video" />
+          <div className="p-4">
+            <div className="pc-skeleton my-2 h-4 w-2/3 rounded-md" />
+            <div className="pc-skeleton my-2 h-3 w-11/12 rounded-md" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Hero of an event or circle page: full-bleed cover with the back link on it (ux.md §9.4). */
+export function Hero({ backHref, backLabel, children }: { backHref: string; backLabel: string; children?: ReactNode }) {
+  return (
+    <div className="relative -mx-4 -mt-5 lg:-mx-8 lg:-mt-7">
+      {children}
+      {/* The focus ring is drawn inside the pill: an accent ring on a forest or brick cover would not show. */}
+      <Link href={backHref} className="absolute left-4 top-4 inline-flex min-h-11 items-center gap-1 rounded-chip bg-paper px-3.5 underline underline-offset-2 -outline-offset-4 lg:left-8">
+        <ArrowLeft aria-hidden size={18} /> {backLabel}
+      </Link>
+    </div>
+  );
+}
+export const HERO_SIZE = "h-[180px] w-full md:h-[260px]";
+
+export function SectionLabel({ id, children }: { id?: string; children: ReactNode }) {
+  return <h2 id={id} className="border-b border-line pb-1.5 text-meta font-semibold uppercase tracking-[0.12em] text-muted">{children}</h2>;
+}
+
+/** Boxed home for a page's main action (Registration, Membership). */
+export function ActionCard({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="overflow-hidden rounded-card-lg border border-line bg-surface">
+      <h2 id={id} className="bg-base-2 px-4 py-2 text-meta font-semibold">{title}</h2>
+      <div className="flex flex-col gap-3 p-4">{children}</div>
+    </section>
+  );
+}
+
+/** A calendar or icon tile beside two lines of text. */
+export function FactTile({ tile, title, children }: { tile: ReactNode; title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span aria-hidden className="grid size-12 flex-none place-items-center overflow-hidden rounded-cover border border-line-strong">{tile}</span>
+      <p className="min-w-0 break-words"><span className="block font-semibold">{title}</span>{children && <span className="block text-muted">{children}</span>}</p>
+    </div>
+  );
+}
+
 export function StepIndicator({ step, total }: { step: number; total: number }) {
   return (
     <div className="flex items-center gap-3" aria-label={`Step ${step} of ${total}`} role="img">
@@ -237,8 +314,9 @@ export interface TabItem<T extends string> {
   count?: number;
 }
 export function Tabs<T extends string>({
-  tabs, value, onChange, label,
-}: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; label: string }) {
+  tabs, value, onChange, label, look = "line",
+}: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; label: string; look?: "line" | "pill" }) {
+  const pill = look === "pill";
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((t) => t.id === value);
     const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
@@ -249,7 +327,7 @@ export function Tabs<T extends string>({
     e.currentTarget.querySelector<HTMLElement>(`[data-tab="${target.id}"]`)?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" aria-label={label} onKeyDown={onKey} className={pill ? "inline-flex rounded-chip bg-base-2 p-1" : "flex gap-1 overflow-x-auto border-b border-line"}>
       {tabs.map((t) => {
         const selected = t.id === value;
         return (
@@ -264,8 +342,10 @@ export function Tabs<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cx(
-              "-mb-px min-h-11 whitespace-nowrap border-b-[3px] px-3 text-body",
-              selected ? "border-base-1 font-semibold text-ink" : "border-transparent text-muted hover:text-ink",
+              "min-h-11 whitespace-nowrap text-body",
+              pill ? "rounded-chip px-4" : "-mb-px border-b-[3px] px-3",
+              pill && (selected ? "bg-base-1 font-semibold text-on-base-1" : "text-ink hover:bg-tint"),
+              !pill && (selected ? "border-base-1 font-semibold text-ink" : "border-transparent text-muted hover:text-ink"),
             )}
           >
             {t.label}

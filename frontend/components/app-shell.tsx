@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1">
       {/* Laptop: left rail with the role-tools group. */}
-      <nav aria-label="Main" className="sticky top-0 hidden h-dvh w-52 flex-none flex-col gap-1 self-start bg-base-1 px-3 py-5 text-on-base-1 lg:flex">
+      <nav aria-label="Main" className="on-forest sticky top-0 hidden h-dvh w-52 flex-none flex-col gap-1 self-start bg-base-1 px-3 py-5 text-on-base-1 lg:flex">
         <p className="px-2.5 pb-3 text-lead font-semibold">Peers &amp; Circles</p>
         {PARTICIPANT_TABS.map(railLink)}
         {roleTools.length > 0 && (
@@ -110,7 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 current ? "font-semibold text-ink" : "text-muted",
               )}
             >
-              <item.icon aria-hidden size={22} className={current ? "text-base-2" : undefined} />
+              <item.icon aria-hidden size={22} className={current ? "text-base-1" : undefined} />
               {item.label}
             </Link>
           );

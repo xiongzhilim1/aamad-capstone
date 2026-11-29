@@ -13,6 +13,27 @@ export function formatEventWhen(startsAt: string, endsAt: string) {
   return `${DATE.format(start)} · ${TIME.format(start)}–${TIME.format(new Date(endsAt))}`;
 }
 
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+const DAY_MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const MONTH_SHORT = new Intl.DateTimeFormat("en-GB", { month: "short" });
+const DAY_NUMBER = new Intl.DateTimeFormat("en-GB", { day: "numeric" });
+
+export const formatWeekday = (iso: string) => WEEKDAY.format(new Date(iso));
+export const formatMonthShort = (iso: string) => MONTH_SHORT.format(new Date(iso));
+export const formatDayNumber = (iso: string) => DAY_NUMBER.format(new Date(iso));
+export const formatTimeRange = (startsAt: string, endsAt: string) => `${formatTime(startsAt)} – ${formatTime(endsAt)}`;
+/** "1 December"; the year is added when it is not the current one. */
+export function formatLongDay(iso: string, now: number) {
+  const d = new Date(iso);
+  return (d.getFullYear() === new Date(now).getFullYear() ? DAY_MONTH : DAY_MONTH_YEAR).format(d);
+}
+export function relativeDay(iso: string, now: number) {
+  const day = (t: string | number) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const diff = (day(iso) - day(now)) / 86_400_000;
+  return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : null;
+}
+
 export function formatPrice(amount?: string | null, currency?: string | null) {
   if (amount === null || amount === undefined || amount === "") return "Free";
   const value = Number(amount);

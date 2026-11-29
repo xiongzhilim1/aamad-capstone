@@ -135,6 +135,21 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 13. **H-016** (low, fixed) — picker baselines captured at viewport size.
 14. **QA-004** (serious, fixed 2026-11-22) — `/discover` while Suggest runs: earlier results kept full text contrast; the stale cue is the dashed frame and "Earlier results" heading, not opacity (M-013).
 
+#### Visual uplift (2026-11-29, ux.md §9)
+
+Renderer: Playwright / Chromium, mocked API. Viewports rendered: 375 × 812, 768 × 1024, 1280 × 800. Inspected by eye: events, event (upcoming, past, unconfirmed), circles, circle (member, facilitator), Discover and Connections; not every route at every width. Screenshots are local and not committed; the proposed baselines are the durable evidence.
+
+| ID | Route, state, viewport | Impact | Severity | Resolution |
+|----|------------------------|--------|----------|------------|
+| VU-01 | All covers, all widths | Covers rendered with no colour: Tailwind had dropped the unused theme variables. The suites passed | High | Fixed (`@theme static`); UX-026 now asserts the painted colour |
+| VU-02 | Circle and event heroes, 1280 | Hills had a hard vertical edge | Medium | Fixed |
+| VU-03 | `/circles` | Neighbouring circles got the same cover | Low | Fixed (stronger hash mix). Two records can still share a cover |
+| VU-04 | `/circles/[id]` Membership card | Stray space below the actions | Low | Fixed |
+| VU-05 | Event hero, 375 | Month crowded the back pill | Low | Fixed |
+| VU-06 | `/events/[id]` ended, 375 | *I was there* starts below the first screen; the card's *Confirm my attendance* on the first screen jumps to it | Low | Accepted by design (§9.4) |
+
+Visual regression: **passed** (33 of 33) after the operator accepted the look and all 33 new baselines on 2026-11-29 (`frontend/tests/visual.spec.ts`, `frontend/tests/__screenshots__/visual.spec.ts/`). Human judgment by the operator: **accepted** from six renders.
+
 ### 6. Remaining limitations
 
 - Open human-judgment findings: none. H-011 covers the circle page only; an admin still sees *Join circle* / *Ask to join* on circle **cards** in lists (`CircleCard` has no manage signal), outside the operator's decision.
@@ -177,3 +192,5 @@ Rendered-interface review of the greenfield MVP surfaces in `ux.md`, by `@fronte
 - 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (admin create-circle flow, ux.md UX-017 to UX-023) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 768 × 1024, 1280 × 800 rendered and inspected by hand — API: mocked, plus one live run against the backend on :8000 — results: `test:ui` 122 passed / 4 skipped (keyboard-only tests run at 1280); `test:visual` 33 passed; 6 new baselines written (`circle-new-*`, `circle-new-picker-*`), no existing snapshot changed; live create step passed (F-037). Findings H-011 to H-017.
 - 2026-11-21 — persona: `frontend-eng` — action: `review-ui` (H-011 fix, operator decision 2026-11-21; operator accepted the six `circle-new-*` baselines) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812, 768 × 1024, 1280 × 800 rendered (Ada on Founders' Table) and inspected at 375 and 1280 — API: mocked; no live run (same `pending_applications` signal as the backend) — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed; no snapshot file changed. No model calls.
 - 2026-11-22 — persona: `frontend-eng` — action: `review-ui` (QA-004 fix, operator-approved 2026-11-22) — renderer: Playwright 1.65.1 / Chromium — viewports: 375 × 812 and 1280 × 800 rendered and inspected (Mei, `mock_ai=slow`, after 5 s); axe at all three — API: mocked — results: lint and tsc clean; `test:ui` 128 passed / 4 skipped; `test:visual` 33 passed, no snapshot changed; `test:a11y` 144 passed, 0 serious/critical. No model calls.
+- 2026-11-29 — persona: `frontend-eng` — action: `*review-ui` (visual uplift, ux.md §9) — findings VU-01 to VU-06; baselines not updated; operator judgment pending. Model: claude-opus-5-5.
+- 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 33 snapshots regenerated; rerun 33 passed.

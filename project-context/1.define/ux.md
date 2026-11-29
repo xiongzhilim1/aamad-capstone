@@ -215,11 +215,89 @@ Proposed vs executed: AI suggestions and drafts are **proposals**. Nothing is se
 - **Render check (2026-11-15, Playwright, Chromium)**: 1280 × 800 for the loading and AI-populated states, and 375 × 812 for the initial state. Screenshots are in `.playwright-mcp/discover-1280-ai2.png` and `discover-375.png` (local, not committed). The check found and fixed four ungrounded sample reasons (for example "raised two seed rounds", which is not a profile field), so every sample reason now cites only fields shown on the card.
 - **Known prototype gaps** (the spec in §6 still applies): on phones the filters are shown expanded rather than collapsed into a "Filters (n)" sheet; the Suggest button is not sticky; tablet (768) was not rendered. Keyboard and contrast were not tested in the prototype; the `ux-review.md` gate covers them in Build.
 
+### 9. Visual uplift (revision 2026-11-29)
+
+Visual-only. No API, data, route or permission change, and no new requirement. Where this section conflicts with §3 to §6, **this section wins once it is approved**. Out of scope: Discover "One at a time", the Connections journal, event categories, uploaded covers, resources and Editor's pick (they need the PRD first). Those screens receive the new colours and type only.
+
+Basis: the operator's prototype picks of 2026-11-29 (branch `prototype/visual-uplift`, not merged): Events list A, Event detail D, Circles list 1, circle page 2/3, Palette C, Fraunces, generated covers.
+
+#### 9.1 Tokens
+
+Palette C replaces Palette A. Ratios were computed on 2026-11-29 (WCAG 2.x); the last three rows fix failures found in the prototype.
+
+| Role | Value | Measured |
+|------|-------|----------|
+| `base-1` (nav, demo bar, structure, current-tab icon, AI card edge) | `#24402F` | white on it 11.4:1 |
+| `base-2` (cream surfaces only; **never text, icon or border**, 1.15:1 on surface) | `#F4EDDC` | `muted` on it 4.85:1 |
+| `paper` / `surface` | `#FBF7EE` / `#FFFDF8` | — |
+| `ink` | `#1F3328` | 12.6:1 on paper |
+| `muted` | `#5A6B60` | 5.3:1 paper, 5.6:1 surface, 4.85:1 tint |
+| `accent` / `on-accent` | `#C2410C` / white | 5.2:1 |
+| `tint` | `base-1` 8% on surface | — |
+| `line` | `ink` at 12% | decorative only |
+| `line-strong` (input and button edges) | `ink` at **56%** | 3.42:1 surface, 3.28:1 base-2 (the prototype's 48% was 2.78:1) |
+| Focus ring on `base-1` | `base-2` cream | 9.7:1 (the accent ring is 2.19:1 on forest). **Accent ring everywhere else**; refines UX-010 |
+| `danger`, `success`, `warn-*` | unchanged | 6.5:1, 6.3:1, 12.4:1 |
+
+- **Status chips**: good `#1F4A2C` on `#E3EFE4` (8.6:1), wait `#5C3D00` on `#FDF0D5` (8.8:1), stop `#8A2C0B` on `#FBE4DC` (7.1:1), quiet = outline. Every chip has an icon and words.
+- **Radii**: `card-lg` 20 px (event, circle and registration cards), `cover` 14 px. Other radii are unchanged.
+- **Type**: **Fraunces** (variable, OFL) for H1, card titles and cover lettering; the system sans for everything else. The font file is **self-hosted in the repo** (no web-font request at build or run time, so the CSP `font-src 'self'` holds). H1 30 px, 38 px from 1024. Card titles 20 px. Weight 600. Fallback Georgia.
+
+#### 9.2 Generated cover (new component `Cover`)
+
+- Deterministic from the record id: one of four tones (forest, cream, brick, ochre) and one of four abstract motifs (rings, doorways, hills, sun). No image, upload or network request. Decorative: `aria-hidden`, and it carries no information that is not also in text.
+- **Tone and motif carry no meaning.** They come from the id, never from the title, the faith tag or the community tag. This departs from the prototype, which guessed a category from title keywords ("Faith & work") and coloured circles by faith tag. That would label events by guess and give faith a visual code in the chrome (§3 "What not to copy"). No category pill is shown until a real field exists.
+- Lettering: initials on cards; the date (month and day) on an event hero; initials on a circle hero. Motifs render at no more than 25% opacity, so lettering stays at least 4.5:1 even where it overlaps (worst case 4.7:1; the prototype's 55% fell to 3.1:1).
+- Cancelled: greyscale cover, with the words on the status chip (not colour alone).
+
+#### 9.3 Events list (`/events`)
+
+- Header, then the existing **Coming up / Past** tabs restyled as a segmented pill. They stay `role="tab"`, so keyboard behaviour is unchanged. Organisers keep *New event*.
+- A list grouped by day: the day heading ("Today", "Tomorrow", otherwise "1 December") and the weekday, on a dotted rail. Coming up is soonest first; Past is most recent first. The year shows when it is not the current one.
+- The card: time range, title (the link; the whole card is clickable), place, price, status chips; cover on the right, 80 px on phones and 112 px from 768. Place and title wrap and are never truncated. One column, at most 768 px wide.
+- Host tools keeps the plain `EventCard`.
+
+#### 9.4 Event page (`/events/[id]`)
+
+- **Hero**: full-bleed cover with a *← Events* pill. Height 180 px on phones and 260 px from 768, so the title and the date are on the first screen. (The prototype used 56vh, which pushed them below the fold.)
+- **Title once**, as the H1 on paper beneath the hero; the hero shows the date only.
+- **Header block**: H1, status chips, *Host tools* link, date tile, venue tile, **Registration card**.
+- **Registration card**: one status line, one button, and the price line. The button moves to and focuses the right stage tab; it never registers by itself, because the consequence summary (J08) must come first. Labels: "Go to registration" (not registered), "Manage my registration" (registered), "Confirm my attendance" (ended, unconfirmed or declined), "See where it stands" (claimed), "Reconnect with people" (confirmed and ended). Cancelled: no button. It is primary while its tab is closed and secondary once that tab is open, so there is one accent per view.
+- **Stage tabs** are unchanged: Details · Going · After the event. *Details* drops the date, place, price and host lines now in the header.
+- **At a glance** (hosted by, price, includes, capacity, circle): a left column from 1024 px beside header and tabs, which fills the prototype's empty column; below the tabs on smaller screens.
+
+#### 9.5 Circles (`/circles`, `/circles/[id]`)
+
+- **List**: poster cards. A 16:9 cover on top with initials; everything on the card today stays, including labels, reasons and actions. The same filters and *New circle* rule (UX-017). In Discover, circle cards keep the compact cover tile, so suggestion reasons stay above the fold.
+- **Page**: hero (as §9.4) and title once; purpose, area and admission tiles; a **Membership card** that holds the *existing* action row (Join / Ask to join / Withdraw / Leave, the facilitator chip, or the admin line) — the same controls and copy, in one place and not duplicated in About. Facilitators and the admin keep About · Applicants · Settings. *About* keeps Members and Gatherings. Left column from 1024 px: Facilitated by, Topics, Size.
+
+#### 9.6 States and responsive behaviour
+
+- Loading, empty, error, permission and not-found content is unchanged (§5). Skeletons match the timeline and poster shapes.
+- Motion: the only movement is scrolling to a stage tab, instant under `prefers-reduced-motion`. Focus moves to the tab panel.
+- Viewports as in §6. The poster grid is one column at 375, two at 768 and three at 1280.
+
+#### 9.7 Acceptance criteria
+
+| ID | Criterion | Story | How it is observed |
+|----|-----------|-------|--------------------|
+| UX-024 | Every screen uses Palette C; text is ≥ 4.5:1, and control edges and focus rings are ≥ 3:1, including the focus ring on the forest nav | All | axe at 375/768/1280; computed-style checks |
+| UX-025 | Fraunces loads from this origin only; no request leaves the origin for a font or cover | All | Network check under the production CSP |
+| UX-026 | A record's cover is the same on every screen and reload, is hidden from assistive tech, and does not depend on title, faith tag or community tag | US-011, US-012, US-017 | Compare list and page; change the tags |
+| UX-027 | `/events` groups by day in the stated order; each card has its time, title, place, price and status; nothing is truncated at 375 | US-014 | Render both tabs with a long title |
+| UX-028 | On the event page the title appears once, and the H1 and date tile are within the first screen at 375 × 812 and 1280 × 800 | US-014 | Bounding boxes |
+| UX-029 | The Registration card shows the right label per state, opens and focuses its tab, never registers directly, and at most one accent fill is visible | US-014, US-015, US-025 | Exercise every state |
+| UX-030 | Circle cards show a cover and lose no content or action; UX-015 to UX-017 still hold | US-011, US-016 | Existing suites plus render |
+| UX-031 | On the circle page the membership action appears exactly once, with unchanged copy and outcomes | US-011, US-016 | Existing suites plus render |
+| UX-032 | No horizontal scroll at 375 px on any restyled route | All | `scrollWidth` check |
+
 ## Assumptions and approval
 
 **Approval status**: `approved` (operator, 2026-11-15) ; the admin create-circle addition is approved separately (below). The late-attendance additions (UX-013, UX-014) were made at the operator's request the same day and are covered by this approval.
 
 **Admin create-circle addition (2026-11-21)**: `approved` (operator, 2026-11-21). This adds scope (a new route, entry point and picker), so it is not covered by the 2026-11-15 approval. It covers §2 "Admin: create a circle" and its Recovery-path bullet, the §4 note, the §5 rows dated 2026-11-21 for `/circles` and `/circles/new`, the §6 "Create circle" bullets and UX-017 to UX-023. Cleared for `@frontend.eng` to build.
+
+**Visual uplift, §9 (2026-11-29)**: `approved` (operator, 2026-11-29), with the title as a heading below the cover and covers that carry no meaning. Cleared for `@frontend.eng` to build.
 
 - **Unresolved decisions**: none blocking (OQ-UX03 remains open; OQ-UX04 kept at its default, 2026-11-21).
 - **Catch-up revision (2026-11-21)**: records operator decisions and approved built pieces only: facilitators are members (2026-11-21), the five inventory additions (2026-11-19), and the phone rate-limit banner (2026-11-17). No new scope; these were already approved by the operator, so the `approved` status stands.
@@ -247,17 +325,22 @@ Proposed vs executed: AI suggestions and drafts are **proposals**. Nothing is se
 - Operator decisions: 2026-11-17 (phone rate-limit banner), 2026-11-19 (inventory additions), 2026-11-21 (facilitators are members; OQ-UX04 kept at default; Luma-style Events redesign parked)
 - Create-circle addition (2026-11-21): operator-approved scope request (gap: no UI to create a circle or appoint a facilitator); `backend/openapi.json` (`CircleCreate`, `AdminUser`, `POST /circles`, `GET /admin/users`, enums `AdmissionPolicy`, `MemberListVisibility`, `MeetingMode`, `Area`); `backend/app/services/circles.py` (`create`, `_check_faith`, `_check_community`, `detail`); `backend/app/api/routes/circles.py`; `backend/app/services/policy.py` (`can_manage_circle`, `member_ids`); `frontend/app/(app)/circles/circles.tsx`, `circles/[id]/circle.tsx` (Settings tab copy and fields); `frontend/app/(app)/admin/admin.tsx` (Roles list pattern); `frontend/components/ui.tsx` (`PageHeader`, `TagPicker`, `Sheet`, `ConfirmDialog`, `Field`); `frontend/components/app-shell.tsx` (role-tools group); PRD FR-010, FR-011, MD-022 and the OQ-04 assumption
 
+- Visual uplift (2026-11-29): operator picks and screenshots on branch `prototype/visual-uplift` (`frontend/app/(app)/events/_prototype/DECISION.md`, `project-context/design-references/prototype-events/` and `prototype-modules/`); `project-context/design-references/luma-events.md`; `frontend/components/`, `frontend/app/tokens.css`, `frontend/tests*/`; contrast computed locally (WCAG 2.x formula)
+
 ## Open Questions
 
 - ~~**OQ-UX01** Palette.~~ Resolved 2026-11-15: **Palette A** (Ink / Azure / Vermillion). B and C are dropped from the build.
 - ~~**OQ-UX02** Private-field label.~~ Resolved 2026-11-15: the short label **"Private: matching"**, with help text naming the admin and own-circle facilitators (UX-002).
 - **OQ-UX03** The illustrator's Instagram was not viewed. If you want closer fidelity to specific posts, add screenshots or hex values to the workspace.
 - ~~**OQ-UX04** Should Discover open on suggestions automatically on the first visit?~~ Resolved 2026-11-21: kept at the default, **no**; suggestions run only when the user presses Suggest, keeping model calls on-demand (MC-001).
-- **OQ-UX05** (parked, 2026-11-21) A Luma-style Events redesign is recorded in `project-context/design-references/luma-events.md`. The operator parked it for a later iteration; it is not part of this spec.
+- **OQ-UX05** (unparked 2026-11-29; addressed by §9, which resolves OQ-DR01 as generated covers, OQ-DR02 as timeline only, and OQ-DR03 as no category tints) A Luma-style Events redesign is recorded in `project-context/design-references/luma-events.md`. The operator parked it for a later iteration; it is not part of this spec.
 - ~~**OQ-UX06** (spec drift, 2026-11-21) §6 still says reasons are "capped at 25 words by the backend". Operator decision OQ-B01 (`backend.md`) keeps about 25 words as the prompt target but drops only reasons over 35 words.~~ Resolved 2026-11-22 (operator): §6 now reads "about 25 words and are at most 35"; the backend drops reasons over 35 and never truncates.
 - **OQ-UX07** (2026-11-21) Handing over facilitation is not built (PRD OQ-04), so a facilitator has no exit from their circle. A future flow would need its own UX pass.
 - **OQ-UX08** (parked future work, 2026-11-21) Facilitators creating their own circles. Not specified; the create flow is admin-only, matching the PRD OQ-04 default and the `POST /circles` admin guard. Note that PRD §2 still reads "Creation rights are open (OQ-04)" while the PRD assumption limits creation to the admin; this spec follows the assumption.
 - **OQ-UX09** (parked future work, 2026-11-21; ties to OQ-UX07) Changing or adding a facilitator on an existing circle. Not specified; `CircleUpdate` has no facilitator field, so a circle keeps the facilitator chosen at creation.
+
+- **OQ-UX10** (2026-11-29) A real event category field, which the prototype guessed from titles, needs a PRD, SAD and API change. Deferred to the Define pass.
+- **OQ-UX11** (2026-11-29) Whether cancelled events should stay in the Events list. The prototype changed the mock to list them, but the API lists approved events only. Not changed here.
 
 ## Audit
 
@@ -269,3 +352,5 @@ Proposed vs executed: AI suggestions and drafts are **proposals**. Nothing is se
 - 2026-11-21 — persona: `ux-designer` — action: `*design-ux` (scope addition, operator-approved request: admin create-circle flow) — output: `project-context/1.define/ux.md` only — added §2 "Admin: create a circle" (entry, route, form, facilitator picker, submit, success, cancel) and a Recovery-path bullet, §4 no-new-component note, §5 ten rows, §6 create-circle bullets, §7 UX-017 to UX-023, OQ-UX08 and OQ-UX09 (parked); OQ-UX06 left unchanged; approval for this addition set to `pending` re-approval. Read-only inputs: `backend/openapi.json`, backend circles service/route/policy, frontend circles, admin and ui components. No backend, frontend, prototype or diagram change; no commit; no visual verification claimed. `ui.design_system_mode`: `create` (no `ui` section in `aamad.config.yml`) — `project.mode`: greenfield — runtime: `crewai` (config `runtime.target`; `AAMAD_TARGET_RUNTIME` not consulted, no runtime work).
 - 2026-11-21 — operator approved the admin create-circle addition (UX-017 to UX-023) in the main session; status lines updated, no content change.
 - 2026-11-22 — persona: `ux-designer` — action: `*design-ux` (operator-requested sync) — output: `project-context/1.define/ux.md` only — §6 reason length aligned to OQ-B01 (about 25 words, at most 35; dropped, never truncated) and OQ-UX06 struck as resolved; recorded the H-011 state (operator decision 2026-11-21, `project-context/2.build/ux-review.md`): §2 Circles bullet, §5 row, UX-022 success text. Circle cards intentionally unchanged. No prototype, diagram or other file changed; no commit; no visual verification claimed. `ui.design_system_mode`: `create` — `project.mode`: greenfield.
+- 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (visual uplift revision, operator-requested) — output: `project-context/1.define/ux.md` only — added §9 (tokens, Cover, Events A and D, Circles posters and page, UX-024 to UX-032), OQ-UX10 and OQ-UX11; OQ-UX05 unparked; approval `pending`. The prototype was viewed as screenshots; nothing on this branch is visually verified yet. `ui.design_system_mode`: `create` — `project.mode`: greenfield — runtime: `crewai`. Run in the main session as the persona; model: claude-opus-5-5.
+- 2026-11-29 — operator approved §9 in the main session (title below the cover; covers carry no meaning); status line updated, no other change.

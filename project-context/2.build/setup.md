@@ -124,7 +124,7 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 
 - `create-next-app@16.4.6` defaults (`cacheComponents`, `partialPrefetching`) are kept; `@frontend.eng` may change them.
 - The scaffold's `frontend/README.md` was removed (persona rule: no README); `frontend/AGENTS.md` from Next.js was kept because it points coding agents at the version-matched docs.
-- Palette A tokens are not written here; `@frontend.eng` maps them per ux.md §4.
+- Palette C tokens are not written here; `@frontend.eng` maps them per ux.md §4.
 
 ## Open Questions
 
@@ -142,3 +142,4 @@ If the shell has a project-root virtualenv active, `unset VIRTUAL_ENV` before `u
 - 2026-11-21 — operator-approved `sync-docs` from `integration-eng`: §1 tree (`tests-live/`), §5 live-mode run and `test:live`. Source: `frontend/lib/api/http.ts`, `frontend/.env.example`, `frontend/package.json`, `frontend/playwright.live.config.ts`.
 - 2026-11-22 — persona: `frontend-eng` — action: `sync-docs` (operator-approved 2026-11-22) — §5 checks: added `npm run test:a11y` (axe accessibility scan, `frontend/tests/a11y.spec.ts`). Source: `frontend/package.json`.
 - 2026-11-28 — operator-approved `sync-docs` from `devops-eng` (Deliver): §1 tree (Dockerfile, CI and promote workflows), §6 CI jobs and manual promotion. Source: `backend/Dockerfile`, `.github/workflows/ci.yml`, `.github/workflows/promote.yml`.
+- 2026-11-29 — operator-approved `sync-docs` from `frontend-eng`: Assumptions, palette name (Palette C). Source: `frontend/app/tokens.css`.
