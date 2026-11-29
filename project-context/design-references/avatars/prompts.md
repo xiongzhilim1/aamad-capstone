@@ -2,6 +2,8 @@
 
 Illustrated avatars, for the operator to run in Higgsfield. They replace the photorealistic portraits considered earlier on 2026-11-29. The picker says they are AI-generated illustrations.
 
+**Status 2026-11-29:** made so far: 01 to 10, 15, 21 to 24 (15 images); enough for the demo, and avatars may repeat. Before use in slice 3: crop 03, 04, 05, 07, 08, 09, 10, 21 and 23 tighter; 24 is hard to read when small. The originals (about 31 MB) are kept out of git; ship small WebP copies.
+
 ## Settings
 
 - Square (1:1), 1024 px or larger. Text-to-image. One model for all 24.

@@ -32,8 +32,8 @@ As a participant, I want to choose an illustrated avatar, so that my profile fee
 
 ### 4. Scope Notes
 
-- **In Scope for MVP**: Increment v1.3, slice 3. 24 avatars plus initials.
-- **Deferred**: Uploaded photos.
+- **In Scope for MVP**: Increment v1.3, slice 3. The 15 supplied avatars plus initials; several people may have the same one.
+- **Deferred**: Uploaded photos; more avatars.
 
 ### 5. Traceability
 
@@ -57,3 +57,4 @@ As a participant, I want to choose an illustrated avatar, so that my profile fee
 ## Audit
 
 - 2026-11-29 — persona: `product-mgr` — action: `*create-stories` — runtime resolved: `crewai`
+- 2026-11-29 — persona: `product-mgr` — action: `*create-stories` (update) — 15 avatars, repeats allowed (operator).
