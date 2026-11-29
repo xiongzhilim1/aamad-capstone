@@ -404,6 +404,61 @@ Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, Empty
 
 `project-context/1.define/prototypes/journal.html`: static, synthetic, no network or storage; the person page (the hardest screen) and the list, with a reviewer state switcher (populated, empty, save failed, prep open, end dialog, blocked, past connections). Rendered 2026-11-29 (Playwright, Chromium) in ten states at 375, 768 and 1280: no horizontal scroll, at most one accent button, the privacy text present wherever notes can be written, dialog focus on *Keep connection*. Fixed while rendering: dialog focus, the item count (done items are deleted too), a missing gap and cramped item rows on phones. **Not checked**: full keyboard pass, axe, screen reader, the export sheet (specified, not drawn). Emoji lock stands in for the line icon.
 
+### 11. Catch-up log (revision 2026-11-29, slice 1)
+
+Operator request: "it should just be a +log / add catch up button". Replaces *Did you catch up?* and its two fixed forms. Where this section conflicts with §10 it wins once approved. The word in the UI is **catch-up** everywhere; "check-in" goes.
+
+#### 11.1 Section on the person page
+
+Same place as today (after contact sharing). H2 **Catch-ups**. Line under it: "Only you can see your log. It only counts towards anonymous totals. No conversation details are asked for." *(Today's copy minus "optional, self-reported", plus who sees it.)*
+
+- **Closed**: a secondary button **+ Log a catch-up** (plus icon; the name is "Log a catch-up"), `aria-expanded`. No form, no dates.
+- **Open**: the form appears below the button and focus moves to the date.
+  1. **When did you meet?** One date, today by default, none later than today.
+  2. **How useful was it?** (optional), 1 to 5.
+  3. **Save catch-up** (secondary, so *Save note* stays the one accent) and *Cancel*.
+- **Saved**: toast "Catch-up saved.", the form closes, the entry is first in the list by date, and focus returns to *Log a catch-up*.
+- **List**: newest first, each "15 November · 4 of 5" or "15 November", with **Edit** (the same form in place) and **Delete** (a `ConfirmDialog`: "Delete this catch-up? It can't be brought back."). Five show, then *Show older catch-ups*, five at a time. An entry with no date (copied from before) reads "Date not recorded".
+- **After a save**, one quiet line under the list: "Want to note something down?" with a link to the note box. It shows once, and stores nothing.
+
+#### 11.2 Where else it shows
+
+| Place | Was | Now |
+|-------|-----|-----|
+| Chapter (§10.2) | Two lines, "First check-in: …" and "Second check-in: …" | One line: "Last catch-up: 15 Nov" / "No catch-up logged yet" |
+| Nudge (§10.2) | "Add your first check-in." | "How did it go with Lily? Log your first catch-up." Same 14 days; it stops after the first entry |
+| Prep, *Last time* (§10.3) | "You met, and rated it 4 of 5" | "You met on 15 November, and rated it 4 of 5." / "You connected on 12 November. You haven't logged a catch-up yet." |
+| Prep footer | "your check-ins" | "your catch-ups" |
+| End dialog (§10.5) | "Your check-in rating and dates are deleted too." | "Your catch-up dates and ratings are deleted too." |
+| Reflection (§10.6) | "Check-ins you reported" / "Rate a check-in…" / "From your own check-ins and notes…" | three figures (catch-ups you logged, your average rating, open items), because "times you met" would repeat the first / "Rate a catch-up to start seeing patterns here." / "From your own catch-ups and notes…" |
+| Export sheet (§10.6) | "check-ins", "their check-ins or ratings" | "catch-ups", "their catch-ups or ratings" |
+
+#### 11.3 States
+
+| State | What the user sees | Next action |
+|-------|--------------------|-------------|
+| Empty | "Nothing logged yet." | Log a catch-up |
+| Running | Button busy; a second press is ignored | Wait |
+| Same date twice | "You've already logged a catch-up on 15 November. Edit that one instead." Answers kept | Edit, or another date |
+| Future date | "Choose today or an earlier date." | Change it |
+| 100 entries | "You've reached 100 catch-ups with Lily. Delete one to add another." | Delete |
+| Save or delete fails | "Couldn't save your catch-up. Your answers are still here." / "Couldn't delete your catch-up. Nothing changed." with Retry | Retry |
+| Connection ended meanwhile | "You're no longer connected with Lily, so this can't be saved." | Back to Connections |
+| Blocked by me | Unchanged from today: the log stays (it holds no notes) | – |
+
+Leaving with the form open and an answer changed asks "Leave without saving this catch-up?" (§10.3 rule). Viewports, targets and focus rules as §10.8. New component: none.
+
+#### 11.4 Acceptance criteria
+
+| ID | Criterion | Story |
+|----|-----------|-------|
+| UX-047 | With nothing logged, the section shows one button and no form field; the questions appear only after it is pressed | US-021 |
+| UX-048 | A third and later catch-up can be logged; edit and delete work in place; focus lands as in §11.1 | US-021 AC2 |
+| UX-049 | Same date, future date, limit, failure and ended states show their text with answers kept | US-021 AC2, AC3 |
+| UX-050 | Nothing on any screen changes for A when B logs, edits or deletes (before-and-after DOM compare) | US-021 AC5 |
+| UX-051 | The chapter, nudge, prep, end dialog, reflection and export use the wording of §11.2; "check-in" appears nowhere on these screens (the event check-in code is separate) | US-021, US-028 to US-030 |
+| UX-052 | Keyboard-only and axe at 375, 768 and 1280; at most one accent-filled button with the form open | All |
+
 ## Assumptions and approval
 
 **Approval status**: `approved` (operator, 2026-11-15) ; the admin create-circle addition is approved separately (below). The late-attendance additions (UX-013, UX-014) were made at the operator's request the same day and are covered by this approval.
@@ -413,6 +468,8 @@ Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, Empty
 **Visual uplift, §9 (2026-11-29)**: `approved` (operator, 2026-11-29), with the title as a heading below the cover and covers that carry no meaning. Cleared for `@frontend.eng` to build.
 
 **Relationship journal, §10 (2026-11-29)**: `approved` (operator, 2026-11-29). Cleared for `@frontend.eng` to build.
+
+**Catch-up log, §11 (2026-11-29)**: `approved` (operator, 2026-11-29, with "No" dropped). Cleared for `@backend.eng` and `@frontend.eng` to build.
 
 - **Unresolved decisions**: none blocking (OQ-UX03 remains open; OQ-UX04 kept at its default, 2026-11-21).
 - **Catch-up revision (2026-11-21)**: records operator decisions and approved built pieces only: facilitators are members (2026-11-21), the five inventory additions (2026-11-19), and the phone rate-limit banner (2026-11-17). No new scope; these were already approved by the operator, so the `approved` status stands.
@@ -458,7 +515,7 @@ Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, Empty
 - **OQ-UX11** (2026-11-29) Whether cancelled events should stay in the Events list. The prototype changed the mock to list them, but the API lists approved events only. Not changed here.
 
 - **OQ-UX12** (2026-11-29) The list needs per-connection note and open-item counts, which the SAD's indicative endpoints don't name. Proposed: counts on `GET /connections` rows for the actor, read without decrypting. For `@system.arch` or `@backend.eng` to confirm.
-- **OQ-UX13** (2026-11-29, SAD OQ-A14) The check-in form on the person page still prefills the other person's dates. §10 leaves that form unchanged; `@product-mgr` decides.
+- **OQ-UX13** (2026-11-29, SAD OQ-A14; closed by §11) The check-in form on the person page still prefills the other person's dates. §10 leaves that form unchanged; `@product-mgr` decides.
 
 ## Audit
 
@@ -475,3 +532,5 @@ Reuse: Card, Field, Textarea, Button, ConfirmDialog, Sheet, Banner, Toast, Empty
 - 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (PRD v1.3 slice 1) — output: `project-context/1.define/ux.md` §10 and `project-context/1.define/prototypes/journal.html` — three operator questions asked before writing; UX-033 to UX-046, OQ-UX12 and OQ-UX13 added; approval `pending` — sources: PRD v1.3, SAD (2026-11-29 update), US-026 to US-030, `connections.tsx` and `connection.tsx`, prototype branch commit 60515d8 (code and screenshots) — `ui.design_system_mode`: `create` — `project.mode`: greenfield — runtime: `crewai`. Run in the main session as the persona; model: claude-opus-5-5. No application source changed.
 - 2026-11-29 — operator approved §10 in the main session; status line updated, no other change.
 - 2026-11-29 — persona: `ux-designer` — action: slice reference only — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (operator change: catch-up log) — §11, UX-047 to UX-052; no prototype (reuses built components), nothing rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — §11 — persona: `ux-designer`.

@@ -507,8 +507,20 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - **OQ-A11** (v1.3) `@security.eng` confirms the model provider's retention and training terms for the account used, for the consent text. Blocks slice 4 release.
 - **OQ-A12** (v1.3) The proposed limits in Assumptions stand: presented to the operator 2026-11-29, who replied "ok continue" without changes.
 - **OQ-A13** (v1.3) SFS files for US-026 to US-031 do not exist; the stories expect them. `*create-sfs` per story if the operator wants them.
-- **OQ-A14** (v1.3) Existing behaviour found while reading: the connection page shows the other person's check-in dates and a combined `met` when the viewer has no report. MN-019 keeps it out of prep and the template card; whether the page itself should change is `@product-mgr`'s call.
+- **OQ-A14** (v1.3; closed by the catch-up log, see *Change: catch-up log* below) Existing behaviour found while reading: the connection page shows the other person's check-in dates and a combined `met` when the viewer has no report. MN-019 keeps it out of prep and the template card; whether the page itself should change is `@product-mgr`'s call.
 - **OQ-19**, **OQ-20** (PRD) belong to slices 3 and 5 and are not addressed here.
+
+### Change: catch-up log (2026-11-29, approved by the operator)
+
+Replaces the follow-up report (US-021 revision). No model call and no change to any AI control. Work ownership W19 stays human.
+
+- **Data**: new table `catch_ups` (`id`, `connection_id`, `author_id`, `on_date` null, `rating` null 1 to 5, `created_at`, `updated_at`), RLS on with no policies. Migration `0005` copies the `follow_up_reports` rows with `met` true (`on_date` = `period_end`, else `period_start`, else the day of `updated_at` in Hong Kong time; null for rows a remover cleared) and drops it. The rule "one entry per date" is checked under the connection row lock and not by a constraint, so copied rows cannot fail it.
+- **API**: `POST /connections/{id}/catch-ups`, `PUT` and `DELETE /connections/{id}/catch-ups/{catch_up_id}` replace `PUT /connections/{id}/follow-ups/{number}`. `Connection.follow_ups` becomes `Connection.catch_ups`: the actor's own entries only, newest first. Another person's id and an unknown id give the same 404 (as CR-018). Refusals: 409 `catch_up_same_day`, 409 `catch_up_limit`, 422 `date_in_future` (Hong Kong day).
+- **CR-021 (removal)**: the remover's entries are kept for counts only; `on_date` and `rating` become null and both timestamps become the connection's start. They are never shown or exported.
+- **Readers to change**: prep card (latest own entry by date), reflection, export, `GET /connections`, the funnel. Funnel: per pair, the higher of the two people's counts, over active and ended rows.
+- **Prep boundary (CR-023, CR-025)**: "check-ins (number, met, dates, own rating)" becomes "own catch-ups (date, own rating)". Nothing else in the boundary changes.
+- **New control CR-029**: a person's catch-ups reach only that person. Tests: AC-043 as the pair-mate, admin, facilitator and a forged actor, and a before-and-after comparison of every response to A when B logs.
+- **Deploy**: the old endpoint goes at once, so backend and frontend are promoted together. Migration `0005` cannot restore date ranges or "did not meet" reports on the way down.
 
 ## Audit
 
@@ -536,3 +548,5 @@ Gold sets are synthetic profiles modelled on public patterns, never copied from 
 - 2026-11-29 — persona: `system-arch` — action: `*draw-diagram` — files: `project-context/diagrams/system-arch/meetup-prep.html`, `meetup-prep.svg` — type: architecture (server trust boundary) — `diagram-design` commit `0b9b10cab3dbf695642fa1a6c4b4f60df9083689` — self_check OK; rendered and viewed in this session.
 - 2026-11-29 — persona: `system-arch` — action: spec sync (operator-approved 2026-11-29) — from `backend.md` §10: CR-020 import list adds `services/connections.py`; §5 reversibility of migration `0004`; OQ-UX12 closed. No control weakened, no threshold changed. Runtime resolved: `crewai`.
 - 2026-11-29 — persona: `system-arch` — action: slice references only — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-11-29 — persona: `system-arch` — action: proposed change only (catch-up log): data, API, CR-021 wording, CR-029. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — persona: `system-arch`.

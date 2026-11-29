@@ -147,7 +147,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 
 **Enhanced Features** (Priority P1, in MVP scope as Should):
 
-* Circle facilitator management (FR-010); faith-context circle tag and filter (FR-011); co-host assignment (FR-016); optional link from an event to a circle (FR-017); curated venue directory with "Unknown" fields (FR-018, AC-012); follow-up self-report (FR-019, AC-013); funnel metrics view labelled synthetic (FR-020).
+* Circle facilitator management (FR-010); faith-context circle tag and filter (FR-011); co-host assignment (FR-016); optional link from an event to a circle (FR-017); curated venue directory with "Unknown" fields (FR-018, AC-012); catch-up log (FR-019, AC-013, AC-043; *(amended 2026-11-29: was a fixed first and second follow-up report)*); funnel metrics view labelled synthetic (FR-020).
 
 **Future Features** (Priority P2):
 
@@ -203,7 +203,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 **Business / Operational Metrics**:
 
 * Capstone: the end-to-end journey (MP-004) passes and the funnel metrics (MD-016) compute correctly on seed data. No demand or growth targets are set (MRD-v0 §8, MP-006).
-* Funnel units for a future pilot: opportunities offered, opt-ins, requests, acceptances, and pairs reporting a first and second catch-up. Each is reported with its counts and denominators; thresholds are open.
+* Funnel units for a future pilot: opportunities offered, opt-ins, requests, acceptances, and pairs with a first and a second catch-up. *(operator-approved 2026-11-29)* A pair's number of catch-ups is the higher of the two people's own counts, over active and ended connections, so one meet-up logged by both counts once; it may undercount when each logs a different one. Each is reported with its counts and denominators; thresholds are open.
 
 **Technical Metrics**:
 
@@ -255,6 +255,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 | Roles | Facilitator change, addition and handover only |
 | Resources | Members suggest and the admin edits; synthetic entries; career changer is a label; not AI; concepts and relations by hand for the demo |
 | Concept map | 2D by default, small 3D inset, list one tap away, none of the inset on phones |
+| Catch-ups | A **+ Log a catch-up** button and an open-ended list of one's own entries replace the fixed first and second forms. Entries are the author's only, which closes the other person's dates and `met` being shown (SAD OQ-A14). In slice 1, before it merges |
 | Discover | One at a time beside the list; neutral order; "Not now" is forgotten. FDC ideas stay parked |
 
 #### 10.2 Roles and permissions matrix
@@ -350,3 +351,5 @@ Known and accepted in v1.3: the admin can approve their own event or resource (l
 - 2026-11-29 — operator approved v1.3 in chat; stories US-026 to US-040 written (`*create-stories`).
 - 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (v1.3 operator change) — avatar gallery is 15, repeats allowed (OQ-13, US-034); no requirement ID changed — runtime resolved: `crewai`.
 - 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (v1.3 operator change) — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (operator change: catch-up log) — FR-019, §7 funnel rule and §10.1 amended. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — FR-019, §7, §10.1 — persona: `product-mgr`.
