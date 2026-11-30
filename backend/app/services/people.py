@@ -113,6 +113,7 @@ def card(pd: ProfileData, relationship: Relationship | None = None) -> PersonCar
     return PersonCard(
         id=pd.user.id,
         display_name=pd.user.display_name,
+        avatar=pd.user.avatar,
         stage=pd.profile.stage,
         summary=pd.public("summary"),
         looking_for=pd.public("looking_for"),

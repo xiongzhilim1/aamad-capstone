@@ -322,6 +322,18 @@ Where §10 says "check-in", this section is current.
 - **Test-first**: the new test file failed on import before the feature existed. Eleven deliberate faults, all caught.
 - **Not followed**: none. **Deploy**: the old endpoint is gone, so backend and frontend must be promoted together, and an older frontend cannot log a catch-up. The local `peers` database is still on the earlier migration.
 
+## 12. Avatar number (PRD v1.3 slice 2, ux.md §12.8, built 2026-11-30)
+
+The data part of US-034 only, pulled forward by the operator. No picker, no upload, no write endpoint.
+
+- **Data**: `users.avatar`, an integer, null by default, `CHECK` 1 to 99. It is not a profile field, so it has no visibility, cannot be cited and is outside `MATCHING_FIELDS`.
+- **Migration `0006`**: adds the column and sets it for the 13 demo people by their fixed seed ids; any other user keeps null. Tested with a seeded database taken down to `0005` and up again: the same numbers as a fresh seed, and a non-seed user untouched. Downgrade drops the column. `alembic check` shows no drift.
+- **Order**: drawn once, unseen, with `random.Random(20261130).sample(gallery, 13)` and kept as a literal in `app/seed.py` (`AVATARS`, by position) and in `0006` (by id). No repeats were needed. A test rotates every name, stage and field between the people and no number moves (MN-025).
+- **API**: `PersonCard.avatar` (so also on connections, requests, reconnect lists and suggestions). `PUT /me/profile` refuses the key (422).
+- **MN-025**: the prompt payload holds no avatar; changing every avatar leaves the Discover order and the payload identical.
+- **Test-first**: `tests/test_avatars.py`, 8 tests, all failing before the column existed. Suite: 425 passed (417 before).
+- **Not followed**: none. **Deploy**: backend first or together; an older frontend ignores the field, and an older backend makes the new frontend show initials. The local `peers` database was not migrated.
+
 ## Sources
 
 - `project-context/1.define/sad.md` (v1, 2026-11-15): Work Ownership, Pattern Decision, Model and Context Strategy, Control Register, §2, §4, §8, §9.
@@ -403,3 +415,4 @@ Where §10 says "check-in", this section is current.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`). Spec drift left for `@system.arch`: SAD CR-020 import list; SAD §5 reversibility of `0004`.
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — *For the next personas* updated; slice numbers follow the new v1.3 order. The comment in migration `0004` still says slice 2 for AI prep (applied migration, not edited).
 - 2026-11-30 — persona: `backend-eng` — action: `*develop-be`, `*document-backend` (catch-up log, operator-approved) — ruff, format and mypy clean; pytest 417 passed; migration checked on a scratch database, dropped. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
+- 2026-11-30 — persona: `backend-eng` — action: `*develop-be`, `*document-backend` (PRD v1.3 slice 2, ux.md §12.8 only) — `users.avatar`, migration `0006`, seed, `PersonCard.avatar`, `openapi.json`, `tests/test_avatars.py` — ruff, format and mypy clean; pytest 425 passed. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls; Prompt Trace: not applicable.
