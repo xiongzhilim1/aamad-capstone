@@ -528,7 +528,7 @@ Reuse: PersonCard, CircleCard, ReasonLine, Cover, Tabs (pill), Chip, Button, Emp
 
 #### 12.8 Avatars in this slice (proposed)
 
-The operator asked to use the generated avatars in the demo. Slice 3 (US-034) owns avatars; this slice would take its data part only: an `avatar` number on the user (null by default), returned on person cards, set by the seed in a fixed arbitrary order that ignores every profile field (OQ-13, MN-025), and small WebP copies in the app. The picker stays in slice 3, so until then only seed personas have one. Discover shows "Avatars are AI-generated illustrations." once, under the letter. **Blocked by** the operator's confirmation that the Higgsfield plan allows use in a public web app (OQ-13).
+The operator asked to use the generated avatars in the demo. Slice 3 (US-034) owns avatars; this slice would take its data part only: an `avatar` number on the user (null by default), returned on person cards, set by the seed in a fixed arbitrary order that ignores every profile field (OQ-13, MN-025), and small WebP copies in the app. The picker stays in slice 3, so until then only seed personas have one. Discover shows "Avatars are AI-generated illustrations." once, under the letter. The operator confirmed the licence on 2026-11-30 (OQ-13).
 
 #### 12.9 Acceptance criteria
 
@@ -625,3 +625,4 @@ The operator asked to use the generated avatars in the demo. Slice 3 (US-034) ow
 - 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — §11 — persona: `ux-designer`.
 - 2026-11-30 — persona: `ux-designer` — action: `*design-ux` (PRD v1.3 slice 2) — §12, UX-053 to UX-062; approval `pending` — sources: US-040, MD-039, MN-024, AC-042, `discover.tsx`, `filters.tsx`, prototype branch code and two screenshots (phone, laptop). No new prototype; nothing of §12 is rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No application source changed.
 - 2026-11-30 — persona: `ux-designer` — action: `*design-ux` (operator choices) — §12 revised: letter (A), See everyone, One at a time first, §12.8 avatars proposed, UX-063; prototype drawn with options A and B, rendered at phone and laptop size (avatar images are read from the untracked originals, initials otherwise). Approval still `pending`. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-11-30 — persona: `ux-designer` — §12.8: licence confirmed by the operator; §12 still `pending`.
