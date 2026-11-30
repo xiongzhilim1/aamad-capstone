@@ -184,7 +184,7 @@ Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (
 
 Rendered and exercised at 375, 768 and 1280 by `tests/discover-one.spec.ts`, keyboard pass at all three. Looked at by eye: first screen (375), suggested letter with the rows open (375, 1280), circle (375), event (768), end card (375); all 15 cropped avatars at 192 and 40 px. axe: 0 serious or critical in 13 One at a time and 7 list states at three widths. On a phone's first screen the image, name and lead sit above the Suggest bar. Live journey passed on the production build. One finding, fixed: a withdrawn request could stay "Requested" in the letter.
 
-Not done: screen reader; human judgment on the look (operator); visual baselines wait for approval. Avatar 24 (paper boats) is cropped closer and stays the weakest at chip size.
+Not done: screen reader; (visual baselines and look approved by the operator 2026-11-30). Avatar 24 (paper boats) is cropped closer and stays the weakest at chip size.
 
 ### 6. Remaining limitations
 
@@ -235,3 +235,4 @@ Not done: screen reader; human judgment on the look (operator); visual baselines
 - 2026-11-30 — persona: `frontend-eng` — action: `*review-ui` (catch-up log) — no new finding; `connections-phone` baseline pending. Model: claude-opus-5-5.
 - 2026-11-30 — operator accepted the Catch-ups section from the running app.
 - 2026-11-30 — persona: `frontend-eng` — action: `*review-ui` (Discover one at a time) — one finding, fixed; 15 visual snapshots pending operator approval. Model: claude-opus-5-5.
+- 2026-11-30 — operator looked at and approved all 15 Discover snapshots; `test:visual` 39 passed.
