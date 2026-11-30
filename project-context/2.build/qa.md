@@ -243,7 +243,7 @@ No open defects above Low. QA-004 is fixed and re-verified. Integration defects 
 | `test:a11y` | **189 passed** (63 states × 3 widths), 0 serious or critical |
 | `test:visual` | **33 passed** after three operator-approved `connections-*` updates |
 | `test:live` | **19 passed** twice, production build and CSP |
-| Deliberate faults | 45 in this slice's code across backend and frontend, all caught by the end (two needed a test added or tightened) |
+| Deliberate faults | 34 (15 journal UI, 8 catch-up UI, 11 catch-up API), all caught by the end; two needed a test added or tightened. The backend journal's own 17 are in `backend.md` §10 |
 
 Plain `npm run lint` fails on this machine because of the untracked `frontend/.next-prototype/`; a clean checkout passes. Suites ran on the code of `2f618f9` and `1e7aad3`; only tests, documents and baselines changed after. Not run again on the final commit: `test:ui`, `test:a11y`.
 

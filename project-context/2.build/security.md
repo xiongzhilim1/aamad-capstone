@@ -147,7 +147,7 @@ Browser: no note text in `localStorage`, `sessionStorage`, cookies, IndexedDB or
 | SEC-019 | Info — open | The browser's own spell check or a writing extension can send typed text to its vendor. `spellcheck="false"` on the note box would stop the first at the cost of spell checking | ux.designer |
 | SEC-020 | Info — open | One key decrypts everything and there is no re-encryption command, so a leaked old key keeps exposing old rows (accepted in SAD §8) | operator |
 
-Dependencies: `cryptography` is the one new package. `pip-audit` (2026-11-30): five advisories, all on `chromadb` 1.5.9 as before (SEC-012; one more id than in November's first run), not reachable; none on `cryptography`. `npm audit --omit=dev`: 0. A pattern scan of the branch diff found no secret, and no `.env` file is tracked. `JOURNAL_KEYS` is per environment, per run in CI, and never printed.
+Dependencies: `cryptography` is the one new package. `pip-audit` (2026-11-30): four advisories (one listed twice), all on `chromadb` 1.5.9 as before (SEC-012), not reachable; none on `cryptography`. `npm audit --omit=dev`: 0. A pattern scan of the branch diff found no secret, and no `.env` file is tracked. `JOURNAL_KEYS` is per environment, per run in CI, and never printed.
 
 ## Sources
 
