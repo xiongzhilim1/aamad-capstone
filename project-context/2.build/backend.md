@@ -7,14 +7,14 @@ Backend built by `@backend.eng` (`*develop-be`, `*define-runtime`, `*implement-e
 | Area | Status | Where |
 |------|--------|-------|
 | API contract: Pydantic schemas + OpenAPI | Done. 72 paths, 88 operations (2026-11-29) | `backend/app/api/schemas/`, `backend/openapi.json` |
-| Data model and migration | Done. 28 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/` (`0001` to `0005`) |
+| Data model and migration | Done. 28 tables, RLS enabled with no policies on all of them | `backend/app/db/models.py`, `backend/migrations/versions/` (`0001` to `0006`) |
 | Policy module (all authorization and visibility rules) | Done | `backend/app/services/policy.py` |
 | Non-AI endpoints (Must US-001 to US-015, US-023; Should US-016 to US-022, US-025) | Done | `backend/app/api/routes/`, `backend/app/services/` |
 | Two crews with guardrails, traces and fallbacks | Done; verified live on Sonnet 5.5 | `backend/app/crews/`, `backend/app/ai/` |
 | Rate limit, spend breaker, circuit breaker | Done | `backend/app/ai/controls.py` |
 | Synthetic seed data and persona login | Done. 13 personas | `backend/app/seed.py` |
 | PRD v1.3 slice 1: end a connection, journal, prep card, reflection, export (US-026 to US-030) | Done on branch `slice-1-journal`; see §10. No model is used | `backend/app/crypto.py`, `backend/app/services/{journal,prep_card,reflection,journal_export,connections}.py`, `backend/app/api/routes/journal.py` |
-| Tests | 402 passing against Postgres (2026-11-29); none calls a model | `backend/tests/` |
+| Tests | 425 passing against Postgres (2026-11-30); none calls a model | `backend/tests/` |
 
 ## 2. API contract
 
@@ -416,3 +416,4 @@ The data part of US-034 only, pulled forward by the operator. No picker, no uplo
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — *For the next personas* updated; slice numbers follow the new v1.3 order. The comment in migration `0004` still says slice 2 for AI prep (applied migration, not edited).
 - 2026-11-30 — persona: `backend-eng` — action: `*develop-be`, `*document-backend` (catch-up log, operator-approved) — ruff, format and mypy clean; pytest 417 passed; migration checked on a scratch database, dropped. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
 - 2026-11-30 — persona: `backend-eng` — action: `*develop-be`, `*document-backend` (PRD v1.3 slice 2, ux.md §12.8 only) — `users.avatar`, migration `0006`, seed, `PersonCard.avatar`, `openapi.json`, `tests/test_avatars.py` — ruff, format and mypy clean; pytest 425 passed. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls; Prompt Trace: not applicable.
+- 2026-11-30 — personas: `backend-eng`, `frontend-eng` — action: `sync-docs` — operator approved all six items for slice 2 (migration `0006`, test count, `card-actions.tsx`, Discover opens on One at a time). Spec drift left for `@system.arch`: `sad.md` status line and `users.avatar`.
