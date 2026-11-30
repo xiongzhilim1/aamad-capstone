@@ -12,7 +12,7 @@ QA epic by `@qa.eng` (`*qa`, with `*test-unit`, `*test-integration`, `*test-visu
 
 Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_evals`). EV-001 to EV-003 were fixed by `@backend.eng` (commit 69f97dd) and verified by the targeted eval re-run on 2026-11-22 (`evals.md` §6.8: all re-run criteria pass, no rollback criterion fired). `security.md` is required (`security.require_security_assessment`). Production `AI_SPEND_CAP_USD` will be 17 (evals.md OQ-E07, `@devops.eng`).
 
-**PRD v1.3 slice 1 and the catch-up log, 2026-11-30 (branch `slice-1-journal`): ready for merge from the QA gate.** EC-026 (journal privacy suite) passes 100%. No open defect above Low; QA-006 is Low and open. See §11. Operator judgment of the look is still owed (`ux-review.md`).
+**PRD v1.3 slice 1 and the catch-up log, 2026-11-30 (branch `slice-1-journal`): ready for merge from the QA gate.** EC-026 (journal privacy suite) passes 100%. No open defect above Low; QA-006 is Low and open. See §11. The operator accepted the Catch-ups section (`ux-review.md`).
 
 ## 2. Test environment
 
