@@ -90,6 +90,74 @@ const cases: Case[] = [
   // Connections.
   { name: "connections", persona: "Mei", path: "/connections" },
   { name: "connection-page", persona: "Sam", path: `/connections/${IDS.samLily}` },
+  // Relationship journal (ux.md §10, UX-044).
+  { name: "journal-list", persona: "Sam", path: "/connections", act: async (p) => {
+    await expect(p.getByText("Your average rating")).toBeVisible();
+  } },
+  { name: "journal-past-open", persona: "Sam", path: "/connections", act: async (p) => {
+    await p.getByRole("button", { name: /^Show notes/ }).click();
+    await expect(p.getByRole("button", { name: "Delete all my notes about Grace" })).toBeVisible();
+  } },
+  { name: "journal-export", persona: "Sam", path: "/connections", act: async (p) => {
+    await p.getByRole("button", { name: "Export my journal" }).click();
+    await p.getByLabel("I understand").check();
+  } },
+  { name: "journal-export-empty", persona: "Mei", path: "/connections", act: async (p) => {
+    await p.getByRole("button", { name: "Export my journal" }).click();
+    await expect(p.getByText("There's nothing to export yet.")).toBeVisible();
+  } },
+  { name: "journal-prep", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Prepare for our next meet-up" }).click();
+    await expect(p.getByText(/^Put together from/)).toBeVisible();
+  } },
+  { name: "journal-writing", persona: "Lily", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByLabel("What do you want to remember?").fill("x".repeat(4001));
+    await p.getByRole("button", { name: /^Edit note/ }).click();
+    await p.getByRole("button", { name: /^Edit item/ }).click();
+    await p.getByRole("button", { name: /^Edit item|^Delete note|Save changes/ }).first().waitFor();
+  } },
+  { name: "journal-done-and-unreadable", persona: "Sam", path: `/connections/${IDS.samLily}?mock_journal=unreadable`, act: async (p) => {
+    await expect(p.getByText("This note can't be opened.")).toBeVisible();
+  } },
+  { name: "journal-save-failed", persona: "Sam", path: `/connections/${IDS.samLily}?mock_fail=1`, act: async (p) => {
+    await p.getByLabel("What do you want to remember?").fill("Kept");
+    await p.getByRole("button", { name: "Save note" }).click();
+    await expect(p.getByText("Couldn't save your note. Your text is still here.")).toBeVisible();
+  } },
+  { name: "journal-conflict", persona: "Sam", path: `/connections/${IDS.samLily}?mock_fail=1&mock_fail_status=404`, act: async (p) => {
+    await p.getByLabel("What do you want to remember?").fill("Kept");
+    await p.getByRole("button", { name: "Save note" }).click();
+    await expect(p.getByText(/^You're no longer connected with Lily/)).toBeVisible();
+  } },
+  { name: "catch-up-form", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Log a catch-up" }).click();
+    await p.getByLabel("When did you meet?").fill("2026-11-18");
+    await expect(p.getByText("Choose today or an earlier date.")).toBeVisible();
+  } },
+  { name: "catch-up-saved", persona: "Lily", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Log a catch-up" }).click();
+    await p.getByRole("button", { name: "Save catch-up" }).click();
+    await expect(p.getByText("Want to note something down?")).toBeVisible();
+  } },
+  { name: "journal-end-dialog", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "End this connection" }).click();
+    await expect(p.getByRole("dialog", { name: "End your connection with Lily?" })).toBeVisible();
+  } },
+  { name: "journal-delete-dialog", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "Delete note from 14 November" }).click();
+    await expect(p.getByRole("dialog", { name: "Delete this note?" })).toBeVisible();
+  } },
+  { name: "journal-leave-dialog", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByLabel("What do you want to remember?").fill("Unsaved");
+    await p.getByRole("main").getByRole("link", { name: "Connections" }).click();
+    await expect(p.getByRole("dialog", { name: "Leave without saving this note?" })).toBeVisible();
+  } },
+  { name: "journal-blocked", persona: "Sam", path: `/connections/${IDS.samLily}`, act: async (p) => {
+    await p.getByRole("button", { name: "More options for Lily" }).click();
+    await p.getByRole("button", { name: "Block Lily" }).click();
+    await p.getByRole("dialog", { name: "Block Lily?" }).getByRole("button", { name: "Block Lily" }).click();
+    await expect(p.getByText(/^You blocked Lily/)).toBeVisible();
+  } },
   // Circles.
   { name: "circles", persona: "Mei", path: "/circles" },
   { name: "circle-member", persona: "Mei", path: `/circles/${IDS.table}` },

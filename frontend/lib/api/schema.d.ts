@@ -406,7 +406,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/connections/{connection_id}/follow-ups/{number}": {
+    "/connections/{connection_id}/catch-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a catch-up
+         * @description My own log, seen only by me (CR-029). `422 date_in_future`, `409 catch_up_same_day`,
+         *     `409 catch_up_limit` at 100.
+         */
+        post: operations["add_catch_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/catch-ups/{catch_up_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a catch-up */
+        put: operations["edit_catch_up"];
+        post?: never;
+        /** Delete a catch-up */
+        delete: operations["delete_catch_up"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an open item
+         * @description `422 item_too_long` over 280 characters, `409 item_limit` at 50 open items.
+         */
+        post: operations["add_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit, complete or reopen an item */
+        put: operations["edit_item"];
+        post?: never;
+        /** Delete an item */
+        delete: operations["delete_item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My notes and open items about one connection
+         * @description Only what I wrote: the other member of the pair calling this path sees only their own.
+         */
+        get: operations["get_journal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a note
+         * @description `422 note_too_long` over 4,000 characters, `409 note_limit` at 200 notes,
+         *     `409 blocked_by_you` while I block this person.
+         */
+        post: operations["add_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/notes/{note_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -415,11 +533,57 @@ export interface paths {
         };
         get?: never;
         /**
-         * Report a catch-up
-         * @description Idempotent self-report; a pair is counted once (MD-015, AC-013).
+         * Edit a note
+         * @description `409 unreadable` when the stored note cannot be opened.
          */
-        put: operations["put_follow_up"];
+        put: operations["edit_note"];
         post?: never;
+        /**
+         * Delete a note
+         * @description Cannot be undone. Also works for a note kept after the connection ended.
+         */
+        delete: operations["delete_note"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/prep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prep card for one connection
+         * @description Built by code from my notes, items and catch-ups and the person's public fields. No model
+         *     is called, so it works with AI off. `409 blocked_by_you` while I block this person.
+         */
+        get: operations["get_prep_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a connection
+         * @description Cannot be undone. Deletes my notes and items about them, ends contact sharing both ways
+         *     and sends no message. Members of the pair only; everyone else gets 404 (MD-027, CR-021).
+         */
+        post: operations["remove_connection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -850,6 +1014,84 @@ export interface paths {
          * @description Unauthenticated; used by the container host and CI (SAD §5).
          */
         get: operations["healthz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export my journal
+         * @description Built on request and not kept. Logs my id, the time and the format, never content.
+         *     `409 nothing_to_export` when the journal is empty.
+         */
+        post: operations["export_journal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notes I kept about past ties
+         * @description Read-only: display name, dates and my own text. An entry goes when its last row does.
+         */
+        get: operations["list_past_connections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/past/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete all my notes about a past connection */
+        delete: operations["delete_past_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who I enjoy meeting
+         * @description From my own catch-ups and items on current connections. Changes nothing about matching.
+         */
+        get: operations["get_reflection"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1399,6 +1641,35 @@ export interface components {
             user_id: string;
         };
         /**
+         * CatchUp
+         * @description An entry in my own log. The other person's entries are never sent (CR-029).
+         */
+        CatchUp: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * On Date
+             * @description Null when the day was not recorded.
+             */
+            on_date: string | null;
+            /** Rating */
+            rating: number | null;
+        };
+        /** CatchUpWrite */
+        CatchUpWrite: {
+            /**
+             * On Date
+             * Format: date
+             * @description The day we met: today or earlier, in Hong Kong.
+             */
+            on_date: string;
+            /** Rating */
+            rating?: number | null;
+        };
+        /**
          * Challenge
          * @enum {string}
          */
@@ -1638,21 +1909,36 @@ export interface components {
         /** Connection */
         Connection: {
             /**
+             * Catch Ups
+             * @description My own entries only, newest first.
+             */
+            catch_ups: components["schemas"]["CatchUp"][];
+            /**
              * Connected At
              * Format: date-time
              */
             connected_at: string;
             contact_sharing: components["schemas"]["ContactSharing"];
-            /** Follow Ups */
-            follow_ups: components["schemas"]["FollowUp"][];
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            journal: components["schemas"]["JournalCounts"];
             person: components["schemas"]["PersonCard"];
             /** @description Present only while both sides share (AC-004). */
             their_contact?: components["schemas"]["ContactDetails"] | null;
+        };
+        /**
+         * ConnectionEnd
+         * @description The confirmation is part of the request, so nothing ends by accident (US-027 AC1).
+         */
+        ConnectionEnd: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
         };
         /**
          * ConnectionRequest
@@ -2027,6 +2313,63 @@ export interface components {
              */
             venue_text?: string | null;
         };
+        /** ExportCatchUp */
+        ExportCatchUp: {
+            /** On Date */
+            on_date: string | null;
+            /** Rating */
+            rating: number | null;
+        };
+        /** ExportConnection */
+        ExportConnection: {
+            /** Catch Ups */
+            catch_ups: components["schemas"]["ExportCatchUp"][];
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Display Name */
+            display_name: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Items */
+            items: components["schemas"]["ExportItem"][];
+            /** Notes */
+            notes: components["schemas"]["ExportNote"][];
+        };
+        /** ExportItem */
+        ExportItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: boolean;
+            /** Done At */
+            done_at: string | null;
+            /** Edited At */
+            edited_at: string | null;
+            /** Text */
+            text: string | null;
+            /** Unreadable */
+            unreadable: boolean;
+        };
+        /** ExportNote */
+        ExportNote: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /** Text */
+            text: string | null;
+            /** Unreadable */
+            unreadable: boolean;
+        };
         /** FieldError */
         FieldError: {
             /**
@@ -2036,41 +2379,6 @@ export interface components {
             field: string;
             /** Message */
             message: string;
-        };
-        /**
-         * FollowUp
-         * @description A catch-up self-report. `met` null means no report; false means "we did not meet".
-         */
-        FollowUp: {
-            /** Met */
-            met?: boolean | null;
-            /**
-             * Number
-             * @enum {integer}
-             */
-            number: 1 | 2;
-            /** Period End */
-            period_end?: string | null;
-            /** Period Start */
-            period_start?: string | null;
-            /**
-             * Reported By Me
-             * @default false
-             */
-            reported_by_me: boolean;
-            /** Usefulness */
-            usefulness?: number | null;
-        };
-        /** FollowUpReport */
-        FollowUpReport: {
-            /** Met */
-            met: boolean;
-            /** Period End */
-            period_end?: string | null;
-            /** Period Start */
-            period_start?: string | null;
-            /** Usefulness */
-            usefulness?: number | null;
         };
         /**
          * FunnelUnit
@@ -2117,6 +2425,164 @@ export interface components {
          * @enum {string}
          */
         Interest: "marketing" | "sales" | "branding" | "product" | "operations" | "finance" | "fundraising" | "hiring" | "leadership" | "ai_tools" | "ecommerce" | "exports" | "sustainability" | "social_impact" | "community_building";
+        /**
+         * JournalCounts
+         * @description My own journal counts for one connection, read without decrypting (ux.md OQ-UX12). All
+         *     zero while I block this person; the other person's block changes nothing.
+         */
+        JournalCounts: {
+            /**
+             * Done Items
+             * @default 0
+             */
+            done_items: number;
+            /**
+             * Notes
+             * @default 0
+             */
+            notes: number;
+            /**
+             * Open Items
+             * @default 0
+             */
+            open_items: number;
+        };
+        /**
+         * JournalExport
+         * @description `confirm` says the warning was shown and accepted (AC-028).
+         */
+        JournalExport: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "md" | "json";
+        };
+        /**
+         * JournalFile
+         * @description The whole file: an allowlist, so nothing else can be in it (MD-030, CR-022).
+         */
+        JournalFile: {
+            /** Connections */
+            connections: components["schemas"]["ExportConnection"][];
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+        };
+        /** JournalItem */
+        JournalItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: boolean;
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Edited At
+             * @description Null when never edited.
+             */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Text
+             * @description Null when the note cannot be opened (`unreadable`).
+             */
+            text: string | null;
+            /**
+             * Unreadable
+             * @description The text cannot be decrypted; it can still be deleted.
+             */
+            unreadable: boolean;
+        };
+        /**
+         * JournalItemUpdate
+         * @description Replaces the item. Ticking it sends the same text with `done: true`.
+         */
+        JournalItemUpdate: {
+            /** Done */
+            done: boolean;
+            /** Text */
+            text: string;
+        };
+        /** JournalNote */
+        JournalNote: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Edited At
+             * @description Null when never edited.
+             */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Text
+             * @description Null when the note cannot be opened (`unreadable`).
+             */
+            text: string | null;
+            /**
+             * Unreadable
+             * @description The text cannot be decrypted; it can still be deleted.
+             */
+            unreadable: boolean;
+        };
+        /**
+         * JournalPage
+         * @description My own notes (newest first) and items (open, oldest first, then done) for one connection.
+         */
+        JournalPage: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * Hidden By My Block
+             * @description I blocked this person: notes and items are empty until I unblock them.
+             */
+            hidden_by_my_block: boolean;
+            /** Items */
+            items: components["schemas"]["JournalItem"][];
+            /** Notes */
+            notes: components["schemas"]["JournalNote"][];
+            /** @description True counts even while hidden, for the end-connection warning only. */
+            totals: components["schemas"]["JournalTotals"];
+        };
+        /** JournalText */
+        JournalText: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * JournalTotals
+         * @description What ending the connection would delete, done items included (ux.md §10.5).
+         */
+        JournalTotals: {
+            /** Items */
+            items: number;
+            /** Notes */
+            notes: number;
+        };
         /** LabelledValue */
         LabelledValue: {
             /** Label */
@@ -2295,6 +2761,33 @@ export interface components {
             };
         };
         /**
+         * PastConnection
+         * @description An ended connection I still keep notes about: name and dates only, read-only (MD-027).
+         */
+        PastConnection: {
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Items */
+            items: components["schemas"]["JournalItem"][];
+            /** Notes */
+            notes: components["schemas"]["JournalNote"][];
+        };
+        /**
          * PersonCard
          * @description A person as another participant may see them: public fields only (MD-020, NFR-002).
          *
@@ -2374,6 +2867,81 @@ export interface components {
             /** Roles */
             roles: components["schemas"]["Role"][];
             stage: components["schemas"]["Stage"];
+        };
+        /**
+         * PrepCard
+         * @description Built by code from my own rows and the other person's public fields; no model (MD-028).
+         */
+        PrepCard: {
+            /**
+             * Empty Note
+             * @description Shown when I have written nothing yet.
+             */
+            empty_note: string | null;
+            /** Footer */
+            footer: string;
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "template";
+            /** Sections */
+            sections: components["schemas"]["PrepSection"][];
+            /** Title */
+            title: string;
+            used: components["schemas"]["PrepUsed"];
+        };
+        /** PrepEntry */
+        PrepEntry: {
+            /**
+             * Cut
+             * @description The quote was shortened; link to the note.
+             * @default false
+             */
+            cut: boolean;
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Label
+             * @description Where it comes from, e.g. "From your note". Shown as is.
+             */
+            label?: string | null;
+            /** Note Id */
+            note_id?: string | null;
+            /**
+             * Noted At
+             * @description The date of a quoted note.
+             */
+            noted_at?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** PrepSection */
+        PrepSection: {
+            /** Entries */
+            entries: components["schemas"]["PrepEntry"][];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "last_time" | "notes" | "open_items" | "questions";
+            /**
+             * More
+             * @description Open items not shown here.
+             * @default 0
+             */
+            more: number;
+            /** Title */
+            title: string;
+        };
+        /** PrepUsed */
+        PrepUsed: {
+            /** Cut */
+            cut: boolean;
+            /** Items */
+            items: number;
+            /** Notes */
+            notes: number;
         };
         /**
          * ProfileDraft
@@ -2482,6 +3050,28 @@ export interface components {
             event_id: string;
             /** People */
             people: components["schemas"]["PersonCard"][];
+        };
+        /**
+         * Reflection
+         * @description Computed from my own catch-ups and items. Names and ranks no one (MD-029).
+         */
+        Reflection: {
+            /** Average Rating */
+            average_rating: number | null;
+            /** Catch Ups */
+            catch_ups: number;
+            /**
+             * Often Care About
+             * @description Most common public interests of people I rated 4 or 5; at most two.
+             */
+            often_care_about: components["schemas"]["LabelledValue"][];
+            /** Open Items */
+            open_items: number;
+            /**
+             * Ratings
+             * @description How many catch-ups I rated. Zero: show the empty wording.
+             */
+            ratings: number;
         };
         /** RegistrationResult */
         RegistrationResult: {
@@ -4104,20 +4694,81 @@ export interface operations {
             };
         };
     };
-    put_follow_up: {
+    add_catch_up: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 connection_id: string;
-                /** @description First (1) or second (2) catch-up. */
-                number: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FollowUpReport"];
+                "application/json": components["schemas"]["CatchUpWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUp"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_catch_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                catch_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatchUpWrite"];
             };
         };
         responses: {
@@ -4127,8 +4778,569 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Connection"];
+                    "application/json": components["schemas"]["CatchUp"];
                 };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_catch_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                catch_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalItem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalItem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_journal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalNote"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalNote"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_prep_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepCard"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in */
             401: {
@@ -5678,6 +6890,181 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_journal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalExport"];
+            };
+        };
+        responses: {
+            /** @description The file, as an attachment: JSON or Markdown, as asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalFile"];
+                    "text/markdown": string;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_past_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastConnection"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_past_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_reflection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reflection"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Validation error */

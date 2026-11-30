@@ -1,18 +1,30 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { Chapter } from "@/components/journal";
 import { Button, Card, Chip, EmptyState, ErrorBanner, LinkButton, PageHeader, QueueSection, SkeletonCards } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import type { S } from "@/lib/api/types";
 import { useToast, useVocab } from "@/lib/app-context";
 import { formatDay } from "@/lib/format";
+import { takeFocusRequest } from "@/lib/focus-after";
+import { ResetOnHide } from "@/lib/reset-on-hide";
+import { useNow } from "@/lib/use-now";
 import { useAction, useQuery } from "@/lib/use-query";
+import { ExportJournal, PastConnections, Reflection } from "./sections";
 
-/** Activity queue: Needs your reply · Waiting on them · Connected (ux.md §2, ideation J06). */
+/** Activity queue (ux.md §2, ideation J06) and relationship journal (§10.2). */
 export function Connections() {
+  return <ResetOnHide><ConnectionsPage /></ResetOnHide>;
+}
+
+function ConnectionsPage() {
+  const now = useNow();
   const inbox = useQuery("requests", () => api.listRequests());
   const connections = useQuery("connections", () => api.listConnections());
   const blocks = useQuery("blocks", () => api.listBlocks());
+  const past = useQuery("past", () => api.listPastConnections());
   const action = useAction();
   const toast = useToast();
   const { label } = useVocab();
@@ -24,7 +36,21 @@ export function Connections() {
     inbox.reload();
     connections.reload();
     blocks.reload();
+    past.reload();
   };
+
+  // After ending a connection, focus lands here (ux.md §10.5).
+  useEffect(() => takeFocusRequest("connections-title"), []);
+  const ready = !!inbox.data && !!connections.data && !!blocks.data;
+  useEffect(() => {
+    // "Unblock to see them again" on a person page.
+    if (ready && window.location.hash === "#blocked") document.getElementById("blocked")?.focus();
+  }, [ready]);
+
+  // Nothing to export, as far as this page can tell; the server has the last word (409 nothing_to_export).
+  const blocked = new Set(blocks.data?.map((b) => b.person.id));
+  const nothingWritten = !!past.data && past.data.length === 0 && !!connections.data?.every((c) =>
+    blocked.has(c.person.id) || (c.journal.notes + c.journal.open_items + c.journal.done_items === 0 && c.catch_ups.length === 0));
 
   const error = inbox.error ?? connections.error;
   const loading = inbox.loading || connections.loading;
@@ -43,7 +69,7 @@ export function Connections() {
 
   return (
     <>
-      <PageHeader title="Connections" lede="Requests are private. Contact details are shared only when you both choose to." />
+      <PageHeader title="Connections" headingId="connections-title" lede="Requests are private. Contact details are shared only when you both choose to." />
       <div className="mt-5 max-w-3xl space-y-8">
         {error && <ErrorBanner error={error} what="load your connections" onRetry={() => { inbox.reload(); connections.reload(); }} />}
         {action.error && <ErrorBanner error={action.error} what="do that" />}
@@ -87,24 +113,18 @@ export function Connections() {
                 </EmptyState>
               ) : (
                 connections.data.map((c) => (
-                  <Card key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="break-words text-lead">
-                        <Link href={`/connections/${c.id}`} className="underline-offset-2 hover:underline">{c.person.display_name}</Link>
-                      </h3>
-                      <p className="text-meta text-muted">{meta(c.person)} · connected {formatDay(c.connected_at)}</p>
-                      <p className="mt-1 text-meta">
-                        Contact details: You {c.contact_sharing.mine ? "sharing" : "not yet"} · {c.person.display_name} {c.contact_sharing.theirs ? "sharing" : "not yet"}
-                      </p>
-                    </div>
-                    <LinkButton href={`/connections/${c.id}`}>Open</LinkButton>
-                  </Card>
+                  <Chapter key={c.id} connection={c} now={now} blockedByMe={!!blocks.data?.some((b) => b.person.id === c.person.id)} />
                 ))
               )}
             </QueueSection>
 
+            {past.error && <ErrorBanner error={past.error} what="load your past connections" onRetry={past.reload} />}
+            {past.data && <PastConnections entries={past.data} onChange={past.setData} />}
+            <Reflection key={`${connections.data.length}:${blocks.data?.length}`} />
+            <ExportJournal empty={nothingWritten} />
+
             {blocks.data && blocks.data.length > 0 && (
-              <QueueSection title="Blocked" count={blocks.data.length} hint="They are not told. Unblocking does not send them anything.">
+              <QueueSection title="Blocked" headingId="blocked" count={blocks.data.length} hint="They are not told. Unblocking does not send them anything.">
                 {blocks.data.map((b) => (
                   <Card key={b.person.id} className="flex flex-wrap items-center justify-between gap-2">
                     <p><span className="font-semibold">{b.person.display_name}</span> <span className="text-meta text-muted">blocked {formatDay(b.created_at)}</span></p>

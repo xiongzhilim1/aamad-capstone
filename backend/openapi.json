@@ -500,6 +500,79 @@
         "title": "BlockCreate",
         "type": "object"
       },
+      "CatchUp": {
+        "additionalProperties": false,
+        "description": "An entry in my own log. The other person's entries are never sent (CR-029).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the day was not recorded.",
+            "title": "On Date"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "id",
+          "on_date",
+          "rating"
+        ],
+        "title": "CatchUp",
+        "type": "object"
+      },
+      "CatchUpWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "on_date": {
+            "description": "The day we met: today or earlier, in Hong Kong.",
+            "format": "date",
+            "title": "On Date",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "on_date"
+        ],
+        "title": "CatchUpWrite",
+        "type": "object"
+      },
       "Challenge": {
         "enum": [
           "validating_idea",
@@ -1167,6 +1240,14 @@
       "Connection": {
         "additionalProperties": false,
         "properties": {
+          "catch_ups": {
+            "description": "My own entries only, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CatchUp"
+            },
+            "title": "Catch Ups",
+            "type": "array"
+          },
           "connected_at": {
             "format": "date-time",
             "title": "Connected At",
@@ -1175,17 +1256,13 @@
           "contact_sharing": {
             "$ref": "#/components/schemas/ContactSharing"
           },
-          "follow_ups": {
-            "items": {
-              "$ref": "#/components/schemas/FollowUp"
-            },
-            "title": "Follow Ups",
-            "type": "array"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "journal": {
+            "$ref": "#/components/schemas/JournalCounts"
           },
           "person": {
             "$ref": "#/components/schemas/PersonCard"
@@ -1207,9 +1284,26 @@
           "person",
           "connected_at",
           "contact_sharing",
-          "follow_ups"
+          "catch_ups",
+          "journal"
         ],
         "title": "Connection",
+        "type": "object"
+      },
+      "ConnectionEnd": {
+        "additionalProperties": false,
+        "description": "The confirmation is part of the request, so nothing ends by accident (US-027 AC1).",
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "ConnectionEnd",
         "type": "object"
       },
       "ConnectionRequest": {
@@ -2189,6 +2283,205 @@
         "title": "EventWrite",
         "type": "object"
       },
+      "ExportCatchUp": {
+        "additionalProperties": false,
+        "properties": {
+          "on_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Date"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "on_date",
+          "rating"
+        ],
+        "title": "ExportCatchUp",
+        "type": "object"
+      },
+      "ExportConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "catch_ups": {
+            "items": {
+              "$ref": "#/components/schemas/ExportCatchUp"
+            },
+            "title": "Catch Ups",
+            "type": "array"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/ExportNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name",
+          "connected_at",
+          "ended_at",
+          "notes",
+          "items",
+          "catch_ups"
+        ],
+        "title": "ExportConnection",
+        "type": "object"
+      },
+      "ExportItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "unreadable",
+          "created_at",
+          "edited_at",
+          "done",
+          "done_at"
+        ],
+        "title": "ExportItem",
+        "type": "object"
+      },
+      "ExportNote": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "unreadable",
+          "created_at",
+          "edited_at"
+        ],
+        "title": "ExportNote",
+        "type": "object"
+      },
       "FieldError": {
         "additionalProperties": false,
         "properties": {
@@ -2207,129 +2500,6 @@
           "message"
         ],
         "title": "FieldError",
-        "type": "object"
-      },
-      "FollowUp": {
-        "additionalProperties": false,
-        "description": "A catch-up self-report. `met` null means no report; false means \"we did not meet\".",
-        "properties": {
-          "met": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Met"
-          },
-          "number": {
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Number",
-            "type": "integer"
-          },
-          "period_end": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period End"
-          },
-          "period_start": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period Start"
-          },
-          "reported_by_me": {
-            "default": false,
-            "title": "Reported By Me",
-            "type": "boolean"
-          },
-          "usefulness": {
-            "anyOf": [
-              {
-                "maximum": 5.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Usefulness"
-          }
-        },
-        "required": [
-          "number"
-        ],
-        "title": "FollowUp",
-        "type": "object"
-      },
-      "FollowUpReport": {
-        "additionalProperties": false,
-        "properties": {
-          "met": {
-            "title": "Met",
-            "type": "boolean"
-          },
-          "period_end": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period End"
-          },
-          "period_start": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Period Start"
-          },
-          "usefulness": {
-            "anyOf": [
-              {
-                "maximum": 5.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Usefulness"
-          }
-        },
-        "required": [
-          "met"
-        ],
-        "title": "FollowUpReport",
         "type": "object"
       },
       "FunnelUnit": {
@@ -2455,6 +2625,303 @@
         ],
         "title": "Interest",
         "type": "string"
+      },
+      "JournalCounts": {
+        "additionalProperties": false,
+        "description": "My own journal counts for one connection, read without decrypting (ux.md OQ-UX12). All\nzero while I block this person; the other person's block changes nothing.",
+        "properties": {
+          "done_items": {
+            "default": 0,
+            "title": "Done Items",
+            "type": "integer"
+          },
+          "notes": {
+            "default": 0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "open_items": {
+            "default": 0,
+            "title": "Open Items",
+            "type": "integer"
+          }
+        },
+        "title": "JournalCounts",
+        "type": "object"
+      },
+      "JournalExport": {
+        "additionalProperties": false,
+        "description": "`confirm` says the warning was shown and accepted (AC-028).",
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "format": {
+            "enum": [
+              "md",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "confirm"
+        ],
+        "title": "JournalExport",
+        "type": "object"
+      },
+      "JournalFile": {
+        "additionalProperties": false,
+        "description": "The whole file: an allowlist, so nothing else can be in it (MD-030, CR-022).",
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ExportConnection"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exported_at",
+          "connections"
+        ],
+        "title": "JournalFile",
+        "type": "object"
+      },
+      "JournalItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when never edited.",
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the note cannot be opened (`unreadable`).",
+            "title": "Text"
+          },
+          "unreadable": {
+            "description": "The text cannot be decrypted; it can still be deleted.",
+            "title": "Unreadable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "unreadable",
+          "created_at",
+          "edited_at",
+          "done",
+          "done_at"
+        ],
+        "title": "JournalItem",
+        "type": "object"
+      },
+      "JournalItemUpdate": {
+        "additionalProperties": false,
+        "description": "Replaces the item. Ticking it sends the same text with `done: true`.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "done"
+        ],
+        "title": "JournalItemUpdate",
+        "type": "object"
+      },
+      "JournalNote": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when never edited.",
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the note cannot be opened (`unreadable`).",
+            "title": "Text"
+          },
+          "unreadable": {
+            "description": "The text cannot be decrypted; it can still be deleted.",
+            "title": "Unreadable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "unreadable",
+          "created_at",
+          "edited_at"
+        ],
+        "title": "JournalNote",
+        "type": "object"
+      },
+      "JournalPage": {
+        "additionalProperties": false,
+        "description": "My own notes (newest first) and items (open, oldest first, then done) for one connection.",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "hidden_by_my_block": {
+            "description": "I blocked this person: notes and items are empty until I unblock them.",
+            "title": "Hidden By My Block",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/JournalNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/JournalTotals",
+            "description": "True counts even while hidden, for the end-connection warning only."
+          }
+        },
+        "required": [
+          "connection_id",
+          "hidden_by_my_block",
+          "notes",
+          "items",
+          "totals"
+        ],
+        "title": "JournalPage",
+        "type": "object"
+      },
+      "JournalText": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "JournalText",
+        "type": "object"
+      },
+      "JournalTotals": {
+        "additionalProperties": false,
+        "description": "What ending the connection would delete, done items included (ux.md \u00a710.5).",
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notes",
+          "items"
+        ],
+        "title": "JournalTotals",
+        "type": "object"
       },
       "LabelledValue": {
         "additionalProperties": false,
@@ -2843,6 +3310,55 @@
         "title": "OwnProfile",
         "type": "object"
       },
+      "PastConnection": {
+        "additionalProperties": false,
+        "description": "An ended connection I still keep notes about: name and dates only, read-only (MD-027).",
+        "properties": {
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/JournalNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connection_id",
+          "display_name",
+          "connected_at",
+          "ended_at",
+          "notes",
+          "items"
+        ],
+        "title": "PastConnection",
+        "type": "object"
+      },
       "PersonCard": {
         "additionalProperties": false,
         "description": "A person as another participant may see them: public fields only (MD-020, NFR-002).\n\nFields the owner marked `matching_only` are null or empty here, and contact details are\nnever part of this shape.",
@@ -3027,6 +3543,189 @@
           "blurb"
         ],
         "title": "PersonaOption",
+        "type": "object"
+      },
+      "PrepCard": {
+        "additionalProperties": false,
+        "description": "Built by code from my own rows and the other person's public fields; no model (MD-028).",
+        "properties": {
+          "empty_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown when I have written nothing yet.",
+            "title": "Empty Note"
+          },
+          "footer": {
+            "title": "Footer",
+            "type": "string"
+          },
+          "mode": {
+            "const": "template",
+            "title": "Mode",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PrepSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "used": {
+            "$ref": "#/components/schemas/PrepUsed"
+          }
+        },
+        "required": [
+          "mode",
+          "title",
+          "sections",
+          "empty_note",
+          "footer",
+          "used"
+        ],
+        "title": "PrepCard",
+        "type": "object"
+      },
+      "PrepEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "default": false,
+            "description": "The quote was shortened; link to the note.",
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it comes from, e.g. \"From your note\". Shown as is.",
+            "title": "Label"
+          },
+          "note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id"
+          },
+          "noted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of a quoted note.",
+            "title": "Noted At"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PrepEntry",
+        "type": "object"
+      },
+      "PrepSection": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PrepEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "last_time",
+              "notes",
+              "open_items",
+              "questions"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "more": {
+            "default": 0,
+            "description": "Open items not shown here.",
+            "title": "More",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "entries"
+        ],
+        "title": "PrepSection",
+        "type": "object"
+      },
+      "PrepUsed": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notes",
+          "items",
+          "cut"
+        ],
+        "title": "PrepUsed",
         "type": "object"
       },
       "ProfileDraft": {
@@ -3281,6 +3980,53 @@
           "people"
         ],
         "title": "ReconnectList",
+        "type": "object"
+      },
+      "Reflection": {
+        "additionalProperties": false,
+        "description": "Computed from my own catch-ups and items. Names and ranks no one (MD-029).",
+        "properties": {
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "catch_ups": {
+            "title": "Catch Ups",
+            "type": "integer"
+          },
+          "often_care_about": {
+            "description": "Most common public interests of people I rated 4 or 5; at most two.",
+            "items": {
+              "$ref": "#/components/schemas/LabelledValue"
+            },
+            "title": "Often Care About",
+            "type": "array"
+          },
+          "open_items": {
+            "title": "Open Items",
+            "type": "integer"
+          },
+          "ratings": {
+            "description": "How many catch-ups I rated. Zero: show the empty wording.",
+            "title": "Ratings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ratings",
+          "catch_ups",
+          "average_rating",
+          "open_items",
+          "often_care_about"
+        ],
+        "title": "Reflection",
         "type": "object"
       },
       "RegistrationResult": {
@@ -5775,10 +6521,98 @@
         ]
       }
     },
-    "/connections/{connection_id}/follow-ups/{number}": {
-      "put": {
-        "description": "Idempotent self-report; a pair is counted once (MD-015, AC-013).",
-        "operationId": "put_follow_up",
+    "/connections/{connection_id}/catch-ups": {
+      "post": {
+        "description": "My own log, seen only by me (CR-029). `422 date_in_future`, `409 catch_up_same_day`,\n`409 catch_up_limit` at 100.",
+        "operationId": "add_catch_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatchUpWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Log a catch-up",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/connections/{connection_id}/catch-ups/{catch_up_id}": {
+      "delete": {
+        "operationId": "delete_catch_up",
         "parameters": [
           {
             "in": "path",
@@ -5791,16 +6625,82 @@
             }
           },
           {
-            "description": "First (1) or second (2) catch-up.",
             "in": "path",
-            "name": "number",
+            "name": "catch_up_id",
             "required": true,
             "schema": {
-              "description": "First (1) or second (2) catch-up.",
-              "maximum": 2,
-              "minimum": 1,
-              "title": "Number",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Catch Up Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Delete a catch-up",
+        "tags": [
+          "connections"
+        ]
+      },
+      "put": {
+        "operationId": "edit_catch_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "catch_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Catch Up Id",
+              "type": "string"
             }
           }
         ],
@@ -5808,7 +6708,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FollowUpReport"
+                "$ref": "#/components/schemas/CatchUpWrite"
               }
             }
           },
@@ -5819,7 +6719,342 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Connection"
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Edit a catch-up",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/connections/{connection_id}/items": {
+      "post": {
+        "description": "`422 item_too_long` over 280 characters, `409 item_limit` at 50 open items.",
+        "operationId": "add_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Add an open item",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/items/{item_id}": {
+      "delete": {
+        "operationId": "delete_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Delete an item",
+        "tags": [
+          "journal"
+        ]
+      },
+      "put": {
+        "operationId": "edit_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Edit, complete or reopen an item",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/journal": {
+      "get": {
+        "description": "Only what I wrote: the other member of the pair calling this path sees only their own.",
+        "operationId": "get_journal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPage"
                 }
               }
             },
@@ -5861,7 +7096,416 @@
             "APIKeyCookie": []
           }
         ],
-        "summary": "Report a catch-up",
+        "summary": "My notes and open items about one connection",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/notes": {
+      "post": {
+        "description": "`422 note_too_long` over 4,000 characters, `409 note_limit` at 200 notes,\n`409 blocked_by_you` while I block this person.",
+        "operationId": "add_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Add a note",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/notes/{note_id}": {
+      "delete": {
+        "description": "Cannot be undone. Also works for a note kept after the connection ended.",
+        "operationId": "delete_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Delete a note",
+        "tags": [
+          "journal"
+        ]
+      },
+      "put": {
+        "description": "`409 unreadable` when the stored note cannot be opened.",
+        "operationId": "edit_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Edit a note",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/prep": {
+      "get": {
+        "description": "Built by code from my notes, items and catch-ups and the person's public fields. No model\nis called, so it works with AI off. `409 blocked_by_you` while I block this person.",
+        "operationId": "get_prep_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Prep card for one connection",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/connections/{connection_id}/remove": {
+      "post": {
+        "description": "Cannot be undone. Deletes my notes and items about them, ends contact sharing both ways\nand sends no message. Members of the pair only; everyone else gets 404 (MD-027, CR-021).",
+        "operationId": "remove_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "End a connection",
         "tags": [
           "connections"
         ]
@@ -8065,6 +9709,237 @@
         "summary": "Liveness check",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/journal/export": {
+      "post": {
+        "description": "Built on request and not kept. Logs my id, the time and the format, never content.\n`409 nothing_to_export` when the journal is empty.",
+        "operationId": "export_journal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalFile"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file, as an attachment: JSON or Markdown, as asked."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicts with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Export my journal",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/journal/past": {
+      "get": {
+        "description": "Read-only: display name, dates and my own text. An entry goes when its last row does.",
+        "operationId": "list_past_connections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PastConnection"
+                  },
+                  "title": "Response List Past Connections",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Notes I kept about past ties",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/journal/past/{connection_id}": {
+      "delete": {
+        "operationId": "delete_past_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Delete all my notes about a past connection",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/journal/reflection": {
+      "get": {
+        "description": "From my own catch-ups and items on current connections. Changes nothing about matching.",
+        "operationId": "get_reflection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reflection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Who I enjoy meeting",
+        "tags": [
+          "journal"
         ]
       }
     },

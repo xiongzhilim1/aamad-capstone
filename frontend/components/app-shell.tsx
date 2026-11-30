@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mt-auto border-t border-white/20 pt-3">
           <p className="px-2.5 text-meta opacity-80">Signed in as</p>
           <p className="break-words px-2.5 font-semibold">{user?.display_name}</p>
-          <button type="button" onClick={signOut} className="mt-1 flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left outline-offset-0 hover:bg-white/10">
+          <button type="button" data-leaves-page onClick={signOut} className="mt-1 flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left outline-offset-0 hover:bg-white/10">
             <LogOut aria-hidden size={20} />
             Sign out
           </button>

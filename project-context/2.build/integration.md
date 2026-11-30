@@ -94,6 +94,18 @@ Final runs (2026-11-21): 13 passed with AI in fallback (no key, US$0); tests 5 a
 
 Two calls, about US$0.022 (from `project-context/2.build/logs/model-traces.jsonl`). All other runs used the no-key fallback.
 
+### 3.5 PRD v1.3 slice 1 (2026-11-30, branch `slice-1-journal`)
+
+Three journeys were added to the live suite, which now has 19 tests. Run on a scratch database (migrated to `0005`, seeded, dropped afterwards), production `next build` in live mode.
+
+| # | Journey | Result |
+|---|---------|--------|
+| 17 | Journal: write, edit, add and tick an item, prep card, reload, export in both formats; the pair-mate sees none of it and gets the same 404 for a real and an unknown note id; every journal response is `no-store`; no note text in any URL | Pass |
+| 18 | Catch-ups: log two, same date refused with the server's message, delete; the pair-mate sees an empty log | Pass |
+| 19 | End a connection while the other person is writing: the real 404 keeps their text, focus lands on the list heading, Past connections is read-only and can be deleted | Pass |
+
+Runs: 19 passed, reseeded, 19 passed again. Read-only mode on a fresh seed: 5 passed, 14 skipped. Read-only mode *after* a writing run fails one test (the admin has approved the event by then); that is the test data, not a defect. The suite must run on a fresh seed, as its header says.
+
 ## 4. Defects
 
 | ID | Severity | Finding | Status |
@@ -152,3 +164,4 @@ No backend file changed. No `.env` or `.env.local` was written.
 - Prompt Trace: not applicable; no prompt was authored or changed. The two live calls used the backend's `suggest_v1` and `draft_profile_v1`; their traces are ids, counts and a prompt hash only (CR-013).
 - 2026-11-21 — persona: `integration-eng` — action: `sync-docs` — proposal prepared for the operator (stale lines in `frontend.md` and `setup.md`); not applied, awaiting approval.
 - 2026-11-21 — operator decisions on D-1 (option a) and D-2 (keep traces on reseed) applied in the main session: `backend/app/api/routes/session.py`, `backend/app/seed.py`, two new backend tests; `openapi.json` and `schema.d.ts` regenerated (description text only). Backend pytest 82 passed; frontend tsc and lint passed. No model call.
+- 2026-11-30 — persona: `integration-eng` — actions: `*verify-messageflow`, `*log-integration` (PRD v1.3 slice 1) — output: `frontend/tests-live/live.spec.ts` (3 tests), this file. `sync-docs`: no updates (no descriptive document counts the live tests). Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.

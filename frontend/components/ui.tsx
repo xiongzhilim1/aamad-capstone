@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import {
   useEffect, useId, useRef,
-  type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type ReactNode,
+  type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type ReactNode, type Ref,
 } from "react";
 import type { ApiError } from "@/lib/api/http";
 import type { Visibility } from "@/lib/api/types";
@@ -31,6 +31,7 @@ const BUTTON_VARIANT: Record<Variant, string> = {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   busy?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 export function Button({ variant = "secondary", busy, className, children, disabled, ...rest }: ButtonProps) {
   return (
@@ -157,12 +158,16 @@ export function ConsequenceSummary({ title = "What this does", items }: { title?
 
 // --- structure ---
 
-export function PageHeader({ title, lede, action }: { title: string; lede?: ReactNode; action?: ReactNode }) {
+export function PageHeader({ title, lede, action, headingId }: {
+  title: string; lede?: ReactNode; action?: ReactNode;
+  /** Makes the H1 a focus target, for screens that focus lands on after a change elsewhere. */
+  headingId?: string;
+}) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       {/* From md the title block shrinks so an action stays on the right; on phones it wraps below. */}
       <div className={cx("min-w-0", !!action && "md:flex-1")}>
-        <h1 className="text-h1">{title}</h1>
+        <h1 id={headingId} tabIndex={headingId ? -1 : undefined} className="text-h1">{title}</h1>
         {lede && <p className="mt-1 max-w-2xl text-muted">{lede}</p>}
       </div>
       {action}
@@ -291,14 +296,15 @@ export function StepIndicator({ step, total }: { step: number; total: number }) 
 
 /** Pending-work queue section (ux.md Connections, ideation J06). */
 export function QueueSection({
-  title, count, hint, children,
-}: { title: string; count: number; hint?: string; children: ReactNode }) {
-  const id = useId();
+  title, count, hint, headingId, children,
+}: { title: string; count?: number; hint?: ReactNode; headingId?: string; children: ReactNode }) {
+  const ownId = useId();
+  const id = headingId ?? ownId;
   return (
     <section aria-labelledby={id}>
       <div className="flex items-baseline gap-2">
-        <h2 id={id} className="text-lead">{title}</h2>
-        <span className="text-meta text-muted">{count}</span>
+        <h2 id={id} tabIndex={headingId ? -1 : undefined} className="text-lead">{title}</h2>
+        {count !== undefined && <span className="text-meta text-muted">{count}</span>}
       </div>
       {hint && <p className="text-meta text-muted">{hint}</p>}
       <div className="mt-2 space-y-3">{children}</div>
@@ -517,7 +523,9 @@ function useDialog(open: boolean, onClose: () => void) {
   }, [open]);
   return {
     ref,
-    onClose,
+    // The native event also follows our own close(). By then the caller may have opened the next
+    // dialog (menu, then Block), which a second onClose would shut again.
+    onClose: () => { if (open) onClose(); },
     onClick: (e: React.MouseEvent<HTMLDialogElement>) => {
       if (e.target === ref.current) onClose();
     },
@@ -554,23 +562,24 @@ export function Sheet({
 
 /** Destructive actions only (ux.md §4). */
 export function ConfirmDialog({
-  open, onClose, onConfirm, title, children, confirmLabel, cancelLabel = "Keep as it is", busy,
+  open, onClose, onConfirm, title, children, confirmLabel, cancelLabel = "Keep as it is", busy, busyLabel,
 }: {
-  open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: ReactNode;
-  confirmLabel: string; cancelLabel?: string; busy?: boolean;
+  open: boolean; onClose: () => void; onConfirm: () => void; title: string; children?: ReactNode;
+  confirmLabel: string; cancelLabel?: string; busy?: boolean; busyLabel?: string;
 }) {
-  const dialog = useDialog(open, onClose);
+  // While the action runs, the dialog stays: Escape and the backdrop wait for the answer too.
+  const dialog = useDialog(open, () => { if (!busy) onClose(); });
   const id = useId();
   return (
-    <dialog {...dialog} aria-labelledby={id} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-card bg-surface p-0">
+    <dialog {...dialog} onCancel={(e) => { if (busy) e.preventDefault(); }} aria-labelledby={id} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-card bg-surface p-0">
       {open && (
         <div className="p-4">
           <h2 id={id} className="text-lead">{title}</h2>
           <div className="mt-2 space-y-2">{children}</div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             {/* First in the dialog, so it takes the initial focus: the safe choice. */}
-            <Button variant="quiet" onClick={onClose}>{cancelLabel}</Button>
-            <Button variant="danger" onClick={onConfirm} busy={busy}>{confirmLabel}</Button>
+            <Button variant="quiet" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
+            <Button variant="danger" onClick={onConfirm} busy={busy}>{busy && busyLabel ? busyLabel : confirmLabel}</Button>
           </div>
         </div>
       )}

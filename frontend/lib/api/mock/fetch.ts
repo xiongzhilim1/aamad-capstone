@@ -47,7 +47,7 @@ export interface Ctx<K extends OpKey> {
   signal: AbortSignal;
 }
 
-export type Handler<K extends OpKey> = (ctx: Ctx<K>) => OkBody<OpOf<K>> | Promise<OkBody<OpOf<K>>>;
+export type Handler<K extends OpKey> = (ctx: Ctx<K>) => OkBody<OpOf<K>> | Response | Promise<OkBody<OpOf<K>> | Response>;
 /** Exhaustive: the build fails if an operation in openapi.json has no mock. */
 export type Handlers = { [K in OpKey]: Handler<K> };
 
@@ -81,9 +81,21 @@ export interface Scenario {
   failStatus?: FailStatus;
   /** `?mock_fail_on=`: fail only this operation, e.g. "GET /admin/users" (reads included). */
   failOn?: string;
+  /** `?mock_journal=`: near the limits (197 notes, 49 open items), or with a note that can't be opened. */
+  journal?: JournalMode;
 }
-type FailStatus = 403 | 404 | 422 | 500 | "network";
-const FAIL_STATUSES: FailStatus[] = [403, 404, 422, 500, "network"];
+export type JournalMode = "ok" | "limits" | "unreadable";
+const JOURNAL_MODES: JournalMode[] = ["ok", "limits", "unreadable"];
+/** The named ones are journal refusals the screen normally prevents, e.g. after a change in another tab. */
+type FailStatus = 403 | 404 | 422 | 500 | "network" | keyof typeof REFUSALS;
+const REFUSALS: Record<"note_too_long" | "item_too_long" | "note_limit" | "item_limit" | "catch_up_limit", [status: number, message: string]> = {
+  note_too_long: [422, "Keep it under 4,000 characters: 4,112 now."],
+  item_too_long: [422, "Keep it under 280 characters: 281 now."],
+  note_limit: [409, "You've reached 200 notes about Lily. Delete one to add another."],
+  catch_up_limit: [409, "You've reached 100 catch-ups with Lily. Delete one to add another."],
+  item_limit: [409, "You have 50 open items with Lily. Finish or delete one first."],
+};
+const FAIL_STATUSES: FailStatus[] = [403, 404, 422, 500, "network", "note_too_long", "item_too_long", "note_limit", "item_limit", "catch_up_limit"];
 const AI_MODES: AiMode[] = ["ok", "slow", "partial", "ai_unavailable", "ai_timeout", "ai_budget_exhausted",
   "rate_limited", "no_candidates"];
 const SCENARIO_KEY = "pc.mock.scenario";
@@ -102,11 +114,16 @@ function readScenario(): Scenario {
     scenario.ai = ai;
     changed = true;
   }
+  const journal = url.get("mock_journal") as JournalMode | null;
+  if (journal && JOURNAL_MODES.includes(journal) && journal !== scenario.journal) {
+    scenario.journal = journal;
+    changed = true;
+  }
   if (fail !== null && !consumedFail.has(window.location.href)) {
     consumedFail.add(window.location.href);
     scenario.failWrites = Number(fail) || 0;
     const status = url.get("mock_fail_status");
-    const parsed = (status === "network" ? status : Number(status)) as FailStatus;
+    const parsed = (Number(status) || status) as FailStatus;
     scenario.failStatus = FAIL_STATUSES.includes(parsed) ? parsed : undefined;
     scenario.failOn = url.get("mock_fail_on") ?? undefined;
     changed = true;
@@ -141,7 +158,9 @@ function saveDb(db: MockDb) {
 // --- routing ---
 
 const CREATED = new Set<OpKey>(["POST /blocks", "POST /circles", "POST /events", "POST /reports",
-  "POST /requests", "POST /admin/venues", "POST /events/{event_id}/attendance-claims"]);
+  "POST /requests", "POST /admin/venues", "POST /events/{event_id}/attendance-claims",
+  "POST /connections/{connection_id}/notes", "POST /connections/{connection_id}/items",
+  "POST /connections/{connection_id}/catch-ups"]);
 const ARRAY_PARAMS = new Set(["stage", "interests", "challenges"]);
 /** Reachable before a persona is chosen. */
 const PUBLIC = new Set<OpKey>(["GET /session", "POST /session/demo-access", "DELETE /session", "GET /healthz"]);
@@ -190,6 +209,10 @@ function json(status: number, body: unknown) {
 }
 /** The failure a reviewer asked for with `?mock_fail=N&mock_fail_status=…`. */
 function forcedFailure(status: FailStatus | undefined): Error {
+  if (typeof status === "string" && status in REFUSALS) {
+    const [code, message] = REFUSALS[status as keyof typeof REFUSALS];
+    return new MockError(code, status, message);
+  }
   switch (status) {
     case "network":
       return new TypeError("Failed to fetch");
@@ -256,6 +279,7 @@ export async function mockFetch(request: Request): Promise<Response> {
     const handler = handlers[route.key] as (ctx: unknown) => unknown;
     const result = await handler({ db, me, path, query, body, scenario, signal: request.signal });
     if (method !== "GET") saveDb(db);
+    if (result instanceof Response) return result;
     if (result === undefined) return json(204, undefined);
     return json(CREATED.has(route.key) ? 201 : 200, result);
   } catch (e) {

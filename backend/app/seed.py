@@ -18,6 +18,7 @@ from app.db.models import (
     Attendance,
     Base,
     BlockRow,
+    CatchUpRow,
     Circle,
     CircleFacilitator,
     CircleMembership,
@@ -29,7 +30,6 @@ from app.db.models import (
     EventApprovalRow,
     EventCheckinCode,
     EventHost,
-    FollowUpReportRow,
     ModelTrace,
     Profile,
     ProfileFieldRow,
@@ -254,8 +254,8 @@ def seed(db: Session) -> None:
     db.flush()
     db.add_all([
         ContactShare(connection_id=sid("conn-sam-lily"), user_id=sid("sam")),
-        FollowUpReportRow(connection_id=sid("conn-sam-lily"), number=1, reporter_id=sid("sam"),
-                          met=True, usefulness=4),
+        CatchUpRow(connection_id=sid("conn-sam-lily"), author_id=sid("sam"),
+                   on_date=policy.today(), rating=4),
         BlockRow(blocker_id=sid("mei"), blocked_id=sid("ken")),
         ReportRow(reporter_id=sid("mei"), subject_id=sid("ken"),
                   reason="Kept messaging me elsewhere after I said no (synthetic example)."),

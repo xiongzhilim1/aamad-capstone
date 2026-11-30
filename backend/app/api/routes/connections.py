@@ -1,26 +1,27 @@
-"""Requests, connections, contact sharing, blocks, reports, follow-ups (US-007-010, US-021)."""
+"""Requests, connections, contact sharing, blocks, reports, catch-ups (US-007-010, US-021)."""
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Response
 
 from app.api.deps import CurrentActor
 from app.api.errors import error_responses
 from app.api.schemas.connections import (
     Block,
     BlockCreate,
+    CatchUp,
+    CatchUpWrite,
     Connection,
+    ConnectionEnd,
     ConnectionRequest,
     ContactShareUpdate,
-    FollowUpReport,
     ReportCreate,
     ReportReceipt,
     RequestCreate,
     RequestInbox,
 )
 from app.db.session import Db
-from app.services import connections, policy
+from app.services import catch_ups, connections, policy
 
 router = APIRouter(tags=["connections"], responses=error_responses(401))
 
@@ -98,6 +99,21 @@ def get_connection(connection_id: UUID, actor: CurrentActor, db: Db) -> Connecti
     return connections.connection_out(db, conn, actor.id)
 
 
+@router.post(
+    "/connections/{connection_id}/remove",
+    status_code=204,
+    responses=error_responses(404, 422),
+    summary="End a connection",
+)
+def remove_connection(
+    connection_id: UUID, body: ConnectionEnd, actor: CurrentActor, db: Db
+) -> Response:
+    """Cannot be undone. Deletes my notes and items about them, ends contact sharing both ways
+    and sends no message. Members of the pair only; everyone else gets 404 (MD-027, CR-021)."""
+    connections.end(db, actor, connection_id)
+    return Response(status_code=204)
+
+
 @router.put(
     "/contact-shares/{connection_id}",
     response_model=Connection,
@@ -111,21 +127,42 @@ def put_contact_share(
     return connections.set_contact_share(db, actor, connection_id, body.share)
 
 
-@router.put(
-    "/connections/{connection_id}/follow-ups/{number}",
-    response_model=Connection,
-    responses=error_responses(404, 422),
-    summary="Report a catch-up",
+@router.post(
+    "/connections/{connection_id}/catch-ups",
+    response_model=CatchUp,
+    status_code=201,
+    responses=error_responses(404, 409, 422),
+    summary="Log a catch-up",
 )
-def put_follow_up(
-    connection_id: UUID,
-    number: Annotated[int, Path(ge=1, le=2, description="First (1) or second (2) catch-up.")],
-    body: FollowUpReport,
-    actor: CurrentActor,
-    db: Db,
-) -> Connection:
-    """Idempotent self-report; a pair is counted once (MD-015, AC-013)."""
-    return connections.report_follow_up(db, actor, connection_id, number, body)
+def add_catch_up(connection_id: UUID, body: CatchUpWrite, actor: CurrentActor, db: Db) -> CatchUp:
+    """My own log, seen only by me (CR-029). `422 date_in_future`, `409 catch_up_same_day`,
+    `409 catch_up_limit` at 100."""
+    return catch_ups.add(db, actor, connection_id, body)
+
+
+@router.put(
+    "/connections/{connection_id}/catch-ups/{catch_up_id}",
+    response_model=CatchUp,
+    responses=error_responses(404, 409, 422),
+    summary="Edit a catch-up",
+)
+def edit_catch_up(
+    connection_id: UUID, catch_up_id: UUID, body: CatchUpWrite, actor: CurrentActor, db: Db
+) -> CatchUp:
+    return catch_ups.edit(db, actor, connection_id, catch_up_id, body)
+
+
+@router.delete(
+    "/connections/{connection_id}/catch-ups/{catch_up_id}",
+    status_code=204,
+    responses=error_responses(404),
+    summary="Delete a catch-up",
+)
+def delete_catch_up(
+    connection_id: UUID, catch_up_id: UUID, actor: CurrentActor, db: Db
+) -> Response:
+    catch_ups.remove(db, actor, connection_id, catch_up_id)
+    return Response(status_code=204)
 
 
 @router.get("/blocks", response_model=list[Block], summary="People I blocked")

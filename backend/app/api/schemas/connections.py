@@ -1,4 +1,4 @@
-"""Requests, connections, contact sharing, blocks, reports, follow-ups (US-007-010, US-021)."""
+"""Requests, connections, contact sharing, blocks, reports, catch-ups (US-007-010, US-021)."""
 
 from datetime import date, datetime
 from typing import Annotated, Literal
@@ -36,22 +36,26 @@ class ContactSharing(ApiModel):
     theirs: bool
 
 
-class FollowUp(ApiModel):
-    """A catch-up self-report. `met` null means no report; false means "we did not meet"."""
+class CatchUp(ApiModel):
+    """An entry in my own log. The other person's entries are never sent (CR-029)."""
 
-    number: Literal[1, 2]
-    met: bool | None = None
-    period_start: date | None = None
-    period_end: date | None = None
-    usefulness: int | None = Field(default=None, ge=1, le=5)
-    reported_by_me: bool = False
+    id: UUID
+    on_date: date | None = Field(description="Null when the day was not recorded.")
+    rating: int | None = Field(ge=1, le=5)
 
 
-class FollowUpReport(ApiModel):
-    met: bool
-    period_start: date | None = None
-    period_end: date | None = None
-    usefulness: int | None = Field(default=None, ge=1, le=5)
+class CatchUpWrite(ApiModel):
+    on_date: date = Field(description="The day we met: today or earlier, in Hong Kong.")
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+
+class JournalCounts(ApiModel):
+    """My own journal counts for one connection, read without decrypting (ux.md OQ-UX12). All
+    zero while I block this person; the other person's block changes nothing."""
+
+    notes: int = 0
+    open_items: int = 0
+    done_items: int = 0
 
 
 class Connection(ApiModel):
@@ -62,7 +66,14 @@ class Connection(ApiModel):
     their_contact: ContactDetails | None = Field(
         default=None, description="Present only while both sides share (AC-004)."
     )
-    follow_ups: list[FollowUp]
+    catch_ups: list[CatchUp] = Field(description="My own entries only, newest first.")
+    journal: JournalCounts
+
+
+class ConnectionEnd(ApiModel):
+    """The confirmation is part of the request, so nothing ends by accident (US-027 AC1)."""
+
+    confirm: Literal[True]
 
 
 class ContactShareUpdate(ApiModel):
