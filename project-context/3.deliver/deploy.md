@@ -231,6 +231,7 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
 
 | Step | Who | Action | Done when |
 |------|-----|--------|-----------|
+| A-2b | operator | **Before promoting slice 1** (or any release that adds migrations): (1) back up the Supabase database (`pg_dump` to a private place outside the repo); (2) check that `JOURNAL_KEYS` is set in Railway. **The migrations run without the key**: the pre-deploy step `alembic upgrade head` does not need it, but the new backend will not start without it. If it is missing, the old backend keeps running on the new database and Connections stays broken until the key is set and the service redeployed. (3) Promote at a quiet time: with migration `0005`, Connections fails for a few minutes while Railway and Vercel switch (not timed) | Backup file exists; key name listed in Railway; no demo under way |
 | A-3 | agent (or operator) | Run `promote.yml` with the `main` SHA from O-1 (`gh workflow run promote.yml -f sha=<sha>`); needs the operator's `gh` login | `production` = that SHA; Railway and Vercel both start builds |
 | A-4 | agent | Watch the Railway build and pre-deploy logs (`railway logs`): `alembic upgrade head` reaches `0005`; health check passes. Watch the Vercel build (`vercel` CLI if logged in, else operator) | Both deployments live |
 | A-5 | agent | Seed once: `railway ssh -- python -m app.seed` (or `railway run` from `backend/`; to-confirm CLI form). Expect "seeded synthetic data" | Seed printed |
@@ -329,3 +330,4 @@ Built from `evals.md` §7. Per-request traces answer "why did this person see th
   - After the demo (O-9): revoke the demo Anthropic key, rotate `DEMO_ACCESS_CODE`, keep the Supabase free project active or it pauses after about a week.
 - 2026-11-29 — persona: `backend-eng` — action: `sync-docs` — operator approved all 12 descriptive updates for PRD v1.3 slice 1 (journal, `JOURNAL_KEYS`, migration `0004`).
 - 2026-11-30 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — steps A-4 and rollback 1. Source: migration `0005`.
+- 2026-11-30 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — step A-2b: backup, and the migrations running without `JOURNAL_KEYS`. Source: `backend/railway.json`, `backend/migrations/env.py`.
