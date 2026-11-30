@@ -4,6 +4,7 @@ No test calls a model: `run_crew` is replaced with a stub that fails loudly unle
 installs its own fake (see `fake_crew`).
 """
 
+import base64
 import os
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -26,6 +27,7 @@ os.environ.update(
     AI_MODEL_SUGGEST="claude-sonnet-5-5",
     AI_MODEL_ASSIST="claude-sonnet-5-5",
     ALLOWED_ORIGINS="http://localhost:3000",
+    JOURNAL_KEYS=f"1:{base64.b64encode(os.urandom(32)).decode()}",  # new throwaway key per run
 )
 
 from alembic import command  # noqa: E402

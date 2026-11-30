@@ -5,7 +5,7 @@ User story produced by `@product-mgr` `*create-stories` from the PRD and system 
 
 ## Input Requirements
 
-**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 2; FR-033)
+**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 4; FR-033)
 **System Description** (optional): `project-context/1.define/system-description.md`
 **Story ID**: US-031
 
@@ -38,7 +38,7 @@ As a participant, I want help preparing to meet one person I have turned AI prep
 
 ### 4. Scope Notes
 
-- **In Scope for MVP**: Increment v1.3, slice 2. One connection per request, on a press.
+- **In Scope for MVP**: Increment v1.3, slice 4. One connection per request, on a press.
 - **Deferred**: Several people or an event; stored prep; an agent version in production.
 
 ### 5. Traceability
@@ -64,3 +64,4 @@ As a participant, I want help preparing to meet one person I have turned AI prep
 ## Audit
 
 - 2026-11-29 — persona: `product-mgr` — action: `*create-stories` — runtime resolved: `crewai`
+- 2026-11-29 — persona: `product-mgr` — action: `*create-stories` (operator change) — slice number follows the new v1.3 build order (prd.md §4).

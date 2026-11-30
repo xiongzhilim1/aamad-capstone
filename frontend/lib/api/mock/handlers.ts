@@ -1,8 +1,9 @@
 import type { S } from "../types";
 import {
   conflict, forbidden, invalid, MockError, notFound, sleep,
-  type AiMode, type Handlers,
+  type AiMode, type Handlers, type Scenario,
 } from "./fetch";
+import { deleteAllMine, journalCounts, journalHandlers, ownCatchUps, type MockCatchUp } from "./journal";
 import {
   CHALLENGES, INDUSTRIES, INTERESTS, label, LOOKING_FOR, MOCK_ACCESS_CODE, PROFILE_FIELDS, VOCABULARY,
   type FieldValues, type MockCircle, type MockDb, type MockEvent, type MockUser,
@@ -53,7 +54,7 @@ const isBlocked = (db: MockDb, a: string, b: string) =>
   db.blocks.some((x) => (x.blocker === a && x.blocked === b) || (x.blocker === b && x.blocked === a));
 
 const connectionOf = (db: MockDb, a: string, b: string) =>
-  db.connections.find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  db.connections.find((c) => c.ended_at === null && ((c.a === a && c.b === b) || (c.a === b && c.b === a)));
 
 function relationship(db: MockDb, me: string, other: string): S["Relationship"] {
   const connection = connectionOf(db, me, other);
@@ -324,30 +325,33 @@ function applyEvent(db: MockDb, e: MockEvent, body: S["EventWrite"]) {
 
 // --- connections ---
 
-function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUser): S["Connection"] {
+function connectionOut(db: MockDb, c: MockDb["connections"][number], me: MockUser, scenario: Scenario): S["Connection"] {
   const otherId = c.a === me.id ? c.b : c.a;
   const other = db.users[otherId];
   const mine = c.shares.includes(me.id);
   const theirs = c.shares.includes(otherId);
   const blocked = isBlocked(db, me.id, otherId);
-  const followUp = (number: 1 | 2): S["FollowUp"] => {
-    const own = c.follow_ups.find((f) => f.number === number && f.reporter === me.id);
-    const report = own ?? c.follow_ups.find((f) => f.number === number);
-    return report
-      ? { number, met: report.met, period_start: report.period_start, period_end: report.period_end,
-          usefulness: own ? own.usefulness : null, reported_by_me: !!own }
-      : { number, met: null, period_start: null, period_end: null, usefulness: null, reported_by_me: false };
-  };
   return {
     id: c.id, connected_at: c.connected_at, person: personCard(db, me.id, other),
     contact_sharing: { mine, theirs },
     // Contact details exist in the response only when both sides share (AC-004).
     their_contact: mine && theirs && !blocked ? other.contact : null,
-    follow_ups: [followUp(1), followUp(2)],
+    catch_ups: ownCatchUps(c, me).map(catchUpOut),
+    journal: journalCounts(db, me, c, scenario),
   };
 }
+const catchUpOut = (x: MockCatchUp): S["CatchUp"] => ({ id: x.id, on_date: x.on_date, rating: x.rating });
+function checkCatchUpDate(c: MockDb["connections"][number], me: MockUser, day: string, skip?: string) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (day > today) throw new MockError(422, "date_in_future", "Choose today or an earlier date.");
+  if (c.catch_ups.some((x) => x.author === me.id && x.on_date === day && x.id !== skip)) {
+    const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00`));
+    throw conflict("catch_up_same_day", `You've already logged a catch-up on ${when}. Edit that one instead.`);
+  }
+}
 function myConnection(db: MockDb, id: string, me: MockUser) {
-  const c = db.connections.find((x) => x.id === id && (x.a === me.id || x.b === me.id));
+  const c = db.connections.find((x) => x.id === id && x.ended_at === null && (x.a === me.id || x.b === me.id));
   if (!c) throw notFound();
   return c;
 }
@@ -570,7 +574,7 @@ function metrics(db: MockDb): S["Metrics"] {
   const opportunities = endedEvents.reduce((n, e) => n + confirmedCount(e), 0);
   const people = Object.keys(db.users).length;
   const pairsWith = (number: 1 | 2) =>
-    db.connections.filter((c) => c.follow_ups.some((f) => f.number === number && f.met)).length;
+    db.connections.filter((c) => [c.a, c.b].some((p) => c.catch_ups.filter((x) => x.author === p).length >= number)).length;
   const requests = db.requests.length;
   return {
     synthetic: true,
@@ -585,9 +589,9 @@ function metrics(db: MockDb): S["Metrics"] {
       { key: "requests", label: "Connection requests sent", count: requests, denominator: people, denominator_label: "people", self_reported: false },
       { key: "acceptances", label: "Requests accepted", count: db.requests.filter((r) => r.status === "accepted").length,
         denominator: requests, denominator_label: "requests", self_reported: false },
-      { key: "first_catch_up", label: "Pairs reporting a first catch-up", count: pairsWith(1),
+      { key: "first_catch_up", label: "Pairs with a first catch-up", count: pairsWith(1),
         denominator: db.connections.length, denominator_label: "connected pairs", self_reported: true },
-      { key: "second_catch_up", label: "Pairs reporting a second catch-up", count: pairsWith(2),
+      { key: "second_catch_up", label: "Pairs with a second catch-up", count: pairsWith(2),
         denominator: pairsWith(1), denominator_label: "pairs with a first catch-up", self_reported: true },
     ],
     ai: {
@@ -751,15 +755,15 @@ export const handlers: Handlers = {
     if (r.sender !== me.id) throw forbidden("Only the sender can withdraw a request.");
     r.status = "withdrawn";
   },
-  "POST /requests/{request_id}/accept": ({ db, me, path }) => {
+  "POST /requests/{request_id}/accept": ({ db, me, path, scenario }) => {
     const r = db.requests.find((x) => x.id === path.request_id && (x.sender === me.id || x.recipient === me.id));
     if (!r || r.status !== "pending") throw notFound();
     if (r.recipient !== me.id) throw forbidden("Only the person who received a request can answer it.");
     r.status = "accepted";
     const [a, b] = [r.sender, r.recipient].sort();
-    const connection = { id: newId(), a, b, connected_at: iso(), shares: [], follow_ups: [] };
+    const connection = { id: newId(), a, b, connected_at: iso(), ended_at: null, shares: [], catch_ups: [] };
     db.connections.push(connection);
-    return connectionOut(db, connection, me);
+    return connectionOut(db, connection, me, scenario);
   },
   "POST /requests/{request_id}/decline": ({ db, me, path }) => {
     const r = db.requests.find((x) => x.id === path.request_id && (x.sender === me.id || x.recipient === me.id));
@@ -767,28 +771,51 @@ export const handlers: Handlers = {
     if (r.recipient !== me.id) throw forbidden("Only the person who received a request can answer it.");
     r.status = "declined";
   },
-  "GET /connections": ({ db, me }) =>
-    db.connections.filter((c) => c.a === me.id || c.b === me.id).map((c) => connectionOut(db, c, me)),
-  "GET /connections/{connection_id}": ({ db, me, path }) => connectionOut(db, myConnection(db, path.connection_id, me), me),
-  "PUT /contact-shares/{connection_id}": ({ db, me, path, body }) => {
+  "GET /connections": ({ db, me, scenario }) =>
+    db.connections.filter((c) => c.ended_at === null && (c.a === me.id || c.b === me.id)).map((c) => connectionOut(db, c, me, scenario)),
+  "GET /connections/{connection_id}": ({ db, me, path, scenario }) => connectionOut(db, myConnection(db, path.connection_id, me), me, scenario),
+  "PUT /contact-shares/{connection_id}": ({ db, me, path, body, scenario }) => {
     const c = myConnection(db, path.connection_id, me);
     c.shares = c.shares.filter((id) => id !== me.id);
     if (body.share) c.shares.push(me.id);
-    return connectionOut(db, c, me);
+    return connectionOut(db, c, me, scenario);
   },
-  "PUT /connections/{connection_id}/follow-ups/{number}": ({ db, me, path, body }) => {
+  "POST /connections/{connection_id}/catch-ups": ({ db, me, path, body }) => {
     const c = myConnection(db, path.connection_id, me);
-    if (body.period_start && body.period_end && body.period_end < body.period_start) {
-      throw invalid([{ field: "period_end", message: "The end date is before the start date." }]);
+    checkCatchUpDate(c, me, body.on_date);
+    if (c.catch_ups.filter((x) => x.author === me.id).length >= 100) {
+      throw conflict("catch_up_limit", `You've reached 100 catch-ups with ${db.users[c.a === me.id ? c.b : c.a].display_name}. Delete one to add another.`);
     }
-    // Reporting twice replaces the earlier report, so the pair is counted once (AC-013).
-    c.follow_ups = c.follow_ups.filter((f) => !(f.number === path.number && f.reporter === me.id));
-    c.follow_ups.push({
-      number: path.number as 1 | 2, reporter: me.id, met: body.met, period_start: body.period_start ?? null,
-      period_end: body.period_end ?? null, usefulness: body.met ? body.usefulness ?? null : null,
-    });
-    return connectionOut(db, c, me);
+    const row = { id: newId(), author: me.id, on_date: body.on_date, rating: body.rating ?? null };
+    c.catch_ups.push(row);
+    return catchUpOut(row);
   },
+  "PUT /connections/{connection_id}/catch-ups/{catch_up_id}": ({ db, me, path, body }) => {
+    const c = myConnection(db, path.connection_id, me);
+    const row = c.catch_ups.find((x) => x.id === path.catch_up_id && x.author === me.id);
+    if (!row) throw notFound();
+    checkCatchUpDate(c, me, body.on_date, row.id);
+    Object.assign(row, { on_date: body.on_date, rating: body.rating ?? null });
+    return catchUpOut(row);
+  },
+  "DELETE /connections/{connection_id}/catch-ups/{catch_up_id}": ({ db, me, path }) => {
+    const c = myConnection(db, path.connection_id, me);
+    const row = c.catch_ups.find((x) => x.id === path.catch_up_id && x.author === me.id);
+    if (!row) throw notFound();
+    c.catch_ups = c.catch_ups.filter((x) => x !== row);
+  },
+  "POST /connections/{connection_id}/remove": ({ db, me, path }) => {
+    const c = myConnection(db, path.connection_id, me);
+    c.ended_at = iso();
+    c.shares = [];
+    for (const x of c.catch_ups) if (x.author === me.id) x.on_date = x.rating = null;
+    deleteAllMine(db, me, c.id);
+    for (const r of db.requests) {
+      const between = [r.sender, r.recipient].every((u) => u === c.a || u === c.b);
+      if (between && (r.status === "pending" || r.status === "declined")) r.status = "withdrawn";
+    }
+  },
+  ...journalHandlers,
   "GET /blocks": ({ db, me }) =>
     db.blocks.filter((b) => b.blocker === me.id).map((b) => ({ person: ref(db.users[b.blocked]), created_at: b.created_at })),
   "POST /blocks": ({ db, me, body }) => {

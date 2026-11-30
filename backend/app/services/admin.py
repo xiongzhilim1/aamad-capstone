@@ -3,7 +3,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import not_found
@@ -17,11 +17,11 @@ from app.api.schemas.admin import (
 )
 from app.db.models import (
     Attendance,
+    CatchUpRow,
     ConnectionRequestRow,
     ConnectionRow,
     DiscoveryConsent,
     Event,
-    FollowUpReportRow,
     ModelTrace,
     Profile,
     Registration,
@@ -133,15 +133,24 @@ def funnel(db: Session) -> list[FunnelUnit]:
     directory = _count(db, select(func.count()).where(DiscoveryConsent.event_id.is_(None)))
     requests = _count(db, select(func.count()).select_from(ConnectionRequestRow))
     accepted = _count(db, select(func.count()).where(ConnectionRequestRow.status == "accepted"))
-    connections = _count(db, select(func.count()).select_from(ConnectionRow))
+    # Distinct pairs over active and ended rows: ending never lowers a count and reconnecting
+    # never counts a pair twice (MD-015, US-027 AC8).
+    pair = (ConnectionRow.user_a, ConnectionRow.user_b)
+    connections = _count(db, select(func.count()).select_from(select(*pair).distinct().subquery()))
+
+    # A pair's catch-ups: the higher of the two people's own counts, so one meet-up logged by
+    # both is one (US-021 AC5).
+    per_author = (
+        select(*pair, func.count().label("logged"))
+        .join(CatchUpRow, CatchUpRow.connection_id == ConnectionRow.id)
+        .group_by(*pair, CatchUpRow.author_id)
+        .subquery()
+    )
 
     def pairs_met(number: int) -> int:
-        return _count(
-            db,
-            select(func.count(distinct(FollowUpReportRow.connection_id))).where(
-                FollowUpReportRow.number == number, FollowUpReportRow.met.is_(True)
-            ),
-        )
+        stmt = select(per_author.c.user_a, per_author.c.user_b)
+        stmt = stmt.where(per_author.c.logged >= number).distinct()
+        return _count(db, select(func.count()).select_from(stmt.subquery()))
 
     first, second = pairs_met(1), pairs_met(2)
     return [
@@ -182,7 +191,7 @@ def funnel(db: Session) -> list[FunnelUnit]:
         ),
         FunnelUnit(
             key="first_catch_ups",
-            label="Pairs reporting a first catch-up",
+            label="Pairs with a first catch-up",
             count=first,
             denominator=connections,
             denominator_label="connected pairs",
@@ -190,10 +199,10 @@ def funnel(db: Session) -> list[FunnelUnit]:
         ),
         FunnelUnit(
             key="second_catch_ups",
-            label="Pairs reporting a second catch-up",
+            label="Pairs with a second catch-up",
             count=second,
             denominator=first,
-            denominator_label="pairs reporting a first catch-up",
+            denominator_label="pairs with a first catch-up",
             self_reported=True,
         ),
     ]

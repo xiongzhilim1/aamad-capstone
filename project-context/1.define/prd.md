@@ -26,7 +26,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * Private reconnection scoped to an event, with nothing visible by default; AI-suggested peers and circles with stated reasons; a path from a one-off event into ongoing circles; events published only after an admin approves them.
 * Differentiators (hypotheses, untested): mutual consent at every step instead of exposing attendee lists; the link from events to circles; a faith-friendly setting where faith is optional, never a gate.
 * Expected outcome for the capstone: an end-to-end demonstration on synthetic data in which the privacy boundaries are proven by tests and the AI suggestions are proven by evals. No demand outcome is claimed.
-* **v1.3 increment**: make the demo better on synthetic data, in five slices: (1) relationship journal, (2) AI meet-up prep, (3) images, event category and roles, (4) resources with Editor's pick and a concept map, (5) Discover "One at a time". Prep is also a learning vehicle for choosing between a single call, a workflow and an agent. This is not the real-user pilot.
+* **v1.3 increment**: make the demo better on synthetic data, in five slices: (1) relationship journal, (2) Discover "One at a time", (3) images, event category and roles, (4) AI meet-up prep, (5) resources with Editor's pick and a concept map. Prep is also a learning vehicle for choosing between a single call, a workflow and an agent. This is not the real-user pilot.
 
 **Strategic Rationale**:
 
@@ -125,9 +125,9 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Who you enjoy meeting** (FR-031, Should): *As a participant, I can see patterns in my own ratings and notes.* Acceptance: MD-029, AC-025.
 * **Export** (FR-032, Should): *As a participant, I can take my own journal with me.* Acceptance: AC-028; no contact details.
 
-*Slice 2 — AI meet-up prep (Should)*
+*Slice 2 — Discover (Should)*
 
-* **AI prep** (FR-033): *As a participant, I can ask for help preparing to meet one person I have turned prep on for.* Acceptance: AC-029 to AC-034. It ships only if every MP-009 bar passes; otherwise the template card stays.
+* **One at a time** (FR-041): *As a participant, I can look at one person, circle or event at a time, and go back to the list at any point.* Acceptance: AC-042.
 
 *Slice 3 — Images, category and roles (Should)*
 
@@ -136,18 +136,18 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Category** (FR-036): *As an organiser, I say what format my event has; as a participant, I can filter by it.* Acceptance: AC-038.
 * **Facilitator changes** (FR-037): *As the admin, I can nominate another facilitator; as a facilitator, I can hand over and leave.* Acceptance: AC-039; the roles matrix in §10.2.
 
-*Slice 4 — Resources (Should)*
+*Slice 4 — AI meet-up prep (Should)*
+
+* **AI prep** (FR-033): *As a participant, I can ask for help preparing to meet one person I have turned prep on for.* Acceptance: AC-029 to AC-034. It ships only if every MP-009 bar passes; otherwise the template card stays.
+
+*Slice 5 — Resources (Should)*
 
 * **Resources and Editor's pick** (FR-038, FR-039): *As a participant, I can suggest and browse useful resources; as the admin, I approve them and choose Editor's picks.* Acceptance: AC-040.
 * **Concept map** (FR-040): *As a participant, I can see how resources and ideas relate, as a map or a list.* Acceptance: AC-041.
 
-*Slice 5 — Discover (Should)*
-
-* **One at a time** (FR-041): *As a participant, I can look at one person, circle or event at a time, and go back to the list at any point.* Acceptance: AC-042.
-
 **Enhanced Features** (Priority P1, in MVP scope as Should):
 
-* Circle facilitator management (FR-010); faith-context circle tag and filter (FR-011); co-host assignment (FR-016); optional link from an event to a circle (FR-017); curated venue directory with "Unknown" fields (FR-018, AC-012); follow-up self-report (FR-019, AC-013); funnel metrics view labelled synthetic (FR-020).
+* Circle facilitator management (FR-010); faith-context circle tag and filter (FR-011); co-host assignment (FR-016); optional link from an event to a circle (FR-017); curated venue directory with "Unknown" fields (FR-018, AC-012); catch-up log (FR-019, AC-013, AC-043; *(amended 2026-11-29: was a fixed first and second follow-up report)*); funnel metrics view labelled synthetic (FR-020).
 
 **Future Features** (Priority P2):
 
@@ -203,7 +203,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 **Business / Operational Metrics**:
 
 * Capstone: the end-to-end journey (MP-004) passes and the funnel metrics (MD-016) compute correctly on seed data. No demand or growth targets are set (MRD-v0 §8, MP-006).
-* Funnel units for a future pilot: opportunities offered, opt-ins, requests, acceptances, and pairs reporting a first and second catch-up. Each is reported with its counts and denominators; thresholds are open.
+* Funnel units for a future pilot: opportunities offered, opt-ins, requests, acceptances, and pairs with a first and a second catch-up. *(operator-approved 2026-11-29)* A pair's number of catch-ups is the higher of the two people's own counts, over active and ended connections, so one meet-up logged by both counts once; it may undercount when each logs a different one. Each is reported with its counts and denominators; thresholds are open.
 
 **Technical Metrics**:
 
@@ -223,7 +223,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * Phase 1 (Define): system-description ✓, MRD ✓, PRD (this document) → user stories → SAD with its five decisions (`@system.arch`) → `ux.md` (`@ux.designer`).
 * Phase 2 (Build): Setup → backend (domain, authorization, crew) → frontend → integration → QA → evals → security assessment.
 * Phase 3 (Deliver): deploy configs, CI, runbook, user guide. No live deploy without operator authorization.
-* v1.3: this PRD → `*create-stories` → `@system.arch` SAD update (journal storage and protection, images, prep `*select-pattern`, controls) → `@ux.designer` → build slice by slice. No fixed date. Each slice has its own QA, its security re-check, evals where a model is involved (slice 2), and its own promotion on the operator's word. Work can stop after any slice with a working demo.
+* v1.3: this PRD → `*create-stories` → `@system.arch` SAD update (journal storage and protection, images, prep `*select-pattern`, controls) → `@ux.designer` → build slice by slice. No fixed date. Each slice has its own QA, its security re-check, evals where a model is involved (slice 4), and its own promotion on the operator's word. Work can stop after any slice with a working demo.
 * The visual uplift (PR #1) is merged to `main` but not promoted; it promotes separately, before slice 1.
 
 **Resource Requirements**: one operator-learner with AAMAD personas. Spend cap: US$20 total, ≤ US$0.05 per suggestion request; (v1.3) split by MC-008. The capstone deadline was 28–29 Nov 2026 (OQ-08); v1.3 has no fixed date.
@@ -243,7 +243,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 
 | Topic | Decision |
 |-------|----------|
-| Goal and order | A better demo on synthetic data; journal → AI prep → images, category, roles → resources with Editor's pick and map → Discover. Slice by slice, no fixed date |
+| Goal and order | A better demo on synthetic data; journal → Discover → images, category, roles → AI prep → resources with Editor's pick and map (operator, 2026-11-29; reordered the same day). Slice by slice, no fixed date |
 | Journal | On the server; author only (not the admin); deletable any time; never for matching. Includes the template card, "who you enjoy meeting", and export without contacts. No content notice |
 | Ending | New *Remove connection*: the remover's notes are deleted and the other person's notes stay read-only until they delete them. This refines "deleted when the connection ends". Block only hides. Account deletion is not built, so "deleted when the account ends" waits for the pilot |
 | AI prep | In scope, after the journal. Consent per connection; one person per request; result not stored; sources as in MN-019; own notes quoted as own notes |
@@ -255,6 +255,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 | Roles | Facilitator change, addition and handover only |
 | Resources | Members suggest and the admin edits; synthetic entries; career changer is a label; not AI; concepts and relations by hand for the demo |
 | Concept map | 2D by default, small 3D inset, list one tap away, none of the inset on phones |
+| Catch-ups | A **+ Log a catch-up** button and an open-ended list of one's own entries replace the fixed first and second forms. Entries are the author's only, which closes the other person's dates and `met` being shown (SAD OQ-A14). In slice 1, before it merges |
 | Discover | One at a time beside the list; neutral order; "Not now" is forgotten. FDC ideas stay parked |
 
 #### 10.2 Roles and permissions matrix
@@ -349,3 +350,6 @@ Known and accepted in v1.3: the admin can approve their own event or resource (l
 - 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (v1.3 operator change) — profile pictures changed from AI-generated faces to illustrated avatars (FR-035, MD-033, MN-008, MN-025, OQ-13); prompts replaced and moved to `project-context/design-references/avatars/prompts.md` (the `portraits/` path in the entry above no longer exists) — runtime resolved: `crewai`.
 - 2026-11-29 — operator approved v1.3 in chat; stories US-026 to US-040 written (`*create-stories`).
 - 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (v1.3 operator change) — avatar gallery is 15, repeats allowed (OQ-13, US-034); no requirement ID changed — runtime resolved: `crewai`.
+- 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (v1.3 operator change) — v1.3 build order changed by the operator: 1 journal, 2 Discover "One at a time", 3 images, category and roles, 4 AI meet-up prep (was 2), 5 resources (was 4); Discover was 5. No requirement, acceptance criterion or ID changed. Entries above keep the old numbers. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (operator change: catch-up log) — FR-019, §7 funnel rule and §10.1 amended. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — FR-019, §7, §10.1 — persona: `product-mgr`.

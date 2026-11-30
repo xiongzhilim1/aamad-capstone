@@ -5,7 +5,7 @@ User story produced by `@product-mgr` `*create-stories` from the PRD and system 
 
 ## Input Requirements
 
-**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 4; FR-038)
+**PRD Document**: `project-context/1.define/prd.md` §4 (v1.3, slice 5; FR-038)
 **System Description** (optional): `project-context/1.define/system-description.md`
 **Story ID**: US-037
 
@@ -33,7 +33,7 @@ As a participant, I want to suggest and browse useful resources, so that the com
 
 ### 4. Scope Notes
 
-- **In Scope for MVP**: Increment v1.3, slice 4. Submit, approve, reject, browse, filter.
+- **In Scope for MVP**: Increment v1.3, slice 5. Submit, approve, reject, browse, filter.
 - **Deferred**: Editor role; links; comments, likes, counts.
 
 ### 5. Traceability
@@ -58,3 +58,4 @@ As a participant, I want to suggest and browse useful resources, so that the com
 ## Audit
 
 - 2026-11-29 — persona: `product-mgr` — action: `*create-stories` — runtime resolved: `crewai`
+- 2026-11-29 — persona: `product-mgr` — action: `*create-stories` (operator change) — slice number follows the new v1.3 build order (prd.md §4).

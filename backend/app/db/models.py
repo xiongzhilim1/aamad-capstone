@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -130,7 +131,11 @@ class ConnectionRequestRow(Base):
 
 
 class ConnectionRow(Base):
-    """An accepted pair, stored once with `user_a < user_b`."""
+    """An accepted pair, stored with `user_a < user_b`; at most one active row per pair.
+
+    Ending sets `ended_at` and keeps the row, so check-in counts and the other person's kept
+    notes survive (CR-021). Who ended it is not stored. Pair rules read active rows only.
+    """
 
     __tablename__ = "connections"
     id: Mapped[uuid.UUID] = _pk()
@@ -138,8 +143,15 @@ class ConnectionRow(Base):
     user_b: Mapped[uuid.UUID] = _fk("users.id")
     request_id: Mapped[uuid.UUID] = _fk("connection_requests.id")
     created_at: Mapped[datetime] = _now()
+    ended_at: Mapped[datetime | None] = mapped_column()
     __table_args__ = (
-        UniqueConstraint("user_a", "user_b"),
+        Index(
+            "uq_connection_active",
+            "user_a",
+            "user_b",
+            unique=True,
+            postgresql_where=text("ended_at is null"),
+        ),
         CheckConstraint("user_a < user_b", name="ordered_pair"),
     )
 
@@ -325,19 +337,73 @@ class CheckinAttempt(Base):
     created_at: Mapped[datetime] = _now()
 
 
-class FollowUpReportRow(Base):
-    """One member's self-report for catch-up 1 or 2. No conversation content (MD-015)."""
+class CatchUpRow(Base):
+    """One person's log entry that they met a connection (US-021). No conversation content
+    (MD-015); only its author sees it (CR-029). `on_date` is null once the author ended it."""
 
-    __tablename__ = "follow_up_reports"
-    connection_id: Mapped[uuid.UUID] = _fk("connections.id", primary_key=True)
-    number: Mapped[int] = mapped_column(Integer, primary_key=True)
-    reporter_id: Mapped[uuid.UUID] = _fk("users.id", primary_key=True)
-    met: Mapped[bool] = mapped_column(Boolean)
-    period_start: Mapped[date | None] = mapped_column(Date)
-    period_end: Mapped[date | None] = mapped_column(Date)
-    usefulness: Mapped[int | None] = mapped_column(Integer)
+    __tablename__ = "catch_ups"
+    id: Mapped[uuid.UUID] = _pk()
+    connection_id: Mapped[uuid.UUID] = _fk("connections.id")
+    author_id: Mapped[uuid.UUID] = _fk("users.id")
+    on_date: Mapped[date | None] = mapped_column(Date)
+    rating: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
-    __table_args__ = (CheckConstraint("number in (1, 2)", name="number_valid"),)
+    __table_args__ = (
+        CheckConstraint("rating between 1 and 5", name="rating_valid"),
+        Index("ix_catch_ups_author", "author_id", "connection_id"),
+    )
+
+
+class JournalNote(Base):
+    """A private note about a connection. The text is encrypted in `app/crypto.py` (CR-019);
+    only `app/services/journal.py` reads these rows (CR-018, CR-020)."""
+
+    __tablename__ = "journal_notes"
+    id: Mapped[uuid.UUID] = _pk()
+    author_id: Mapped[uuid.UUID] = _fk("users.id")
+    connection_id: Mapped[uuid.UUID] = _fk("connections.id")
+    body_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    key_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+    __table_args__ = (Index("ix_journal_notes_author", "author_id", "connection_id"),)
+
+
+class JournalItem(Base):
+    """A private open item about a connection; same protection as `JournalNote`."""
+
+    __tablename__ = "journal_items"
+    id: Mapped[uuid.UUID] = _pk()
+    author_id: Mapped[uuid.UUID] = _fk("users.id")
+    connection_id: Mapped[uuid.UUID] = _fk("connections.id")
+    body_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    key_id: Mapped[int] = mapped_column(Integer)
+    done_at: Mapped[datetime | None] = mapped_column()
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+    __table_args__ = (Index("ix_journal_items_author", "author_id", "connection_id"),)
+
+
+class PrepConsent(Base):
+    """AI prep consent per author and connection (CR-023). Slice 1 never writes a row; the table
+    exists so that ending a connection already deletes consent on both sides (CR-021)."""
+
+    __tablename__ = "prep_consents"
+    author_id: Mapped[uuid.UUID] = _fk("users.id", primary_key=True)
+    connection_id: Mapped[uuid.UUID] = _fk("connections.id", primary_key=True)
+    created_at: Mapped[datetime] = _now()
+
+
+class JournalExportLog(Base):
+    """Who exported, when and in which format. Never content (CR-022, NFR-008)."""
+
+    __tablename__ = "journal_export_log"
+    id: Mapped[uuid.UUID] = _pk()
+    actor_id: Mapped[uuid.UUID] = _fk("users.id")
+    format: Mapped[str] = mapped_column(String(4))
+    created_at: Mapped[datetime] = _now()
+    __table_args__ = (CheckConstraint("format in ('md','json')", name="format_valid"),)
 
 
 class StaffAccessLog(Base):

@@ -2,7 +2,7 @@ import { http, unwrap } from "./http";
 import type { S } from "./types";
 
 /**
- * Typed API client: one function per backend operation (75 operations, 61 paths).
+ * Typed API client: one function per backend operation (90 operations, 73 paths).
  * Request and response types come from `schema.d.ts`, generated from backend/openapi.json
  * by `npm run gen:api`. Screens import from here and never call `fetch` themselves.
  */
@@ -57,12 +57,15 @@ export const api = {
     unwrap(
       http.PUT("/contact-shares/{connection_id}", { params: { path: { connection_id } }, body: { share } }),
     ),
-  putFollowUp: (connection_id: string, number: 1 | 2, body: S["FollowUpReport"]) =>
+  addCatchUp: (connection_id: string, body: S["CatchUpWrite"]) =>
+    unwrap(http.POST("/connections/{connection_id}/catch-ups", { params: { path: { connection_id } }, body })),
+  editCatchUp: (connection_id: string, catch_up_id: string, body: S["CatchUpWrite"]) =>
+    unwrap(http.PUT("/connections/{connection_id}/catch-ups/{catch_up_id}", { params: { path: { connection_id, catch_up_id } }, body })),
+  deleteCatchUp: (connection_id: string, catch_up_id: string) =>
+    unwrap(http.DELETE("/connections/{connection_id}/catch-ups/{catch_up_id}", { params: { path: { connection_id, catch_up_id } } })),
+  endConnection: (connection_id: string) =>
     unwrap(
-      http.PUT("/connections/{connection_id}/follow-ups/{number}", {
-        params: { path: { connection_id, number } },
-        body,
-      }),
+      http.POST("/connections/{connection_id}/remove", { params: { path: { connection_id } }, body: { confirm: true } }),
     ),
   listBlocks: () => unwrap(http.GET("/blocks")),
   createBlock: (user_id: string) => unwrap(http.POST("/blocks", { body: { user_id } })),
@@ -70,6 +73,40 @@ export const api = {
     unwrap(http.DELETE("/blocks/{user_id}", { params: { path: { user_id } } })),
   createReport: (subject_id: string, reason: string) =>
     unwrap(http.POST("/reports", { body: { subject_id, reason } })),
+
+  // --- relationship journal (PRD v1.3 slice 1). Note text travels in bodies only, never in a URL ---
+  getJournal: (connection_id: string) =>
+    unwrap(http.GET("/connections/{connection_id}/journal", { params: { path: { connection_id } } })),
+  addNote: (connection_id: string, text: string) =>
+    unwrap(http.POST("/connections/{connection_id}/notes", { params: { path: { connection_id } }, body: { text } })),
+  editNote: (connection_id: string, note_id: string, text: string) =>
+    unwrap(
+      http.PUT("/connections/{connection_id}/notes/{note_id}", { params: { path: { connection_id, note_id } }, body: { text } }),
+    ),
+  deleteNote: (connection_id: string, note_id: string) =>
+    unwrap(http.DELETE("/connections/{connection_id}/notes/{note_id}", { params: { path: { connection_id, note_id } } })),
+  addItem: (connection_id: string, text: string) =>
+    unwrap(http.POST("/connections/{connection_id}/items", { params: { path: { connection_id } }, body: { text } })),
+  editItem: (connection_id: string, item_id: string, body: S["JournalItemUpdate"]) =>
+    unwrap(http.PUT("/connections/{connection_id}/items/{item_id}", { params: { path: { connection_id, item_id } }, body })),
+  deleteItem: (connection_id: string, item_id: string) =>
+    unwrap(http.DELETE("/connections/{connection_id}/items/{item_id}", { params: { path: { connection_id, item_id } } })),
+  getPrepCard: (connection_id: string) =>
+    unwrap(http.GET("/connections/{connection_id}/prep", { params: { path: { connection_id } } })),
+  listPastConnections: () => unwrap(http.GET("/journal/past")),
+  deletePastConnection: (connection_id: string) =>
+    unwrap(http.DELETE("/journal/past/{connection_id}", { params: { path: { connection_id } } })),
+  getReflection: () => unwrap(http.GET("/journal/reflection")),
+  /** The answer is an attachment in either format, so it is read as a file with the server's name. */
+  exportJournal: async (format: S["JournalExport"]["format"]) => {
+    let filename = `my-journal.${format}`;
+    const call = http.POST("/journal/export", { body: { format, confirm: true }, parseAs: "blob" }).then((r) => {
+      filename = /filename="([^"]+)"/.exec(r.response.headers.get("content-disposition") ?? "")?.[1] ?? filename;
+      return r;
+    });
+    // The schema types the JSON body; `parseAs: "blob"` is what is returned for both formats.
+    return { blob: (await unwrap(call)) as unknown as Blob, filename };
+  },
 
   // --- circles ---
   listCircles: (query: CirclesQuery = {}) => unwrap(http.GET("/circles", { params: { query } })),

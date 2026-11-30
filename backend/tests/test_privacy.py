@@ -159,27 +159,7 @@ def test_ac010_no_role_or_association_opens_private_pair_data(api: ApiFactory) -
         o = api(outsider)
         assert o.error("GET", f"/connections/{conn}", 404)["code"] == "not_found", outsider
         assert o.error("PUT", f"/contact-shares/{conn}", 404, {"share": True})
-        assert o.error("PUT", f"/connections/{conn}/follow-ups/1", 404, {"met": True})
-
-
-def test_ac013_follow_up_reports_are_idempotent_and_keep_no_report_distinct(
-    api: ApiFactory,
-) -> None:
-    sam, lily = api("sam"), api("lily")
-    path = f"/connections/{uid('conn-sam-lily')}/follow-ups"
-    before = api("ada").ok("GET", "/admin/metrics")["funnel"]
-    lily.ok("PUT", f"{path}/1", {"met": True, "usefulness": 5})
-    lily.ok("PUT", f"{path}/1", {"met": True, "usefulness": 5})
-    sam.ok("PUT", f"{path}/1", {"met": True})
-    after = api("ada").ok("GET", "/admin/metrics")["funnel"]
-    assert before == after  # the pair was already counted once for catch-up 1
-    state = sam.ok("PUT", f"{path}/2", {"met": False})["follow_ups"]
-    assert state[1]["met"] is False  # "reported no catch-up"
-    second = {u["key"]: u for u in api("ada").ok("GET", "/admin/metrics")["funnel"]}
-    assert second["second_catch_ups"]["count"] == 0
-    mei_conn = api("mei").ok("POST", f"/requests/{uid('req-ravi-mei')}/accept")
-    assert mei_conn["follow_ups"][0]["met"] is None  # "no report" is a different value
-    sam.error("PUT", f"{path}/3", 422, {"met": True})
+        assert o.error("POST", f"/connections/{conn}/catch-ups", 404, {"on_date": "2026-01-01"})
 
 
 def test_reports_reach_only_the_admin(api: ApiFactory) -> None:

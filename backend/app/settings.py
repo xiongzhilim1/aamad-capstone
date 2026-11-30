@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://peers:peers@localhost:5432/peers"
     session_secret: str = ""
     demo_access_code: str = ""
+    # CR-019: journal encryption keys, read only by app/crypto.py. The backend refuses to boot
+    # without a valid value.
+    journal_keys: SecretStr = SecretStr("")
     allowed_origins: str = "http://localhost:3000"
     ai_spend_cap_usd: float = 20.0
     ai_model_suggest: str = "claude-sonnet-5-5"
