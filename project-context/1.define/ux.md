@@ -461,7 +461,7 @@ Leaving with the form open and an answer changed asks "Leave without saving this
 
 ### 12. Discover "One at a time" (PRD v1.3 slice 2, 2026-11-30)
 
-US-040, FR-041, MD-039, MN-024, AC-042. Basis: the operator's variant 3 on `prototype/visual-uplift` (code and screenshots `discover-3b-*`; a reference, not code to copy). No API, data, route or permission change is expected: it uses `GET /discover`, `POST /suggestions` and `GET /events?when=upcoming`. Where this section conflicts with §2 *Discover* it wins once approved.
+US-040, FR-041, MD-039, MN-024, AC-042. Basis: the operator's variant 3 on `prototype/visual-uplift` (code and screenshots `discover-3b-*`; a reference, not code to copy). Apart from the avatar (§12.8), no API, data, route or permission change is expected: it uses `GET /discover`, `POST /suggestions` and `GET /events?when=upcoming`. Where this section conflicts with §2 *Discover* it wins once approved.
 
 #### 12.1 What changes from the prototype, and why
 
@@ -477,16 +477,19 @@ US-040, FR-041, MD-039, MN-024, AC-042. Basis: the operator's variant 3 on `prot
 | Cover tone for circles | Generated from the id only | §9: covers carry no meaning |
 | Striped edge, italic lead, centred page | Dropped | Not in the approved tokens; the page keeps its left alignment |
 
+**Operator choices, 2026-11-30**: the calm introduction (option A of `prototypes/discover-one-at-a-time.html`), the rows behind *See everyone*, Discover opens on One at a time, avatars in the demo.
+
 #### 12.2 Switching
 
-- A pill switch under the page header, **List** / **One at a time**. **List is the default** on every visit; the choice is not stored. Switching keeps the filters, the suggestions and any running request, and calls nothing.
+- A pill switch under the page header, **One at a time** / **List**. **One at a time is the default** on every visit (operator); the choice is not stored. Switching keeps the filters, the suggestions and any running request, and calls nothing.
 - Filters keep their place: sheet on phones, row on tablets, side panel on laptops. Changing one goes back to the first card.
 - Suggest, its running state, fallbacks and banners are exactly those of §5 in both views, with the same one accent.
 
 #### 12.3 The card
 
 - **Line above**: "Suggested by AI · you decide who to contact", "From your filters" or "From the events list · not from AI". Then "2 of 9".
-- **Person and circle**: a 112 px round image slot (today the generated cover with initials; slice 3 puts the avatar or cover in the same slot), the name as H2, the summary or purpose, then everything the list card shows today: meta line, looking for, tags, meeting, faith context and labels when public, the AI reason and the fields it relied on, the ⋮ menu (Block, Report) and the same action with the same rules. Nothing is shown that the list card does not show.
+- **Person and circle**, as a short letter: a 96 px round image beside "Meet Felix" (H2; a circle has its name), the summary or purpose as the lead in the display face, then one or two plain sentences, the AI reason if there is one, and the action. The ⋮ menu (Block, Report) is at the top right.
+- **The sentences** are built by code from fixed patterns over the fields the list card already shows, so nothing new is said and no model writes them: stage, industry and area; looking for; interests and challenges; meeting; faith context, and circle labels, only when public and as labels. A field that is empty or private leaves its clause out, and with nothing left the sentence goes. Always "they", never a guessed pronoun. Every field the list card shows appears in the letter.
 - **Event**: date tile, title as H2, time, place, price, status chips and **See event** (a link to its page). No registering from the card.
 - **Under the card**: **Previous**, **Not now**, **Next**. Helper: "Not now only moves on. Nobody is told, and nothing is saved."
 - **Order**: suggested people and circles in the order the suggestions came, then other people, then other circles, both in the list's order, then events by date. Suggest never moves an event.
@@ -496,7 +499,7 @@ US-040, FR-041, MD-039, MN-024, AC-042. Basis: the operator's variant 3 on `prot
 
 - **Not now** removes the card from Previous / Next for this visit and shows the next one. In its row it stays, marked "Not now" in words, and choosing it brings it back. Leaving Discover, reloading or signing out forgets it. Nothing is sent or stored, and it changes no later order or suggestion.
 - **End card**: "That's everyone for now." with **Start again**, **Back to the list** and, if any, **Bring back 2 you set aside**. Next is not shown there; Previous is.
-- **Rows** below the card: **People**, **Circles**, **Events**, each with its count, an "About people" button and chips (image, name, "Suggested by AI" in words for assistive tech). The current chip has `aria-current`. A row scrolls inside itself on phones and wraps from tablets up. *Show people* / *Show circles* hide their row. Events row note: "Filters don't apply to events."
+- **See everyone (9)** under the card opens the rows in place (`aria-expanded`), closed at first: **People**, **Circles**, **Events**, each with its count, an "About people" button and chips (image, name, "Suggested by AI" in words for assistive tech). The current chip has `aria-current`. A row scrolls inside itself on phones and wraps from tablets up. *Show people* / *Show circles* hide their row. Events row note: "Filters don't apply to events."
 - Explanations: People "One to one. Ask to connect; nothing is shared until you both agree." Circles "Small groups that keep meeting. Join or ask to join." Events "Gatherings the admin has approved. Registering isn't a booking."
 
 #### 12.5 States
@@ -515,28 +518,33 @@ US-040, FR-041, MD-039, MN-024, AC-042. Basis: the operator's variant 3 on `prot
 
 #### 12.6 Responsive and accessibility
 
-- Viewports as §6. The card is at most 48 rem wide. On phones the name and the first action of a person with a one-line summary and no AI reason are on the first screen at 375 × 812; Previous, Not now and Next are ≥ 44 px and never under the Suggest bar or the tab bar.
+- Viewports as §6. The letter is at most 42 rem wide. On phones the image, the name and the lead are on the first screen at 375 × 812; the action follows the text and can be below it for a long letter. Previous, Not now and Next are ≥ 44 px and never under the Suggest bar or the tab bar.
 - Moving focuses the new card's H2; a polite region says "Felix, 2 of 9". The card itself is not a live region. The switch is a tab list with the existing keys. No swipe gestures, no automatic advance.
 - *About people* buttons use `aria-expanded` and `aria-controls`. Chips are buttons. No motion beyond the existing tokens.
 
 #### 12.7 Components
 
-Reuse: PersonCard, CircleCard, ReasonLine, Cover, Tabs (pill), Chip, Button, EmptyState, SkeletonCards, FactTile. **New (one)**: `IntroCard`, a large look of the person and circle cards sharing their actions and menus with the list, so that a rule changed in one changes in both.
+Reuse: PersonCard, CircleCard, ReasonLine, Cover, Tabs (pill), Chip, Button, EmptyState, SkeletonCards, FactTile. **New (two)**: `Avatar` (an image, or the generated cover with initials) and `IntroCard`, the letter, sharing its actions and menus with the list, so that a rule changed in one changes in both.
 
-#### 12.8 Acceptance criteria
+#### 12.8 Avatars in this slice (proposed)
+
+The operator asked to use the generated avatars in the demo. Slice 3 (US-034) owns avatars; this slice would take its data part only: an `avatar` number on the user (null by default), returned on person cards, set by the seed in a fixed arbitrary order that ignores every profile field (OQ-13, MN-025), and small WebP copies in the app. The picker stays in slice 3, so until then only seed personas have one. Discover shows "Avatars are AI-generated illustrations." once, under the letter. **Blocked by** the operator's confirmation that the Higgsfield plan allows use in a public web app (OQ-13).
+
+#### 12.9 Acceptance criteria
 
 | ID | Criterion | Story |
 |----|-----------|-------|
 | UX-053 | One press each way between List and One at a time; filters, suggestions and a running request survive; nothing is requested by switching except the events list | US-040 AC1 |
 | UX-054 | Without Suggest, cards follow the list's order, then events by date. After Suggest, suggested ones are first and labelled, nobody is lost, and events keep their order | US-040 AC2, AC4 |
-| UX-055 | Every card shows only what the list card shows for the same person or circle; blocked and unlisted people never appear | US-040 AC7 |
+| UX-055 | Every letter shows exactly the fields the list card shows for the same person or circle, with empty and private ones left out; blocked and unlisted people never appear | US-040 AC7 |
 | UX-056 | *Not now* sends nothing and stores nothing (network and storage check); a reload shows the card again in the same place | US-040 AC5 |
 | UX-057 | The cards end; Start again, Back to the list and Bring back work | US-040 AC6 |
 | UX-058 | Each row's explanation opens and closes by keyboard and touch | US-040 AC3 |
 | UX-059 | Every state of §12.5 shows its text, and browsing works with AI unavailable | US-040 AC6 |
 | UX-060 | Keyboard only: switch, move, set aside, bring back, ask to connect; focus lands on the card's H2 each time | All |
 | UX-061 | axe at 375, 768 and 1280: no serious issue; no horizontal page scroll; at most one accent-filled button | All |
-| UX-062 | The list view is unchanged: its existing tests pass as they are | – |
+| UX-062 | The list view is unchanged: its existing tests pass once they switch to it | – |
+| UX-063 | An avatar shows only for someone who has one, otherwise the generated cover with initials; its alt text is empty beside the name; it is never read from a name, stage, faith or any other field | US-034 AC4 |
 
 ## Assumptions and approval
 
@@ -616,3 +624,4 @@ Reuse: PersonCard, CircleCard, ReasonLine, Cover, Tabs (pill), Chip, Button, Emp
 - 2026-11-29 — persona: `ux-designer` — action: `*design-ux` (operator change: catch-up log) — §11, UX-047 to UX-052; no prototype (reuses built components), nothing rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
 - 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — §11 — persona: `ux-designer`.
 - 2026-11-30 — persona: `ux-designer` — action: `*design-ux` (PRD v1.3 slice 2) — §12, UX-053 to UX-062; approval `pending` — sources: US-040, MD-039, MN-024, AC-042, `discover.tsx`, `filters.tsx`, prototype branch code and two screenshots (phone, laptop). No new prototype; nothing of §12 is rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. No application source changed.
+- 2026-11-30 — persona: `ux-designer` — action: `*design-ux` (operator choices) — §12 revised: letter (A), See everyone, One at a time first, §12.8 avatars proposed, UX-063; prototype drawn with options A and B, rendered at phone and laptop size (avatar images are read from the untracked originals, initials otherwise). Approval still `pending`. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
