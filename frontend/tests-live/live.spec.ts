@@ -37,6 +37,9 @@ async function signIn(page: Page, persona: string) {
   await page.waitForURL(/discover|onboarding/);
 }
 
+/** Discover opens on One at a time (ux.md §12.2). */
+const openList = (page: Page) => page.getByRole("tab", { name: "List" }).click();
+
 /** Every response the browser got from /api, so a test can assert on status codes. */
 function recordApi(page: Page) {
   const seen: { method: string; path: string; status: number }[] = [];
@@ -134,6 +137,7 @@ test("profile assistant: Summarise returns a draft or the manual fallback, never
 
 test("discover: filters narrow the list (read-only)", async ({ page }) => {
   await signIn(page, "Mei");
+  await openList(page);
   await expect(page.getByRole("article").first()).toBeVisible();
   const before = await page.getByRole("article").count();
   await page.getByRole("button", { name: "Seasoned entrepreneur" }).click();
@@ -146,6 +150,7 @@ test("discover: filters narrow the list; Suggest returns AI cards or the filter 
   needsWrites(); // Suggest may call the model and counts against Mei's hourly limit.
   const api = recordApi(page);
   await signIn(page, "Mei");
+  await openList(page);
   await expect(page.getByRole("article").first()).toBeVisible();
   const before = await page.getByRole("article").count();
   await page.getByRole("button", { name: "Seasoned entrepreneur" }).click();
@@ -159,6 +164,25 @@ test("discover: filters narrow the list; Suggest returns AI cards or the filter 
   await expect(ai.or(fallback)).toBeVisible({ timeout: 30_000 });
   expect(api.find((r) => r.path === "/api/suggestions")?.status).toBe(200);
   await expect(page.getByRole("article").first()).toBeVisible();
+});
+
+test("discover: one at a time shows the API's avatars, and moving or Not now sends nothing (read-only)", async ({ page }) => {
+  const api = recordApi(page);
+  await signIn(page, "Mei");
+  const card = page.getByRole("article");
+  await expect(card).toHaveCount(1);
+  await expect(card.locator("img")).toHaveAttribute("src", /\/avatars\/\d\d\.webp$/);
+  expect(await card.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(192);
+  await page.waitForLoadState("networkidle");
+  const before = api.length;
+  const first = await card.getAttribute("aria-label");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(card).not.toHaveAttribute("aria-label", first!);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Previous" }).click();
+  expect(api.length).toBe(before);
+  await page.reload();
+  await expect(card).toHaveAttribute("aria-label", first!);
 });
 
 test("connections: accept a request, then share contact details", async ({ page }) => {
@@ -177,6 +201,7 @@ test("connections: accept a request, then share contact details", async ({ page 
 test("connections: ask to connect from Discover shows as Requested", async ({ page }) => {
   needsWrites();
   await signIn(page, "Sam");
+  await openList(page);
   const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Ask to connect" }) }).first();
   const name = (await card.getByRole("heading").first().textContent())?.trim() ?? "";
   await card.getByRole("button", { name: "Ask to connect" }).click();

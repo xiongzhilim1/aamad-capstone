@@ -22,6 +22,7 @@ export type FieldValues = {
 export interface MockUser {
   id: string;
   display_name: string;
+  avatar: number | null;
   stage: S["Stage"];
   is_admin: boolean;
   is_organiser: boolean;
@@ -129,7 +130,7 @@ export interface MockDb {
   };
 }
 
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 export const MOCK_ACCESS_CODE = "demo";
 export const SEED_EVENT_CODE = "CAFE42";
 
@@ -216,6 +217,9 @@ const PEOPLE: PersonSeed[] = [
       summary: "Took over a family packaging workshop." }, []],
 ];
 
+/** Same fixed arbitrary order as backend/app/seed.py (MN-025): by position, never by a field. */
+const AVATARS = [22, 3, 10, 1, 6, 15, 5, 2, 24, 7, 8, 23, 21];
+
 const DAY = 86_400_000;
 
 export function seedDb(nowMs: number): MockDb {
@@ -223,7 +227,7 @@ export function seedDb(nowMs: number): MockDb {
   const now = at(0);
 
   const users: MockDb["users"] = {};
-  for (const [key, name, stage, flags, blurb, fields, matchingOnly] of PEOPLE) {
+  for (const [i, [key, name, stage, flags, blurb, fields, matchingOnly]] of PEOPLE.entries()) {
     const visibility: MockUser["visibility"] = {};
     for (const field of Object.keys(fields) as S["ProfileField"][]) {
       const fallback = field === "faith_context" && key !== "grace" ? "matching_only" : "public";
@@ -232,6 +236,7 @@ export function seedDb(nowMs: number): MockDb {
     users[U[key]] = {
       id: U[key],
       display_name: name,
+      avatar: AVATARS[i],
       stage,
       is_admin: !!flags.admin,
       is_organiser: !!flags.organiser,

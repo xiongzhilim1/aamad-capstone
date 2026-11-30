@@ -180,6 +180,12 @@ Visual regression: **passed** (33 of 33) after the operator approved new `connec
 
 Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (375), list after a save (375), form (1280). Kept in `screenshots/journal/`. Functional 30 passed; keyboard passed; axe 0 violations in two new states at three widths; live walk-through passed. J-03 is closed at its source: only the reader's own entries are sent. No new finding. Visual regression passed (33 of 33) with the `connections-*` baselines the operator approved on 2026-11-30. The older screenshots of the person page, list and dialogs in that folder predate this change. **Human judgment by the operator: accepted** ("looks ok", 2026-11-30, Catch-ups section in the running app). Not tested: screen readers; the native date picker on a phone.
 
+#### Discover "One at a time" (2026-11-30, ux.md §12)
+
+Rendered and exercised at 375, 768 and 1280 by `tests/discover-one.spec.ts`, keyboard pass at all three. Looked at by eye: first screen (375), suggested letter with the rows open (375, 1280), circle (375), event (768), end card (375); all 15 cropped avatars at 192 and 40 px. axe: 0 serious or critical in 13 One at a time and 7 list states at three widths. On a phone's first screen the image, name and lead sit above the Suggest bar. Live journey passed on the production build. One finding, fixed: a withdrawn request could stay "Requested" in the letter.
+
+Not done: screen reader; human judgment on the look (operator); visual baselines wait for approval. Avatar 24 (paper boats) is cropped closer and stays the weakest at chip size.
+
 ### 6. Remaining limitations
 
 - Open human-judgment findings: none. H-011 covers the circle page only; an admin still sees *Join circle* / *Ask to join* on circle **cards** in lists (`CircleCard` has no manage signal), outside the operator's decision.
@@ -228,3 +234,4 @@ Rendered at three widths by `tests/catch-ups.spec.ts`; looked at by eye: empty (
 - 2026-11-29 — persona: `frontend-eng` — action: `update-visual-baselines` (operator-approved) — 3 snapshots regenerated; rerun 33 passed.
 - 2026-11-30 — persona: `frontend-eng` — action: `*review-ui` (catch-up log) — no new finding; `connections-phone` baseline pending. Model: claude-opus-5-5.
 - 2026-11-30 — operator accepted the Catch-ups section from the running app.
+- 2026-11-30 — persona: `frontend-eng` — action: `*review-ui` (Discover one at a time) — one finding, fixed; 15 visual snapshots pending operator approval. Model: claude-opus-5-5.

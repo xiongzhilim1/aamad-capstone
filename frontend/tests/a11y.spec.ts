@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { IDS, signIn } from "./helpers";
+import { IDS, openList, signIn } from "./helpers";
 
 /**
  * Automated accessibility scan (@qa.eng, operator-approved 2026-11-22). axe-core with the WCAG 2.0 / 2.1
@@ -74,6 +74,72 @@ const cases: Case[] = [
   { name: "discover-no-candidates", persona: "Mei", path: "/discover?mock_ai=no_candidates", act: async (p) => {
     await p.getByRole("button", { name: /Suggest people/ }).click();
     await expect(p.getByText("No suggestions yet.")).toBeVisible({ timeout: 10_000 });
+  } },
+  { name: "discover-list", persona: "Mei", path: "/discover", act: openList },
+  { name: "discover-list-ai", persona: "Mei", path: "/discover", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await p.clock.runFor(3000);
+    await expect(p.getByText("Suggested by AI · you decide who to contact")).toBeVisible({ timeout: 10_000 });
+  } },
+  { name: "discover-list-slow", persona: "Mei", path: "/discover?mock_ai=slow", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await p.clock.fastForward(5500);
+    await expect(p.getByText("Still looking. This can take up to 15 seconds.")).toBeVisible();
+  } },
+  { name: "discover-list-unavailable", persona: "Mei", path: "/discover?mock_ai=ai_unavailable", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await expect(p.locator("#suggest-reason")).toBeVisible();
+  } },
+  { name: "discover-list-timeout", persona: "Mei", path: "/discover?mock_ai=ai_timeout", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await expect(p.getByText("Suggestions didn't work this time.")).toBeVisible({ timeout: 10_000 });
+  } },
+  { name: "discover-list-rate-limited", persona: "Mei", path: "/discover?mock_ai=rate_limited", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await expect(p.locator("#suggest-reason")).toContainText(/Try again at/);
+  } },
+  { name: "discover-list-no-candidates", persona: "Mei", path: "/discover?mock_ai=no_candidates", act: async (p) => {
+    await openList(p);
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await expect(p.getByText("No suggestions yet.")).toBeVisible({ timeout: 10_000 });
+  } },
+  // One at a time (ux.md §12, UX-061): every kind of card, the rows, the end and the failures.
+  { name: "discover-one-everyone", persona: "Mei", path: "/discover", act: async (p) => {
+    await p.getByRole("button", { name: /Suggest people/ }).click();
+    await p.clock.runFor(3000);
+    await p.getByRole("button", { name: "Not now" }).click();
+    await p.getByRole("button", { name: /^See everyone/ }).click();
+    for (const row of ["people", "circles", "events"]) await p.getByRole("button", { name: `About ${row}` }).click();
+    await expect(p.getByText(/^One to one\./)).toBeVisible();
+  } },
+  { name: "discover-one-circle", persona: "Mei", path: "/discover", act: async (p) => {
+    await p.getByRole("button", { name: /^See everyone/ }).click();
+    await p.getByRole("button", { name: "Filipino Founders in Hong Kong" }).click();
+    await expect(p.getByText("Community: Filipino")).toBeVisible();
+  } },
+  { name: "discover-one-event", persona: "Mei", path: "/discover", act: async (p) => {
+    await p.getByRole("button", { name: /^See everyone/ }).click();
+    await p.getByRole("button", { name: "Founders' Table Open Evening" }).click();
+    await expect(p.getByText("From the events list · not from AI")).toBeVisible();
+  } },
+  { name: "discover-one-end", persona: "Mei", path: "/discover", act: async (p) => {
+    await p.getByRole("button", { name: "Not now" }).click();
+    await p.getByRole("button", { name: /^See everyone/ }).click();
+    await p.getByRole("button", { name: "Founders' Table Open Evening" }).click();
+    await p.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(p.getByRole("button", { name: "Bring back 1 you set aside" })).toBeVisible();
+  } },
+  { name: "discover-one-failed", persona: "Mei", path: "/discover?mock_fail=9&mock_fail_on=GET%20%2Fdiscover", act: async (p) => {
+    await expect(p.getByText("We couldn't load people and circles.")).toBeVisible();
+  } },
+  { name: "discover-one-events-failed", persona: "Mei", path: "/discover?mock_fail=9&mock_fail_on=GET%20%2Fevents", act: async (p) => {
+    await p.getByRole("button", { name: /^See everyone/ }).click();
+    await expect(p.getByText("We couldn't load events.")).toBeVisible();
   } },
   // Profile, with the assistant draft and fallback.
   { name: "profile", persona: "Mei", path: "/me/profile" },

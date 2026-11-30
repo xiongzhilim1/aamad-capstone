@@ -262,6 +262,36 @@ Eight deliberate faults: seven caught at once, the eighth (a second accent butto
 
 **Not specified in §11, chosen here**: "Catch-up deleted.", "Keep catch-up", the link text "Write a note", and "Your answers aren't saved anywhere." in the leave prompt. The limit message comes from the server only.
 
+## 14. Discover "One at a time" (ux.md §12, approved and built 2026-11-30)
+
+- `app/(app)/discover/one-at-a-time.tsx`: the deck (order, position, Not now in memory only), the view, the rows and the end card. `discover.tsx` keeps filters, Suggest and data for both views.
+- `components/intro-card.tsx` (the letter), `components/avatar.tsx`, `lib/letter.ts` (the sentences), `lib/avatars.ts` (the gallery). `components/card-actions.tsx` holds the actions and menus of `PersonCard` and `CircleCard`, moved out of `cards.tsx`, so the list and the letter share one rule.
+- `public/avatars/*.webp`: 15 files, 192 px, about 70 KB in all, made by `scripts/make-avatars.mjs` (crops, no metadata). The originals are ignored by git.
+- A request sent or a circle joined in one view shows in the other.
+
+| Criterion | Evidence (`tests/discover-one.spec.ts`, 375 / 768 / 1280) |
+|-----------|------|
+| UX-053 to UX-060, UX-063 | one or more tests each |
+| UX-061 | layout test, plus `a11y.spec.ts`: the existing Discover states in the new view and 6 new ones |
+| UX-062 | the existing list tests, unchanged after one press on *List*; `discover-list-*` in `a11y.spec.ts` |
+
+**Found by the tests and fixed**: withdrawing in the list and switching at once left the letter on "Requested"; the state now lives in one place.
+
+Nine deliberate faults: seven caught at once, the other two (a blocked person kept, the dialog guard removed) after their tests were tightened.
+
+**§12 not followed, or read in one of two ways**
+
+1. §12.3 "one or two plain sentences": up to four short ones, in two paragraphs, because every list field must appear.
+2. UX-060 "focus lands on the card's H2 each time": true for every move and after an action, but switching views keeps focus on the tab (§12.6 "a tab list with the existing keys").
+3. §12.3 "only when public and as labels": faith context and circle labels are chips, not sentences.
+4. UX-054 and filters: suggested people ignore the filters, as they do in the list today. Changing a filter drops the suggestions from the front, as in the list.
+5. §12.2 and UX-053 differ on the events list; it loads once with the page, so switching asks for nothing at all.
+6. "2 of 9" leaves out cards set aside; "See everyone (9)" counts them. With all set aside, *Start again* is not shown.
+7. §12.5 does not cover both kinds hidden by *Show*: the list's existing "Nothing to show with these choices" is used. With no filters and no people but some events, "No one is listed yet" shows and the events follow.
+8. Suggestions that arrive while a dialog is open do not move the card, so a half-written report is kept.
+9. Leaving Discover also closes the rows and goes back to One at a time; filters, suggestions and the place in the cards stay, as Next.js keeps the screen. Switching closes the rows too.
+10. §12.8: avatars show in the letter and the chips only. List cards, Connections and event lists keep the letter badge (UX-062, "Discover shows …").
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -334,3 +364,5 @@ Eight deliberate faults: seven caught at once, the eighth (a second accent butto
 - 2026-11-29 — persona: `frontend-eng` — actions: `*update-visual-baselines`, `sync-docs` (both operator-approved) — `connections-*` regenerated (3), rerun 33 passed; `backend.md` and `user-guide.md` updated. Spec drift open: ux.md §10.2 "you met".
 - 2026-11-30 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (catch-up log) — eslint (outside `.next-prototype/`), tsc and a live-mode `next build` passed; `test:ui` 370 passed / 11 skipped; `test:a11y` 189 passed, 0 serious or critical; `test:visual` 32 passed, **1 failed** (`connections-phone`, intended, not updated); `test:live` 16 passed. The keyboard test was tightened after those runs and rerun (3 passed). Model: claude-opus-5-5; runtime: `crewai`; no model calls.
 - 2026-11-30 — persona: `frontend-eng` — actions: `*update-visual-baselines` (3 `connections-*`), `sync-docs` (4 items) — operator-approved; `test:visual` rerun 33 passed.
+- 2026-11-30 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (PRD v1.3 slice 2, ux.md §12) — eslint (outside `.next-prototype/`), tsc and a live-mode `next build` passed; `test:ui` 469 passed / 11 skipped; `test:a11y` 228 passed (76 states × 3 widths), 0 serious or critical; `test:live` 20 passed on a scratch database, dropped, no model key; `test:visual` 24 passed, **15 failed** (9 `discover-*` list baselines changed by the new switch; 6 `discover-one*` have no baseline yet), run with `--update-snapshots=none`, none written. Model: claude-opus-5-5; runtime: `crewai`; no model calls.
+- 2026-11-30 — persona: `frontend-eng` — one test added and one tightened after the runs above, test files only (6 passed). `sync-docs`: proposal given to the operator, waiting; nothing applied.

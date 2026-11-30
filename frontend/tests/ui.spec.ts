@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { IDS, signIn } from "./helpers";
+import { IDS, openList, signIn } from "./helpers";
 
 test.describe("Discover", () => {
   test("UX-010: filter, suggest and ask to connect with the keyboard only", async ({ page }, info) => {
     test.skip(info.project.name !== "laptop", "keyboard pass is run once, at 1280");
     await signIn(page, "Mei");
+    await openList(page);
     const tabTo = async (name: RegExp | string, role: "button" | "combobox" = "button") => {
       const target = page.getByRole(role, { name }).first();
       for (let i = 0; i < 80; i++) {
@@ -30,6 +31,7 @@ test.describe("Discover", () => {
 
   test("UX-004: AI cards carry the label and reason; filter cards say so", async ({ page }) => {
     await signIn(page, "Mei");
+    await openList(page);
     await expect(page.getByText("From your filters").first()).toBeVisible();
     await page.getByRole("button", { name: /Suggest people/ }).click();
     const reasons = page.getByText("Suggested by AI · why:");
@@ -39,6 +41,7 @@ test.describe("Discover", () => {
 
   test("UX-003: filters keep working while suggestions are unavailable", async ({ page }) => {
     await signIn(page, "Mei", "/discover?mock_ai=ai_unavailable");
+    await openList(page);
     await page.getByRole("button", { name: /Suggest people/ }).click();
     await expect(page.getByText("Suggestions are unavailable right now. Filters still work.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Suggest people/ })).toBeDisabled();
@@ -60,6 +63,7 @@ test.describe("Discover", () => {
 
   test("UX-005: Private: matching fields never reach another person's card", async ({ page }) => {
     await signIn(page, "Sam");
+    await openList(page);
     const mei = page.getByRole("article", { name: "Mei" });
     await expect(mei).toBeVisible();
     // Mei keeps her challenges (cash flow, pricing) Private: matching; contact details never show.
