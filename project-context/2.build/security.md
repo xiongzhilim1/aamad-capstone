@@ -9,6 +9,8 @@ Security assessment by `@security.eng` (`*assess-security`, with `*scan-secrets`
 
 **Verdict for Deliver: go** (re-confirmed 2026-11-28). No Critical or High findings are open. `@devops.eng` can run every Deliver step. The live deploy is a go once the §3 pre-demo checklist is met. That checklist includes the operator's decisions of 2026-11-22: the Supabase Data API is turned off (SEC-004), `AI_SPEND_CAP_USD=17` (OQ-E07), and HSTS is set at the host. The Anthropic workspace spend limit is now defence in depth rather than a condition, because SEC-001 is fixed. It is recommended and still waiting for the operator's confirmation. Separately, `evals.md` §6.7 still needs its targeted eval re-run for the EV-001 to EV-003 fixes. That gate belongs to `@qa.eng`.
 
+**Assessment 2026-11-30, PRD v1.3 slice 1 and the catch-up log (branch `slice-1-journal`).** CR-018 to CR-022, CR-026 (journal) and CR-029 are **present**; CR-023 to CR-025, CR-027 and CR-028 belong to slice 4 and are not built. No Critical or High finding. **Verdict: go for merge. Promotion waits for the operator's decision on SEC-016** (the privacy wording in a demo where anyone with the code can pick any persona). Details in §6.
+
 ## Input Requirements
 
 **SAD Control Register**: `project-context/1.define/sad.md` (Control Register CR-001 to CR-017, §4, §8, §9; spec sync 2026-11-22)
@@ -121,6 +123,32 @@ Operator decisions, recorded here as accepted, not as new findings. Residual ris
 | AR-5 | **Ranking skew from injected bios is shown (CR-004 fail open)** (SAD Control Register) | qa.eng / operator | Low-stakes and reversible, and the user decides. EC-009 is report-only, baseline 0 (OQ-A08, EC-009 gate adopted OQ-E04) |
 | AR-6 | **SEC-004 handled by deploy config, not by a migration** (operator decision 2026-11-22) | Operator; `@devops.eng` executes | The app never uses the Supabase Data API, so turning it off removes the exposure for every table, not only `alembic_version`. **Residual:** if the Data API is turned back on later, `alembic_version` is exposed again. Add the RLS test or migration before any change that needs the Data API |
 
+### 6. PRD v1.3 slice 1 and the catch-up log (2026-11-30)
+
+Method: code read at the paths below; backend suite 417 passed; black-box probes through the production proxy on a scratch database, dropped afterwards; malformed-input and browser probes in the scratchpad, removed.
+
+| ID | Evidence | Status |
+|----|----------|--------|
+| CR-018 | `services/journal.py` filters on the actor in every query; `test_journal_access.py` asserts the route list. Through the proxy, the pair-mate gets 404 `not_found` for a real and an unknown note id. An `author_id` in a body is 422 | present |
+| CR-019 | `app/crypto.py`: AES-256-GCM, 12-byte random nonce, associated data `table, row, author, connection`, key id per row. Probe: a full `pg_dump` with a saved note and item holds 0 matches for the text, plain or hex, while the API reads it back. An empty `JOURNAL_KEYS` stops the app ("JOURNAL_KEYS is not set"); no key in the error | present |
+| CR-020 | `test_journal_isolation.py`, imports and reachability. The funnel reads `catch_ups` counts, which MD-016 allows; it cannot reach the journal | present |
+| CR-021 | `services/connections.py` `end`, `catch_ups.clear`; races tested both ways | present |
+| CR-022 | `JournalFile` allowlist, log row first, `no-store`, not kept; live export holds no contact details. The file is made in the browser and its address is released after 10 s | present |
+| CR-026 (journal) | `main.py`: class and trace id only. Probe: the text of a saved note and item, of one refused for an extra field and of one cut-off body appears in no backend or frontend log; the refusals did not echo it. No note text in a URL | present |
+| CR-029 | `services/catch_ups.py` filters on the actor; 17 responses to three other people equal before and after | present |
+
+Browser: no note text in `localStorage`, `sessionStorage`, cookies, IndexedDB or the Cache API; none in the document after signing out, nor after Back. No `dangerouslySetInnerHTML`; notes render as text. RLS is on for every application table (probe: 0 without). A cross-site form post (`text/plain`) is refused with 422. Malformed input: lone surrogate, blank, wrong type and 200,000 characters are 422; a NUL character is stored and read back.
+
+| ID | Severity | Finding | Recommended owner |
+|----|----------|---------|-------------------|
+| SEC-016 | **Medium — open, operator decision before promotion** | "Only you can see this in the app" is not true in the deployed demo: there is no account, so anyone with the demo code can choose the same persona and read its notes (AR-1). Data is synthetic, but a visitor who believes the sentence may type something real. Options: (a) one more line by the box in the demo, such as "This is a demo: anyone with the access code can open this persona, so use made-up text."; (b) accept it under AR-1 and rely on the banner "Demo · synthetic data"; (c) leave the box read-only in the demo. Recommended: (a). The §10.4 wording is the operator's, so it was not changed | operator, then ux.designer |
+| SEC-017 | Low — open | After a connection ends, the other person's own catch-ups stay in the database and they can no longer see or delete them (404). The remover's entries keep no date or rating. Delete them for both, or list them under Past connections | product-mgr |
+| SEC-018 | Low — open | No rate limit on journal writes or export. Rows are capped (200 notes, 50 open items, 100 catch-ups per connection), but done items are not, and each export adds a log row and decrypts everything | backend.eng |
+| SEC-019 | Info — open | The browser's own spell check or a writing extension can send typed text to its vendor. `spellcheck="false"` on the note box would stop the first at the cost of spell checking | ux.designer |
+| SEC-020 | Info — open | One key decrypts everything and there is no re-encryption command, so a leaked old key keeps exposing old rows (accepted in SAD §8) | operator |
+
+Dependencies: `cryptography` is the one new package. `pip-audit` (2026-11-30): five advisories, all on `chromadb` 1.5.9 as before (SEC-012; one more id than in November's first run), not reachable; none on `cryptography`. `npm audit --omit=dev`: 0. A pattern scan of the branch diff found no secret, and no `.env` file is tracked. `JOURNAL_KEYS` is per environment, per run in CI, and never printed.
+
 ## Sources
 
 - `project-context/1.define/sad.md`: Control Register CR-001 to CR-017, Model and Context Strategy, Production Shape, §2, §4, §5, §8, §9 (EC-001 to EC-016), OQ-A04, OQ-A08, OQ-A09.
@@ -174,3 +202,4 @@ Operator decisions, recorded here as accepted, not as new findings. Residual ris
   - Local actions: a no-database probe (`uv run python` with the backend on `PYTHONPATH`; `DATABASE_URL` and `ANTHROPIC_API_KEY` unset). `pytest tests/test_guardrails.py` ran against the conftest's isolated `peers_test` database, and the operator's `peers` database was not touched. No server, container or browser was started. The working tree also held uncommitted changes from another session (`backend/app/main.py`, `settings.py`, `.env.example`, `tests/test_api_docs.py`, frontend live tests and several docs, possibly SEC-011 related). They were not touched or assessed here. `guardrails.py`, `test_guardrails.py`, `Dockerfile`, `vercel.json` and `ci.yml` are unmodified from `HEAD`.
   - Application code, config, tests and dependencies: **not changed**. Nothing committed. No `*sync-docs` needed (artifact-only change).
   - Model calls: **0**. Spend: US$0. Prompt Trace: not applicable. Secrets: none read.
+- 2026-11-30 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 1, catch-up log) — application code not changed. Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.

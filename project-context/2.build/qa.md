@@ -12,6 +12,8 @@ QA epic by `@qa.eng` (`*qa`, with `*test-unit`, `*test-integration`, `*test-visu
 
 Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_evals`). EV-001 to EV-003 were fixed by `@backend.eng` (commit 69f97dd) and verified by the targeted eval re-run on 2026-11-22 (`evals.md` §6.8: all re-run criteria pass, no rollback criterion fired). `security.md` is required (`security.require_security_assessment`). Production `AI_SPEND_CAP_USD` will be 17 (evals.md OQ-E07, `@devops.eng`).
 
+**PRD v1.3 slice 1 and the catch-up log, 2026-11-30 (branch `slice-1-journal`): ready for merge from the QA gate.** EC-026 (journal privacy suite) passes 100%. No open defect above Low; QA-006 is Low and open. See §11. Operator judgment of the look is still owed (`ux-review.md`).
+
 ## 2. Test environment
 
 | Item | Value |
@@ -213,7 +215,10 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 | QA-003 | Low | Spec drift, not a code defect: SAD §2/§4 still say "reason ≤ 25 words"; the guardrail drops only > 35 (operator decision OQ-B01). PRD does not yet say facilitators are members (OQ-04) | — | `@system.arch`, `@product-mgr`, `@ux.designer` | **resolved 2026-11-22.** Confirmed in the working tree (uncommitted): SAD Model and Context Strategy, Production Shape and §2 `SuggestionResult` now say prompt target about 25 words, dropped over 35, never truncated (OQ-B01), and §4 records facilitators as members; PRD v1.2 §2 and OQ-04 say facilitators are members and only the admin creates circles; ux.md §6 reason length aligned (OQ-UX06 struck) and the H-011 admin line recorded. Each file carries a 2026-11-22 Audit entry |
 | QA-004 | **Serious** (WCAG 1.4.3, axe `color-contrast`) | On Discover, while Suggest is running, "Earlier results" are rendered inside `opacity-80` (`frontend/app/(app)/discover/discover.tsx` line 253), so muted card text drops to 3.91:1 and success text to 4.10:1 (needs 4.5:1). 38 nodes, all three viewports. The cards stay interactive, so this is not an inactive-component exception | Sign in as Mei → `/discover?mock_ai=slow` → Suggest people → wait 5 s → `npm run test:a11y` reports it on `discover-slow` (annotated as known) | `@frontend.eng` (suggested fix: drop the opacity, or dim with a non-contrast cue such as the existing "Earlier results" heading; then remove the `KNOWN` entry in `tests/a11y.spec.ts`; re-check visual baselines are unaffected, since no baseline covers the slow state) | **fixed 2026-11-22.** `@frontend.eng` removed the opacity; earlier results keep full contrast and a dashed frame marks them (`discover.tsx`). `KNOWN` in `tests/a11y.spec.ts` is empty. Re-verified: `npm run test:a11y` 144 passed, 0 violations on every state including `discover-slow` at all three viewports |
 
-No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
+| QA-005 | High (pre-existing) | *Block* and *Report* on every person card closed as soon as they opened. The server rules were tested; the UI path never was (G-03) | Any card → ⋮ → Block | frontend.eng | **Fixed** 2026-11-29, tested at three widths |
+| QA-006 | Low | Browser Back with unsaved note text loses it without asking; Back then Forward gives an empty box. Links, Sign out and closing the tab do ask (UX-046) | Type a note, press Back | ux.designer | Open |
+
+No open defects above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
 ## 10. Future work (non-MVP tests)
 
@@ -226,6 +231,44 @@ No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3
 - Security-oriented tests for `@security.eng`: `X-Forwarded-For` spoofing against the demo-code limit (accepted D-1 trade-off), admin self-approval (accepted risk), CSRF posture of `SameSite=Lax` cookie writes.
 - Real-user pilot gates (PRD P2): consent wording, retention and deletion, report handling (OQ-10), request expiry (OQ-06).
 - Frontend line coverage instrumentation.
+
+## 11. PRD v1.3 slice 1 and the catch-up log (2026-11-30)
+
+| Suite | Result |
+|-------|--------|
+| Backend ruff, format, mypy | clean, 54 files typed |
+| Backend pytest | **417 passed**, route coverage passed; 97% of statements; journal, crypto, catch-ups, prep, reflection and export modules 100%, `services/connections.py` 96% |
+| Migration `0005` | up, down, up on a scratch database with six kinds of old row; no drift |
+| `test:ui` | **370 passed**, 11 skipped (rail and keyboard tests run at 1280 only) |
+| `test:a11y` | **189 passed** (63 states × 3 widths), 0 serious or critical |
+| `test:visual` | **33 passed** after three operator-approved `connections-*` updates |
+| `test:live` | **19 passed** twice, production build and CSP |
+| Deliberate faults | 45 in this slice's code across backend and frontend, all caught by the end (two needed a test added or tightened) |
+
+Plain `npm run lint` fails on this machine because of the untracked `frontend/.next-prototype/`; a clean checkout passes. Suites ran on the code of `2f618f9` and `1e7aad3`; only tests, documents and baselines changed after. Not run again on the final commit: `test:ui`, `test:a11y`.
+
+| Criterion | Evidence | Result |
+|-----------|----------|--------|
+| AC-013 | `test_catch_ups.py` same-date and funnel tests | pass |
+| AC-024 | `test_journal_access.py` (every journal route, every role, pair-mate, forged); live #17 | pass |
+| AC-025 | `test_journal_isolation.py` with and without notes | pass |
+| AC-026 | `test_connection_end.py`; live #19 | pass |
+| AC-027 | `test_journal_access.py`, `test_connection_end.py`; UX-041. The AI prep part is slice 4 | pass for slice 1 |
+| AC-028 | `test_prep_reflection_export.py`; UX-043; live #17 | pass |
+| AC-043 | `test_catch_ups.py` (17 responses byte-for-byte equal); UX-050; live #18 | pass |
+| UX-033 to UX-052 | `journal.spec.ts`, `catch-ups.spec.ts` | pass |
+
+### Verification checklist
+
+| Check | Result | AC-* | Note |
+|-------|--------|------|------|
+| Correctness — unit | pass | AC-013, 024 to 028, 043 | 417 backend tests |
+| Correctness — integration / smoke | pass | AC-024, 026, 028, 043 | 19 live tests; `ux-review.md` for the UI |
+| Security — no new secrets; tools stay on the SAD allowlist | pass | – | No tool, agent or prompt changed: `backend/app/ai` and `app/crews` are identical to `main`. `evals.md` stays valid. `JOURNAL_KEYS` is the only new secret name |
+| Maintainability — change stays inside MVP and the recorded pattern | pass | – | One dependency (`cryptography`), decided in the SAD; no model call added |
+| Author explanation — what shipped and why it is safe to release | pass | – | People can keep encrypted notes and open items about a connection, log catch-ups, open a template prep card, see a reflection, export, and end a connection. Only the author's rows are ever read for them; ending deletes the remover's text in one transaction. Safe to release once backend and frontend go together and `JOURNAL_KEYS` is set first; after `0004` and `0005` the way back is a fix forward |
+
+**Not tested**: screen readers, Safari and Firefox, the phone's native date picker, 200% zoom, key rotation on a real host, 200 notes of 4,000 characters on one page.
 
 ## Sources
 
@@ -280,3 +323,4 @@ No open defects. QA-004 is fixed and re-verified. Integration defects D-1 to D-3
   - No verdict changed. AC-015, MP-003 and MP-007 stay **pass** on the re-run evidence (`evals.md` §6.8). Edits: Deliver-gate paragraph, AC-015 note, EV-001 to EV-003 open question marked fixed. Full backend suite re-run on an isolated database: 160 passed. Model spend for the re-run is recorded in `evals.md` (US$1.47). Nothing committed.
 - 2026-11-28 — persona: `qa-eng` — action: live-suite fix for the deployed demo (operator-approved 2026-11-28) — output: `frontend/tests-live/live.spec.ts`, `frontend/playwright.live.config.ts`, this line — runtime resolved: `crewai`. Cookie check now compares the domain to the `LIVE_BASE_URL` hostname and requires `Secure` on https (`HttpOnly`, `SameSite=Lax` kept). Against a non-localhost `LIVE_BASE_URL` the suite is read-only by default (11 writing or model-calling tests skipped; `LIVE_ALLOW_WRITES=1` overrides, `LIVE_READONLY=1` forces it locally); added read-only Discover-filter and Events-listing tests; the create-circle name is now `Live check circle (test, ignore) …` (no delete endpoint). Verified `LIVE_READONLY=1 LIVE_BASE_URL=http://localhost:3000 npm run test:live` against the operator stack: 5 passed, 11 skipped; no database writes (wrong-code counter is in memory). Writing tests not re-run (guards only). Model calls: 0. Nothing committed.
 - 2026-11-28 — main session — CI `live-smoke`: the register test had lost its sign-in in the read-only split (fixed, 8c9654b); then "circles: ask to join" failed once on CI after passing on the previous run (timing on a slow runner). Live config now retries once in CI and waits 10 s per expectation. Known flaky; re-check after the demo.
+- 2026-11-30 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-change`, `*log-defects` (PRD v1.3 slice 1, catch-up log). Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.

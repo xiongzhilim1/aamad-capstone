@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 /**
  * MVP journeys end to end: browser → Next.js /api rewrite → FastAPI → Postgres.
@@ -293,4 +294,137 @@ test("admin: create a circle naming Felix; Felix then sees Applicants and Settin
   await expect(visible(felix.getByText("You facilitate this circle"))).toBeVisible();
   await expect(visible(felix.getByRole("tab", { name: /Applicants/ }))).toBeVisible();
   await expect(visible(felix.getByRole("tab", { name: "Settings" }))).toBeVisible();
+});
+
+// --- PRD v1.3 slice 1: journal, catch-ups and ending a connection (Sam and Lily) ---
+
+const noteBox = (page: Page) => visible(page.getByLabel("What do you want to remember?"));
+async function openPair(page: Page, who: string, other: string) {
+  await signIn(page, who);
+  await page.goto("/connections");
+  await page.getByRole("link", { name: other, exact: true }).click();
+  await page.waitForURL(/\/connections\/[0-9a-f-]{36}/);
+  await expect(noteBox(page)).toBeVisible();
+}
+
+test("journal: write, edit, tick, prepare and export; the pair-mate reaches none of it", async ({ page, browser }) => {
+  needsWrites();
+  const urls: string[] = [];
+  page.on("request", (r) => urls.push(r.url()));
+  const noStore: string[] = [];
+  page.on("response", (r) => {
+    if (/\/(journal|notes|items|prep)(\/|$)/.test(new URL(r.url()).pathname) && r.headers()["cache-control"] !== "no-store") noStore.push(r.url());
+  });
+  await openPair(page, "Sam", "Lily");
+  await noteBox(page).fill("Live zebrafinch 中文");
+  const [saved] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/notes")),
+    page.getByRole("button", { name: "Save note" }).click(),
+  ]);
+  expect(saved.status()).toBe(201);
+  const note = await saved.json();
+  const notes = page.getByRole("region", { name: "Your notes" });
+  await expect(notes.getByRole("article").first()).toContainText("Live zebrafinch 中文");
+  await expect(notes.getByRole("heading", { level: 3 }).first()).not.toContainText("edited");
+  await notes.getByRole("button", { name: /^Edit note from/ }).first().click();
+  await notes.getByLabel(/^Your note from/).fill("Live zebrafinch, edited");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(notes.getByRole("heading", { level: 3 }).first()).toContainText("edited");
+  await page.getByLabel("Add an open item").fill("Send the live sheet");
+  await page.getByLabel("Add an open item").press("Enter");
+  await page.getByRole("checkbox", { name: "Send the live sheet" }).click();
+  await expect(page.getByRole("region", { name: "Open items", exact: true })).toContainText("Send the live sheet · Done");
+  await page.getByRole("button", { name: "Prepare for our next meet-up" }).click();
+  await expect(page.locator("#prep-card")).toContainText("Live zebrafinch, edited");
+  await page.reload();
+  await expect(notes).toContainText("Live zebrafinch, edited");
+
+  await page.goto("/connections");
+  await expect(page.getByRole("article", { name: "Lily" })).toContainText("1 note");
+  for (const format of ["Markdown", "JSON"]) {
+    await page.getByRole("button", { name: "Export my journal" }).click();
+    await page.getByLabel("I understand").check();
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Download ${format}` }).click()]);
+    const text = readFileSync((await file.path())!, "utf8");
+    expect(text).toContain("Live zebrafinch, edited");
+    expect(text).not.toContain("example.test");
+  }
+
+  const other = await browser.newContext();
+  const lily = await other.newPage();
+  await openPair(lily, "Lily", "Sam");
+  await expect(visible(lily.getByText("Nothing here yet. Two lines after you meet is plenty."))).toBeVisible();
+  const path = new URL(saved.url()).pathname;
+  const probe = (method: string, url: string) => lily.evaluate(async ([m, u]) => {
+    const r = await fetch(u, { method: m, headers: { "content-type": "application/json" }, body: m === "DELETE" ? undefined : JSON.stringify({ text: "x" }) });
+    return [r.status, (await r.json()).error?.code];
+  }, [method, url]);
+  for (const method of ["PUT", "DELETE"]) {
+    expect(await probe(method, `${path}/${note.id}`)).toEqual([404, "not_found"]);
+    expect(await probe(method, `${path}/00000000-0000-4000-8000-000000000000`)).toEqual([404, "not_found"]);
+  }
+  await other.close();
+  expect(urls.join(" ")).not.toMatch(/zebrafinch|live%20sheet/i);
+  expect(noStore).toEqual([]);
+});
+
+test("catch-ups: log, refuse the same date, delete; only the author sees them", async ({ page, browser }) => {
+  needsWrites();
+  await openPair(page, "Sam", "Lily");
+  const area = page.getByRole("region", { name: "Catch-ups" });
+  const before = await area.getByRole("listitem").count();
+  for (const day of ["2026-01-05", "2026-01-06"]) {
+    await page.getByRole("button", { name: "Log a catch-up" }).click();
+    await area.getByLabel("When did you meet?").fill(day);
+    await page.getByRole("button", { name: "Save catch-up" }).click();
+    await expect(area.getByLabel("When did you meet?")).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Log a catch-up" }).click();
+  await area.getByLabel("When did you meet?").fill("2026-01-05");
+  await page.getByRole("button", { name: "Save catch-up" }).click();
+  await expect(area).toContainText("You've already logged a catch-up on 5 January. Edit that one instead.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await area.getByRole("button", { name: /^Delete catch-up on 5 January/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete catch-up" }).click();
+  await expect(area.getByRole("listitem")).toHaveCount(before + 1);
+
+  const other = await browser.newContext();
+  const lily = await other.newPage();
+  await openPair(lily, "Lily", "Sam");
+  await expect(lily.getByRole("region", { name: "Catch-ups" })).toContainText("Nothing logged yet.");
+  await other.close();
+});
+
+test("ending a connection: the writer keeps their text, the other side keeps read-only notes", async ({ page, browser }) => {
+  needsWrites();
+  const other = await browser.newContext();
+  const lily = await other.newPage();
+  await openPair(lily, "Lily", "Sam");
+  await noteBox(lily).fill("Kept by Lily");
+  await lily.getByRole("button", { name: "Save note" }).click();
+  await expect(lily.getByRole("region", { name: "Your notes" })).toContainText("Kept by Lily");
+  await noteBox(lily).fill("Mid-sentence");
+
+  await openPair(page, "Sam", "Lily");
+  await page.getByRole("button", { name: "End this connection" }).click();
+  const dialog = page.getByRole("dialog", { name: "End your connection with Lily?" });
+  await expect(dialog).toContainText(/Your \d+ notes? and \d+ items? about Lily, done ones included, will be deleted\./);
+  await dialog.getByRole("button", { name: "End connection" }).click();
+  await page.waitForURL(/\/connections$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeFocused();
+  await expect(visible(page.getByRole("link", { name: "Lily", exact: true }))).toHaveCount(0);
+
+  await lily.getByRole("button", { name: "Save note" }).click();
+  await expect(lily.getByRole("region", { name: "Your notes" }).getByRole("alert")).toContainText("You're no longer connected with Sam");
+  await expect(noteBox(lily)).toHaveValue("Mid-sentence");
+  lily.on("dialog", (d) => d.accept().catch(() => {}));
+  await lily.goto("/connections");
+  const past = lily.getByRole("region", { name: "Past connections" });
+  await past.getByRole("button", { name: /^Show notes/ }).click();
+  await expect(past).toContainText("Kept by Lily");
+  await expect(past.getByRole("link")).toHaveCount(0);
+  await past.getByRole("button", { name: "Delete all my notes about Sam" }).click();
+  await lily.getByRole("dialog").getByRole("button", { name: "Delete all", exact: true }).click();
+  await expect(lily.getByRole("heading", { name: "Past connections" })).toHaveCount(0);
+  await other.close();
 });
