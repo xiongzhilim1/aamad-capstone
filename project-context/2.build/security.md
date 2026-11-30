@@ -11,6 +11,8 @@ Security assessment by `@security.eng` (`*assess-security`, with `*scan-secrets`
 
 **Assessment 2026-11-30, PRD v1.3 slice 1 and the catch-up log (branch `slice-1-journal`).** CR-018 to CR-022, CR-026 (journal) and CR-029 are **present**; CR-023 to CR-025, CR-027 and CR-028 belong to slice 4 and are not built. No Critical or High finding. **Verdict: go for merge and for promotion.** SEC-016 (the privacy wording in a demo where anyone with the code can pick any persona) was accepted by the operator on 2026-11-30 (AR-7). Details in §6.
 
+**Assessment 2026-12-01, PRD v1.3 slice 2 (branch `slice-2-discover`, code of `8aed670`).** CR-030 is **present**; CR-031 is **present, with a gap** (SEC-021, Low). No Critical, High or Medium finding. **Verdict: go for the pull request from the security gate.** QA holds it on QA-007, the same cause as SEC-021. Details in §7.
+
 ## Input Requirements
 
 **SAD Control Register**: `project-context/1.define/sad.md` (Control Register CR-001 to CR-017, §4, §8, §9; spec sync 2026-11-22)
@@ -150,6 +152,33 @@ Browser: no note text in `localStorage`, `sessionStorage`, cookies, IndexedDB or
 
 Dependencies: `cryptography` is the one new package. `pip-audit` (2026-11-30): four advisories (one listed twice), all on `chromadb` 1.5.9 as before (SEC-012), not reachable; none on `cryptography`. `npm audit --omit=dev`: 0. A pattern scan of the branch diff found no secret, and no `.env` file is tracked. `JOURNAL_KEYS` is per environment, per run in CI, and never printed.
 
+### 7. PRD v1.3 slice 2: Discover "One at a time" and the avatar number (2026-12-01)
+
+Method: the diff from `origin/main` (7283440) read in full; black-box probes through the production build and proxy on a scratch database, dropped afterwards; deliberate faults (`qa.md` §12).
+
+| ID | Evidence | Status |
+|----|----------|--------|
+| CR-030 | The order in `seed.py` is exactly `random.Random(20261130).sample(gallery, 13)`; the migration holds the same numbers by id. Prompt payloads for all 13 viewers are byte-identical to `main`; a stand-in call's input and its trace row have no avatar. `avatar` is in no request body; `PUT /me/profile` and `POST /session/persona` with it are 422. The database refuses 0, -1 and 100. A number outside the gallery or a missing file shows initials | present |
+| CR-031 | *Not now* through every card: full database dump, cookies, local and session storage, IndexedDB, Cache API, `window.name`, address and history length identical; no `/api` call, beacon or service worker. Forgotten on reload, on leaving and on signing out, also from another screen; the next persona in the same tab sees neither it nor the first one's cards or suggestions | present, with a gap: SEC-021 |
+
+| Area | Result |
+|------|--------|
+| Migration `0006` | Fixed literals through bound parameters, so no injection; touches 13 fixed ids only; runs in one transaction with no table rewrite. RLS stays on for every application table. The old backend works on the new schema, so "migrate first" is safe; the downgrade loses only the numbers. It imports nothing from the app and needs no `JOURNAL_KEYS` |
+| `users.avatar`, `PersonCard.avatar` | Returned wherever a person card already is, to people who may already see that card. Not on personas, session, member lists or exports. Anonymous calls to `/discover`, `/directory` and `/events` are 401 |
+| `public/avatars` | 15 files, each a single `VP8` chunk, so no EXIF, XMP or colour profile; 2.9 to 5.9 KB; same origin, `nosniff` and the CSP apply; no directory listing. The path is made from a number in a fixed set, so it cannot be steered. Originals are not in git, in any commit. All chips load their picture with the page, so a picture request does not show which card is on screen |
+| Deck and storage | Memory only. No `dangerouslySetInnerHTML`; names, summaries and reasons render as text, and all links are built from server ids |
+| Shared card actions | Compared with `main`: ask, withdraw, block, report, join and leave make the same calls with the same checks on the server. *Block* from the letter works and survives a failed reload. Client state can be stale (QA-009, QA-010); the server decides and answers 404 |
+| AI boundary | `app/ai` and `app/crews` unchanged; suggestions are re-checked when shown (CR-006), as before |
+
+| ID | Severity | Finding | Recommended owner |
+|----|----------|---------|-------------------|
+| SEC-021 | Low — open | On the production build, showing a circle, event or connected person's card prefetches its page from the frontend host, with the session cookie: host logs can hold which of these cards a session reached, and when. It does not say *Not now* (*Next* makes the same request) and reaches no database, so MN-024 holds. The list does the same for all its cards at once. Same fix as QA-007 | frontend.eng |
+| SEC-022 | Info — open | `NOTICES` does not mention the avatar illustrations. The licence is recorded in `prd.md` OQ-13 only | project-mgr |
+
+**Deferred findings, reproduced on this branch.** SEC-017 (Low) — unchanged: after Sam ends the connection, Lily's catch-up keeps its date and rating in the database, and Lily gets 404 on reading and on deleting it. SEC-018 (Low) — unchanged: 60 notes and 15 exports in a row, no limit. QA-006 (Low) — unchanged: Back drops a typed note with no question, and Forward gives an empty box. This slice touches none of that code, so none of them is worse. Still worth deciding before a pilot with real people.
+
+Dependencies: no lockfile changed. `pip-audit`: four advisories (one listed twice), all `chromadb` 1.5.9 as before (SEC-012). `npm audit --omit=dev`: 0. A pattern scan of the branch diff found no secret; only `.env.example` files are tracked.
+
 ## Sources
 
 - `project-context/1.define/sad.md`: Control Register CR-001 to CR-017, Model and Context Strategy, Production Shape, §2, §4, §5, §8, §9 (EC-001 to EC-016), OQ-A04, OQ-A08, OQ-A09.
@@ -205,3 +234,4 @@ Dependencies: `cryptography` is the one new package. `pip-audit` (2026-11-30): f
   - Model calls: **0**. Spend: US$0. Prompt Trace: not applicable. Secrets: none read.
 - 2026-11-30 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 1, catch-up log) — application code not changed. Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
 - 2026-11-30 — operator decisions recorded: SEC-016 accepted as AR-7 (wording unchanged), SEC-017 deferred.
+- 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 2; SEC-017, SEC-018 and QA-006 re-checked) — application code not changed. Run in a new session, after the QA pass in the same session. Scratch databases dropped; `peers` not migrated or reset. One incident with a mistyped process command is recorded in `qa.md` Audit. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { CircleCard, PersonCard } from "../lib/api/types";
+import { circleSentences, personSentences } from "../lib/letter";
 import { openList, signIn } from "./helpers";
 
 /** Discover "One at a time" (ux.md §12): UX-053 to UX-063, at 375, 768 and 1280. */
@@ -699,4 +701,223 @@ test("UX-063: every number in the gallery has its file, and no original is shipp
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 21, 22, 23, 24]) {
     expect(existsSync(join(__dirname, `../public/avatars/${String(n).padStart(2, "0")}.webp`)), `avatar ${n}`).toBe(true);
   }
+});
+
+// --- Added by @qa.eng, 2026-11-30 ---
+
+test("UX-055: the letter's sentences hold the fields they are given and nothing else, for every vocabulary value", () => {
+  // Read from the API contract, so a new value is covered the day it is added.
+  const schemas = JSON.parse(readFileSync(join(__dirname, "../../backend/openapi.json"), "utf8")).components.schemas;
+  const values = (name: string): string[] => schemas[name].enum;
+  const label = (v: string | null | undefined) => (v ? `${v.charAt(0).toUpperCase()}${v.slice(1)}`.replaceAll("_", " ") : "");
+  const base = { id: "x", display_name: "Robin", relationship: { status: "none" } } as unknown as PersonCard;
+  const tidy = (sentences: string[], what: string) => {
+    for (const s of sentences) {
+      expect(s, what).not.toMatch(/undefined|null|NaN|  | ,|\.\.|, ?\.|_/);
+      expect(s, what).toMatch(/^[A-Z].*\.$/);
+      expect(s, what).not.toMatch(/\b(he|she|his|her|him)\b/i);
+    }
+  };
+  for (const stage of values("Stage")) {
+    const only = personSentences({ ...base, stage } as PersonCard, label);
+    tidy(only, stage);
+    expect(only).toHaveLength(1); // nothing filled in: no empty sentence
+  }
+  const fields: [keyof PersonCard, string, boolean][] = [
+    ["looking_for", "LookingFor", true], ["interests", "Interest", true], ["challenges", "Challenge", true],
+    ["industry", "Industry", false], ["area", "Area", false], ["meeting_mode", "MeetingMode", false],
+  ];
+  for (const [field, vocabulary, list] of fields) {
+    const bare = personSentences({ ...base, stage: "new" } as PersonCard, label).join(" ");
+    for (const v of values(vocabulary)) {
+      const said = personSentences({ ...base, stage: "new", [field]: list ? [v] : v } as PersonCard, label);
+      tidy(said, `${field} ${v}`);
+      expect(said.join(" ").toLowerCase(), `${field} ${v}`).toContain(v === "either" ? "online or in person" : label(v).toLowerCase());
+      expect(said.join(" ").length).toBeGreaterThan(bare.length);
+    }
+  }
+  // What the letter must not take from the card, even when the API sends it.
+  const loud = { ...base, stage: "new", time_windows: ["weekend"], avatar: 7, faith_context: "Secret", relationship: { status: "connected" } } as PersonCard;
+  expect(personSentences(loud, label)).toEqual(["Robin is a new."]);
+  for (const policy of values("AdmissionPolicy")) {
+    for (const mode of [null, ...values("MeetingMode")]) {
+      for (const area of [null, ...values("Area")]) {
+        for (const extra of [{}, { tags: ["pricing"], member_count: 1 }, { tags: ["pricing", "sales"], member_count: 0 }]) {
+          const c = { id: "c", name: "Circle", purpose: "p", admission_policy: policy, meeting_mode: mode, area, ...extra } as CircleCard;
+          tidy(circleSentences(c, label), JSON.stringify(c));
+        }
+      }
+    }
+  }
+});
+
+test("UX-054, AC-042: the Events row has only approved events that have not ended", async ({ page }) => {
+  await open(page, "Olivia");
+  await page.evaluate(() => {
+    const db = JSON.parse(sessionStorage.getItem("pc.mock.db")!);
+    const shape = db.events.find((e: { title: string }) => e.title === "Founders' Table Open Evening");
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    ["draft", "submitted", "rejected", "cancelled"].forEach((state, i) =>
+      db.events.unshift({ ...shape, id: `00000000-0000-4000-8003-00000000010${i}`, title: `Hidden ${state}`, state }));
+    db.events.push({ ...shape, id: "00000000-0000-4000-8003-000000000110", title: "Hidden ended", starts_at: at(-4), ends_at: at(-2) });
+    db.events.push({ ...shape, id: "00000000-0000-4000-8003-000000000111", title: "On now", starts_at: at(-1), ends_at: at(1) });
+    sessionStorage.setItem("pc.mock.db", JSON.stringify(db));
+  });
+  await page.reload();
+  await settle(page);
+  const seen = await walk(page);
+  expect(seen.filter((n) => n.startsWith("Hidden"))).toEqual([]);
+  expect(seen.slice(-2)).toEqual(["On now", "Founders' Table Open Evening"]);
+});
+
+test("UX-056, CR-031: nothing in any browser store or beacon, and signing out forgets it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const sent: string[] = ((window as unknown as { sent: string[] }).sent = []);
+    navigator.sendBeacon = (url) => { sent.push(String(url)); return true; };
+  });
+  await open(page);
+  const first = (await card(page).getAttribute("aria-label"))!;
+  const device = () => page.evaluate(async () => JSON.stringify([
+    await indexedDB.databases(), await caches.keys(), (await navigator.serviceWorker?.getRegistrations())?.length ?? 0, window.name,
+    (window as unknown as { sent: string[] }).sent,
+  ]));
+  const before = await device();
+  for (let i = 0; i < 3; i++) await button(page, "Not now").click();
+  await settle(page);
+  expect(await device()).toBe(before);
+
+  // Same tab, no reload: from another screen, then back in, as the same person and as someone else.
+  for (const who of ["Mei", "Sam"]) {
+    await page.getByRole("navigation").getByRole("link", { name: "Profile" }).first().click();
+    await page.waitForURL(/profile/);
+    await page.clock.runFor(1000);
+    await page.getByRole("main").getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await page.clock.runFor(1500);
+    await page.waitForURL(/login/);
+    await expect(page.locator("article")).toHaveCount(0);
+    await page.clock.runFor(1500);
+    await page.getByRole("button", { name: `Continue as ${who}`, exact: true }).filter({ visible: true }).click();
+    await page.clock.runFor(100);
+    await page.waitForURL(/discover/);
+    await page.clock.runFor(2500);
+    const shown = page.locator("main").getByRole("article").filter({ visible: true });
+    await expect(shown).toHaveCount(1);
+    await expect(page.getByText(/^1 of \d+$/).filter({ visible: true })).toBeVisible();
+    if (who === "Mei") await expect(shown).toHaveAttribute("aria-label", first);
+    if (who === "Mei") await page.getByRole("button", { name: "Not now", exact: true }).filter({ visible: true }).click();
+    else await expect(page.getByText("· Not now")).toHaveCount(0);
+  }
+});
+
+test("UX-061: at 320 px, with a long name, summary and title, nothing scrolls sideways", async ({ page }) => {
+  test.skip(!isPhone(), "one narrow width");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, "Sam");
+  const long = "Wolfeschlegelsteinhausenbergerdorff Maximiliana";
+  await page.evaluate((name) => {
+    const db = JSON.parse(sessionStorage.getItem("pc.mock.db")!);
+    const u = Object.values<{ display_name: string; fields: { summary?: string } }>(db.users).find((x) => x.display_name === "Olivia")!;
+    u.display_name = name;
+    u.fields.summary = "x".repeat(200);
+    for (const e of db.events) e.title = "y".repeat(120);
+    sessionStorage.setItem("pc.mock.db", JSON.stringify(db));
+  }, long);
+  await page.reload();
+  await settle(page);
+  await everyone(page);
+  for (const name of [long, "y".repeat(120), "Founders' Table"]) {
+    await button(page, name).first().click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBeLessThanOrEqual(0);
+  }
+});
+
+test("§12.2: changing a filter goes back to the first card, and the choice of view is not stored", async ({ page }) => {
+  await open(page);
+  const before = await storage(page);
+  await openList(page);
+  await page.getByRole("tab", { name: "One at a time" }).click();
+  expect(await storage(page)).toBe(before);
+  await everyone(page);
+  await button(page, "Founders' Table Open Evening").click(); // no filter takes it away, so staying would be possible
+  await expect(count(page)).not.toHaveText(/^1 of /);
+  await filter(page, "Seasoned entrepreneur");
+  await settle(page);
+  await expect(button(page, "Founders' Table Open Evening")).toBeVisible();
+  await expect(count(page)).toHaveText(/^1 of /);
+});
+
+test("UX-055: blocking a suggested person takes them out of the suggestions in both views", async ({ page }) => {
+  await open(page);
+  await suggest(page);
+  const name = (await card(page).getAttribute("aria-label"))!;
+  await button(page, `More options for ${name}`).click();
+  await button(page, `Block ${name}`).click();
+  await page.getByRole("dialog", { name: `Block ${name}?` }).getByRole("button", { name: `Block ${name}` }).click();
+  await settle(page);
+  expect(await walk(page)).not.toContain(name);
+  await openList(page);
+  await expect(page.locator("#results-heading + p")).toHaveText("Suggested by AI · you decide who to contact");
+  await expect(page.getByRole("article", { name })).toHaveCount(0);
+});
+
+test("§12.3: the event card links to its page and has no action of its own", async ({ page }) => {
+  await open(page);
+  await everyone(page);
+  await button(page, "Founders' Table Open Evening").click();
+  await expect(card(page).getByRole("link", { name: "See event" })).toHaveAttribute("href", /^\/events\/[0-9a-f-]+$/);
+  await expect(card(page).getByRole("button")).toHaveCount(0);
+});
+
+// Open defects (qa.md §9). `test.fail` turns red when one is fixed: then make it a plain test.
+
+test("QA-008: a request that fails after moving on is still reported", async ({ page }) => {
+  test.fail();
+  await open(page);
+  await page.clock.pauseAt(new Date("2026-11-17T10:30:00+08:00")); // the mock's answer waits
+  await page.evaluate(() => sessionStorage.setItem("pc.mock.scenario", JSON.stringify({ ai: "ok", failWrites: 1, failOn: "POST /requests" })));
+  await card(page).getByRole("button", { name: "Ask to connect" }).click();
+  await next(page);
+  await page.clock.runFor(2000);
+  const said = page.getByText(/didn't go through|Nothing was sent/);
+  if (!(await said.count())) await button(page, "Previous").click();
+  await expect(said.first()).toBeVisible({ timeout: 2000 });
+});
+
+test("QA-009: a state the server has changed replaces the one set on this card", async ({ page }) => {
+  test.fail();
+  await open(page);
+  await everyone(page);
+  await button(page, "Felix").click();
+  await card(page).getByRole("button", { name: "Ask to connect" }).click();
+  await expect(card(page).getByText("Requested")).toBeVisible();
+  await page.evaluate(() => { // Felix accepts
+    const db = JSON.parse(sessionStorage.getItem("pc.mock.db")!);
+    const r = db.requests.at(-1);
+    r.status = "accepted";
+    db.connections.push({ ...db.connections[0], id: "00000000-0000-4000-8006-000000000099", a: r.sender, b: r.recipient, shares: [], catch_ups: [] });
+    sessionStorage.setItem("pc.mock.db", JSON.stringify(db));
+  });
+  await filter(page, "Seasoned entrepreneur"); // asks the server again
+  await settle(page);
+  await button(page, "Felix").click();
+  await expect(card(page).getByText("Connected", { exact: true })).toBeVisible({ timeout: 2000 });
+});
+
+test("QA-010: a blocked person stays out after leaving and coming back while the list cannot reload", async ({ page }) => {
+  test.fail();
+  await open(page);
+  await page.evaluate(() => sessionStorage.setItem("pc.mock.scenario", JSON.stringify({ ai: "ok", failWrites: 99, failOn: "GET /discover" })));
+  await button(page, "More options for Olivia").click();
+  await button(page, "Block Olivia").click();
+  await page.getByRole("dialog", { name: "Block Olivia?" }).getByRole("button", { name: "Block Olivia" }).click();
+  await page.clock.runFor(1500);
+  for (const [name, url] of [["Circles", /circles/], ["Discover", /discover/]] as const) {
+    await page.getByRole("navigation").getByRole("link", { name }).first().click();
+    await page.waitForURL(url);
+    await page.clock.runFor(1500);
+  }
+  const chips = page.locator("main").filter({ visible: true }).getByRole("listitem");
+  await page.getByRole("button", { name: /^See everyone/ }).filter({ visible: true }).click();
+  await expect(chips.first()).toBeVisible();
+  expect(await chips.allTextContents()).not.toContain("Olivia");
 });

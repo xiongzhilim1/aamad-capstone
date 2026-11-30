@@ -185,6 +185,25 @@ test("discover: one at a time shows the API's avatars, and moving or Not now sen
   await expect(card).toHaveAttribute("aria-label", first!);
 });
 
+// QA-007 (qa.md §9): only a production build prefetches links, so the mock suites cannot see this.
+// `test.fail` turns red when it is fixed: then make it a plain test.
+test("discover: Not now through every card makes no request at all (AC-042, read-only)", async ({ page }) => {
+  test.fail();
+  await signIn(page, "Mei");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(`${r.method()} ${new URL(r.url()).pathname}`));
+  const end = page.getByRole("heading", { name: "That's everyone for now." });
+  for (let i = 0; i < 60 && !(await end.isVisible()); i++) {
+    await page.getByRole("button", { name: "Not now", exact: true }).click();
+    await page.waitForTimeout(150); // links prefetch once they are on screen
+  }
+  await expect(end).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(requests).toEqual([]);
+});
+
 test("connections: accept a request, then share contact details", async ({ page }) => {
   needsWrites();
   await signIn(page, "Mei");
