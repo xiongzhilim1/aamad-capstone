@@ -368,7 +368,7 @@ AC-042, UX-056: **pass in all three engines**, so US-040 AC5 passes. `test:ui` (
 | `test:ui`, `test:a11y`, `test:visual` (`--update-snapshots=none`) | **504 passed**, 15 skipped; **228 passed**; **39 passed** |
 | `test:live`, production build, scratch database, no model key, `LIVE_WEBKIT=1` | **30 passed** |
 
-UX-060, UX-061 and US-040 AC6: **pass**. **Independence**: same session as the fix; the probe was written for this check and proven on the old code.
+UX-060 and UX-061: **pass**. **Independence**: same session as the fix; the probe was written for this check and proven on the old code.
 
 **Not tested**: the *Show* filter sheet and the rows under *See everyone* in this probe (UX-060's own test reaches some rows), 200% zoom, large system text, real phones. At 320 px the tab bar's labels *Discover* and *Connections* touch or overlap; seen in passing, outside this change, not logged as a defect.
 
