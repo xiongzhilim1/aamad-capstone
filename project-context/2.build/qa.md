@@ -18,6 +18,8 @@ Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_
 
 **Re-check 2026-12-01 (code of `9e1f40d`): QA-007 is fixed. Still no-go for the pull request until QA-011 is fixed or the operator accepts it.** QA-011 is Medium: in Safari's engine *Not now* can request the next card's picture, so "no request is sent" (AC-042) fails there. The first pass ran Chromium only and missed it. A cache header fixed it on a scratch copy. See §12.1.
 
+**Re-check 2026-12-01 (code of `5d83cb1`): go for the pull request.** QA-011 is fixed. QA-006 and QA-008 to QA-010 stay open (Low). After deploy, `@devops.eng` confirms the host sends the picture header (`test:live` checks it). See §12.2.
+
 ## 2. Test environment
 
 | Item | Value |
@@ -225,9 +227,9 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 | QA-008 | Low | Press *Ask to connect*, then *Next* before the answer: a failure is shown nowhere, also not after *Previous*. The list keeps its card, so it always said so. While the answer is pending, *Previous* shows an active *Ask to connect* again; a second press is harmless (the server de-duplicates) | Mock: fail `POST /requests`, ask, Next | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
 | QA-009 | Low | After an action the card keeps its own state for the rest of the visit and hides a newer one from the server. Felix accepts, Mei changes a filter (a fresh `GET /discover` says connected): the card still says *Requested*, and *Withdraw* answers "We couldn't find that." Before this slice the list took the new state | As described, both views | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
 | QA-010 | Low | A blocked person is back in the cards and rows after leaving Discover and returning, until the list reloads, or for as long as it fails to (the cards stay beside the error banner). The server still refuses every request between them | Block, leave and return with `GET /discover` slow or failing | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
-| QA-011 | **Medium** | After a full load of Discover (typed address, reload or return visit), WebKit asks the frontend host again for a person's picture when their card appears, so *Not now* and *Next* send `GET /avatars/NN.webp`. It reached the server as a conditional request, as `/avatars` is served with `max-age=0`. It names the card now shown (pictures are distinct in the seed), not *Not now*, and reaches no `/api`, so MN-024 holds. Not seen after signing in without a reload, nor in Chromium or Firefox. Same criterion as QA-007, in one engine | WebKit 2388, production build: sign in as Mei, reload, press *Not now* through every card: 6 requests, also counted at a logging proxy | frontend.eng: a `Cache-Control` with a lifetime on `/avatars/:path*` in `next.config.ts`. `max-age=86400` tried on a scratch copy: 0 requests. Check that Vercel sends it | Open; no automated test (the suites run Chromium only) |
+| QA-011 | **Medium** | After a full load of Discover (typed address, reload or return visit), WebKit asks the frontend host again for a person's picture when their card appears, so *Not now* and *Next* send `GET /avatars/NN.webp`. It reached the server as a conditional request, as `/avatars` is served with `max-age=0`. It names the card now shown (pictures are distinct in the seed), not *Not now*, and reaches no `/api`, so MN-024 holds. Not seen after signing in without a reload, nor in Chromium or Firefox. Same criterion as QA-007, in one engine | WebKit 2388, production build: sign in as Mei, reload, press *Not now* through every card: 6 requests, also counted at a logging proxy | frontend.eng: a `Cache-Control` with a lifetime on `/avatars/:path*` in `next.config.ts`. `max-age=86400` tried on a scratch copy: 0 requests. Check that Vercel sends it | **Fixed** in `5d83cb1`; re-verified 2026-12-01, §12.2 |
 
-QA-011 is the only open defect above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
+No open defects above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
 ## 10. Future work (non-MVP tests)
 
@@ -341,6 +343,19 @@ AC-042 and UX-056: **pass in Chromium and Firefox; fail in WebKit on QA-011.** O
 
 **Not tested**: real Safari and iPhones (Playwright's WebKit stands in), the deployed host's headers.
 
+### 12.2 Re-check of QA-011 (2026-12-01, code of `5d83cb1`)
+
+| Check | Result |
+|-------|--------|
+| *Not now* through every card after sign-in, a typed address, a reload (Mei, Sam, Ravi), a new tab, and a visit to the list; counted in the browser and at a logging proxy | 0 requests in Chromium, WebKit, WebKit as an iPhone, and Firefox (28 of 28) |
+| `/avatars/01.webp` on the production build | `public, max-age=86400` with all five security headers; a missing picture is a 404 that is not stored; no other path has the lifetime |
+| `test:live` with `LIVE_WEBKIT=1` | **30 passed** |
+| `tsc`, ESLint (changed files) | clean |
+
+AC-042, UX-056: **pass in all three engines**, so US-040 AC5 passes. `test:ui` (500 passed) is the builder's run on this code; `test:a11y` and `test:visual` passed on `9e1f40d` (§12.1) and nothing they see changed since.
+
+**Not tested**: real Safari and iPhones, the deployed host, a page left open past the one-day lifetime (it could ask again). CI does not run WebKit, so only the header test guards this there.
+
 ## Sources
 
 - `project-context/1.define/prd.md` (v1.2), `system-description.md` (AC-001 to AC-023, MN-*, MP-*), `user-stories/US-001` to `US-025`
@@ -398,3 +413,4 @@ AC-042 and UX-056: **pass in Chromium and Firefox; fail in WebKit on QA-011.** O
 - 2026-12-01 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-flow`, `*verify-change`, `*log-defects` (PRD v1.3 slice 2). Run in a new session as the persona; it read the builder's code and records and did not write them. Files: this one, `backend/tests/test_discover_slice2.py` (new), `frontend/tests/discover-one.spec.ts`, `frontend/tests-live/live.spec.ts`. No application code, baseline or dependency changed. Databases `peers_qa2` and `qa2_test` created and dropped; `peers` not migrated or reset (still `0004`). Servers on 3150, 3160, 3201 and 8001, all stopped. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
   - Incidents. (1) The computer slept during one run of `discover-one.spec.ts`; it was repeated twice, 130 passed each time. (2) `pkill -f "next-server" -n` was mistyped for macOS and at 00:14 also ended other processes of the operator whose command line holds "-n", Docker Desktop among them, so Postgres stopped without a clean shutdown. Docker and the same container were started again; recovery replayed nothing, and `peers` was then read in full (13 users, `0004`). Results counted above are from before or after, not across it.
 - 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-007 re-check) — this file only; no code, test or baseline changed. Run in the session of the first pass, not the builder's. Firefox and WebKit came from Playwright into the scratchpad. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers on 3201, 3202 and 8001, stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+- 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-011 re-check) — this file only. Same session as the QA-007 re-check, not the builder's. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.

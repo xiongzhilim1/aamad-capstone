@@ -15,6 +15,8 @@ Security assessment by `@security.eng` (`*assess-security`, with `*scan-secrets`
 
 **Re-check 2026-12-01 (code of `9e1f40d`).** SEC-021 is closed; SEC-023 (Low) is new. CR-031 stays **present, with a gap** (SEC-023). **Verdict: go for the pull request from the security gate**, as before; QA holds it on QA-011, the same cause as SEC-023.
 
+**Re-check 2026-12-01 (code of `5d83cb1`).** SEC-023 is closed; CR-031 is **present**. The pictures are public and the same for everyone, so a shared cache lifetime exposes nothing; no page or API response has it. **Verdict: go.** SEC-017, SEC-018, SEC-022 stay open.
+
 ## Input Requirements
 
 **SAD Control Register**: `project-context/1.define/sad.md` (Control Register CR-001 to CR-017, §4, §8, §9; spec sync 2026-11-22)
@@ -176,7 +178,7 @@ Method: the diff from `origin/main` (7283440) read in full; black-box probes thr
 |----|----------|---------|-------------------|
 | SEC-021 | Low — **closed** 2026-12-01 (`bd9aff8`): a link prefetches only after the person turns to it, as following it would also show; what follows is the original finding | On the production build, showing a circle, event or connected person's card prefetches its page from the frontend host, with the session cookie: host logs can hold which of these cards a session reached, and when. It does not say *Not now* (*Next* makes the same request) and reaches no database, so MN-024 holds. The list does the same for all its cards at once. Same fix as QA-007 | frontend.eng |
 | SEC-022 | Info — open | `NOTICES` does not mention the avatar illustrations. The licence is recorded in `prd.md` OQ-13 only | project-mgr |
-| SEC-023 | Low — open | In WebKit, after a full load of Discover, showing a person's card requests their picture again from the frontend host (same-origin), so host logs can hold which people's cards a session reached, and when. It does not say *Not now* and reaches no database, so MN-024 holds. Missed in the first pass, which ran Chromium only. Same fix as QA-011 | frontend.eng |
+| SEC-023 | Low — **closed** 2026-12-01 (`5d83cb1`, `qa.md` §12.2); the original finding: | In WebKit, after a full load of Discover, showing a person's card requests their picture again from the frontend host (same-origin), so host logs can hold which people's cards a session reached, and when. It does not say *Not now* and reaches no database, so MN-024 holds. Missed in the first pass, which ran Chromium only. Same fix as QA-011 | frontend.eng |
 
 **Deferred findings, reproduced on this branch.** SEC-017 (Low) — unchanged: after Sam ends the connection, Lily's catch-up keeps its date and rating in the database, and Lily gets 404 on reading and on deleting it. SEC-018 (Low) — unchanged: 60 notes and 15 exports in a row, no limit. QA-006 (Low) — unchanged: Back drops a typed note with no question, and Forward gives an empty box. This slice touches none of that code, so none of them is worse. Still worth deciding before a pilot with real people.
 
@@ -239,3 +241,4 @@ Dependencies: no lockfile changed. `pip-audit`: four advisories (one listed twic
 - 2026-11-30 — operator decisions recorded: SEC-016 accepted as AR-7 (wording unchanged), SEC-017 deferred.
 - 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 2; SEC-017, SEC-018 and QA-006 re-checked) — application code not changed. Run in a new session, after the QA pass in the same session. Scratch databases dropped; `peers` not migrated or reset. One incident with a mistyped process command is recorded in `qa.md` Audit. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.
 - 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*document-security` (SEC-021 re-check, change `efadb51..9e1f40d` read in full) — no dependency, secret, API or backend change; `intent-link.tsx` keeps server-built hrefs and stores nothing. Evidence in `qa.md` §12.1. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.
+- 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*document-security` (SEC-023 re-check, change `e91d598..5d83cb1` read in full). Evidence in `qa.md` §12.2. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.
