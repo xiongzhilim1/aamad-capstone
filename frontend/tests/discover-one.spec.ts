@@ -561,8 +561,14 @@ test.describe("UX-059: states", () => {
   });
 });
 
-test("UX-060: keyboard only: switch, move, set aside, bring back, ask to connect", async ({ page }) => {
+/** CI and many phones have wider letters than a Mac; "wide" finds what only they would. */
+async function wideFont(page: Page) {
+  await page.addStyleTag({ content: 'html { font-family: Verdana, "DejaVu Sans", sans-serif !important }' });
+}
+
+for (const font of ["system", "wide"]) test(`UX-060: keyboard only: switch, move, set aside, bring back, ask to connect (${font} font)`, async ({ page }) => {
   await open(page);
+  if (font === "wide") await wideFont(page);
   const tabTo = async (name: string | RegExp) => {
     const target = button(page, name);
     for (let i = 0; i < 90; i++) {
@@ -571,8 +577,10 @@ test("UX-060: keyboard only: switch, move, set aside, bring back, ask to connect
         // Never under the fixed bars on phones and tablets.
         const hidden = await target.first().evaluate((el) => {
           const b = el.getBoundingClientRect();
-          const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-          return !(top && (el.contains(top) || top.contains(el)));
+          return [b.y + 2, b.y + b.height / 2, b.bottom - 2].some((y) => {
+            const top = document.elementFromPoint(b.x + b.width / 2, y);
+            return !(top && (el.contains(top) || top.contains(el)));
+          });
         });
         expect(hidden, `${name} is covered when focused`).toBe(false);
         return;
@@ -809,7 +817,7 @@ test("UX-056, CR-031: nothing in any browser store or beacon, and signing out fo
   }
 });
 
-test("UX-061: at 320 px, with a long name, summary and title, nothing scrolls sideways", async ({ page }) => {
+for (const font of ["system", "wide"]) test(`UX-061: at 320 px, with a long name, summary and title, nothing scrolls sideways (${font} font)`, async ({ page }) => {
   test.skip(!isPhone(), "one narrow width");
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, "Sam");
@@ -824,6 +832,7 @@ test("UX-061: at 320 px, with a long name, summary and title, nothing scrolls si
   }, long);
   await page.reload();
   await settle(page);
+  if (font === "wide") await wideFont(page);
   await everyone(page);
   for (const name of [long, "y".repeat(120), "Founders' Table"]) {
     await button(page, name).first().click();

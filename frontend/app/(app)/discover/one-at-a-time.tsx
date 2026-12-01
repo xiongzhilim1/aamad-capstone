@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Info, Sparkles } from "lucide-react
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Avatar } from "@/components/avatar";
 import type { CircleHandlers, PersonHandlers } from "@/components/card-actions";
-import { CLEAR_OF_BARS, IntroCard, LETTER, type IntroEntry } from "@/components/intro-card";
+import { ACTIONS, CLEAR_OF_BARS, IntroCard, LETTER, type IntroEntry } from "@/components/intro-card";
 import { Button, cx, EmptyState, ErrorBanner, SkeletonCards } from "@/components/ui";
 import type { ApiError } from "@/lib/api/http";
 import type { CircleCard, EventCard, PersonCard, SuggestionItem } from "@/lib/api/types";
@@ -193,7 +193,7 @@ export function OneAtATime({ deck, kinds, loading, error, onRetry, events, empty
             <EndCard deck={deck} headingRef={heading} onBackToList={onBackToList} />
           )}
 
-          <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <Button variant="quiet" className={cx("-ml-2", CLEAR_OF_BARS)} onClick={deck.previous} disabled={deck.index === 0}>
               <ArrowLeft aria-hidden size={18} /> Previous
             </Button>
@@ -236,7 +236,7 @@ function EndCard({ deck, headingRef, onBackToList }: { deck: Deck; headingRef: R
   return (
     <div className={LETTER}>
       <h2 ref={headingRef} tabIndex={-1} className={cx("font-display text-h1", CLEAR_OF_BARS)}>That&apos;s everyone for now.</h2>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className={cx(ACTIONS, "flex flex-wrap gap-2")}>
         {/* With every card set aside there is nothing to start; Bring back is the way on. */}
         {deck.active.length > 0 && <Button onClick={deck.startAgain}>Start again</Button>}
         <Button variant="quiet" onClick={onBackToList}>Back to the list</Button>

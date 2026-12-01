@@ -307,6 +307,12 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 - Evidence (`tests-live/live.spec.ts`, production build): the header and three of the security headers on a picture, and no such lifetime on `/discover`. In WebKit 2388, a reload and then *Not now* through every card: 6 picture requests without the header, 0 with it (three runs). The WebKit test is opt-in (`LIVE_WEBKIT=1`; on plain http the backend needs `COOKIE_SECURE=false`), so CI skips it.
 - Limits: the deployed host's header is checked only by running `test:live` there; Playwright's WebKit stands in for Safari. A page left open for more than a day may ask again. A picture replaced under the same name can show the old one for a day, so give a new picture a new number.
 
+**QA-012 and QA-013 fixed (2026-12-01): found by CI's wider font**
+
+- UX-060: the letter's action row, title link and menu button, and the end card's buttons, now have the scroll margin that *Next* and *Not now* had (`ACTIONS`, `CLEAR_OF_BARS` in `intro-card.tsx`). List cards are unchanged.
+- UX-061: *Previous / Not now / Next* wrap. At 320 px *Next* goes to a second line, also with the Mac font, where *Not now* used to break in two; nothing changes at 375 px and up.
+- Tests: both run with the system font and a wide one (Verdana / DejaVu Sans), so a Mac sees what CI sees; "covered" now checks the control's top, middle and bottom. Both wide-font phone tests failed before the fix.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -387,3 +393,4 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 - 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-007) — `integration.md` §3.5 live test count. Spec drift: none.
 - 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-011, operator-requested) — tsc and eslint (`next.config.ts`, `tests-live`) clean; production live-mode `next build` passed; `test:live` 29 passed / 1 skipped (WebKit) twice, WebKit test passed three times on its own, on a scratch database (migrated, seeded, dropped; `peers` not touched), no model key, 0 model calls; `test:ui` 500 passed / 13 skipped (QA-008 to QA-010 still expected failures). `test:a11y` and `test:visual` not run (not asked; no markup or style changed). `sync-docs`: proposal given to the operator, waiting; nothing applied. Model: claude-opus-5-5; runtime: `crewai`.
 - 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-011) — `integration.md` §3.5 live test count. Spec drift: none.
+- 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-012, QA-013, operator-approved) — tsc and eslint clean; `test:ui` 504 passed / 15 skipped; `test:a11y` 228 passed; `test:visual` 39 passed, run with `--update-snapshots=none`; `test:live` with `LIVE_WEBKIT=1` 30 passed on a production build and a scratch database (dropped; `peers` not touched), no model key, 0 model calls. Doc sync: no updates. Model: claude-opus-5-5; runtime: `crewai`.

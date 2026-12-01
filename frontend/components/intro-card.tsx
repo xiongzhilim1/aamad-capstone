@@ -25,6 +25,8 @@ export type IntroEntry =
 type Heading = { headingRef: RefObject<HTMLHeadingElement | null> };
 /** Focus on a heading or a button stops clear of the fixed tab bar and, on phones, the Suggest bar. */
 export const CLEAR_OF_BARS = "scroll-mt-6 max-lg:scroll-mb-24 max-md:scroll-mb-44";
+/** The same for the links and buttons of a card's action row. */
+export const ACTIONS = "mt-4 [&_:is(a,button)]:scroll-mt-6 max-lg:[&_:is(a,button)]:scroll-mb-24 max-md:[&_:is(a,button)]:scroll-mb-44";
 export const LETTER = "rounded-card-lg border border-line bg-surface p-5 md:p-8";
 
 function Letter({
@@ -74,9 +76,9 @@ function PersonLetter({ entry, headingRef, ...handlers }: Of<"person"> & PersonH
       picture={<Avatar id={person.id} name={name} avatar={person.avatar} size="letter" />}
       lead={person.summary} sentences={personSentences(person, label)}
       labels={person.faith_context && <p className="mt-3.5 flex flex-wrap"><Chip tone="outline">Faith context: {person.faith_context}</Chip></p>}
-      menu={<PersonMenuButton ctl={ctl} className="-mr-2 -mt-2" />}
+      menu={<PersonMenuButton ctl={ctl} className={cx("-mr-2 -mt-2", CLEAR_OF_BARS)} />}
     >
-      <div className="mt-4 space-y-2.5"><PersonError ctl={ctl} /><PersonActions ctl={ctl} link={IntentLink} /></div>
+      <div className={cx(ACTIONS, "space-y-2.5")}><PersonError ctl={ctl} /><PersonActions ctl={ctl} link={IntentLink} /></div>
       <PersonDialogs ctl={ctl} />
     </Letter>
   );
@@ -90,12 +92,12 @@ function CircleLetter({ entry, headingRef, ...handlers }: Of<"circle"> & CircleH
   return (
     <Letter
       entryKey={entry.key} name={name} headingRef={headingRef} reason={entry.reason} citedFields={entry.citedFields}
-      title={<IntentLink href={`/circles/${circle.id}`} className="underline-offset-2 hover:underline">{name}</IntentLink>}
+      title={<IntentLink href={`/circles/${circle.id}`} className={cx("underline-offset-2 hover:underline", CLEAR_OF_BARS)}>{name}</IntentLink>}
       picture={<Avatar id={circle.id} name={name} size="letter" />}
       lead={circle.purpose} sentences={circleSentences(circle, label)}
       labels={(circle.faith_tagged || circle.community_tagged) && <div className="mt-3.5"><CircleLabels circle={circle} /></div>}
     >
-      <div className="mt-4 space-y-2.5"><CircleError ctl={ctl} /><CircleActions ctl={ctl} link={IntentLink} /></div>
+      <div className={cx(ACTIONS, "space-y-2.5")}><CircleError ctl={ctl} /><CircleActions ctl={ctl} link={IntentLink} /></div>
     </Letter>
   );
 }
@@ -118,7 +120,7 @@ function EventLetter({ entry: { key, name, event: e }, headingRef }: Of<"event">
         <FactTile tile={<Ticket size={20} />} title={formatPrice(e.price_amount, e.price_currency)} />
         <EventStatusChips event={e} />
       </div>
-      <div className="mt-4"><IntentLink link={LinkButton} href={`/events/${e.id}`}>See event</IntentLink></div>
+      <div className={ACTIONS}><IntentLink link={LinkButton} href={`/events/${e.id}`}>See event</IntentLink></div>
     </Letter>
   );
 }
