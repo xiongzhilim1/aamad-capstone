@@ -36,7 +36,11 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   partialPrefetching: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // QA-011: the default is max-age=0, so WebKit asked again for a picture when its card appeared.
+      { source: "/avatars/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
+    ];
   },
   // SAD §3/§6: the browser only calls /api/* on this origin; Next.js proxies to
   // the FastAPI backend so the session cookie stays first-party.

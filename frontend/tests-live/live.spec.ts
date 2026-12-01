@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, webkit, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /**
@@ -185,9 +185,8 @@ test("discover: one at a time shows the API's avatars, and moving or Not now sen
   await expect(card).toHaveAttribute("aria-label", first!);
 });
 
-// QA-007 (qa.md §9): only a production build prefetches links, so the mock suites cannot see this.
-test("discover: Not now through every card makes no request at all (AC-042, read-only)", async ({ page }) => {
-  await signIn(page, "Mei");
+/** Presses Not now on every card; returns each request the browser made meanwhile. */
+async function notNowThroughEveryCard(page: Page) {
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.waitForLoadState("networkidle");
   const requests: string[] = [];
@@ -199,7 +198,43 @@ test("discover: Not now through every card makes no request at all (AC-042, read
   }
   await expect(end).toBeVisible();
   await page.waitForTimeout(1000);
-  expect(requests).toEqual([]);
+  return requests;
+}
+
+// QA-007 (qa.md §9): only a production build prefetches links, so the mock suites cannot see this.
+test("discover: Not now through every card makes no request at all (AC-042, read-only)", async ({ page }) => {
+  await signIn(page, "Mei");
+  expect(await notNowThroughEveryCard(page)).toEqual([]);
+});
+
+// QA-011 (qa.md §9): without a lifetime, WebKit asks again for a picture after a full load of the page.
+test("discover: pictures are sent with a cache lifetime, and keep the security headers (read-only)", async ({ request }) => {
+  const res = await request.get("/avatars/01.webp");
+  expect(res.status()).toBe(200);
+  const headers = res.headers();
+  expect(headers["cache-control"]).toBe("public, max-age=86400");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  // Pages are not kept: only the pictures have the lifetime.
+  expect((await request.get("/discover")).headers()["cache-control"]).not.toContain("max-age=86400");
+});
+
+// Opt-in: LIVE_WEBKIT=1 after `npx playwright install webkit`. WebKit refuses a Secure cookie on
+// plain http, so a local backend needs COOKIE_SECURE=false.
+test("discover: in WebKit, a reload and then Not now through every card makes no request at all (AC-042, read-only)", async () => {
+  test.skip(process.env.LIVE_WEBKIT !== "1", "set LIVE_WEBKIT=1 to run WebKit");
+  const browser = await webkit.launch();
+  try {
+    const page = await browser.newPage({ baseURL: BASE_URL, viewport: { width: 1280, height: 800 } });
+    await signIn(page, "Mei");
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    expect(await notNowThroughEveryCard(page)).toEqual([]);
+  } finally {
+    await browser.close();
+  }
 });
 
 // The other half of QA-007: a card's link still prefetches once the person turns to it.
