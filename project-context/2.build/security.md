@@ -13,6 +13,8 @@ Security assessment by `@security.eng` (`*assess-security`, with `*scan-secrets`
 
 **Assessment 2026-12-01, PRD v1.3 slice 2 (branch `slice-2-discover`, code of `8aed670`).** CR-030 is **present**; CR-031 is **present, with a gap** (SEC-021, Low). No Critical, High or Medium finding. **Verdict: go for the pull request from the security gate.** QA holds it on QA-007, the same cause as SEC-021. Details in §7.
 
+**Re-check 2026-12-01 (code of `9e1f40d`).** SEC-021 is closed; SEC-023 (Low) is new. CR-031 stays **present, with a gap** (SEC-023). **Verdict: go for the pull request from the security gate**, as before; QA holds it on QA-011, the same cause as SEC-023.
+
 ## Input Requirements
 
 **SAD Control Register**: `project-context/1.define/sad.md` (Control Register CR-001 to CR-017, §4, §8, §9; spec sync 2026-11-22)
@@ -165,15 +167,16 @@ Method: the diff from `origin/main` (7283440) read in full; black-box probes thr
 |------|--------|
 | Migration `0006` | Fixed literals through bound parameters, so no injection; touches 13 fixed ids only; runs in one transaction with no table rewrite. RLS stays on for every application table. The old backend works on the new schema, so "migrate first" is safe; the downgrade loses only the numbers. It imports nothing from the app and needs no `JOURNAL_KEYS` |
 | `users.avatar`, `PersonCard.avatar` | Returned wherever a person card already is, to people who may already see that card. Not on personas, session, member lists or exports. Anonymous calls to `/discover`, `/directory` and `/events` are 401 |
-| `public/avatars` | 15 files, each a single `VP8` chunk, so no EXIF, XMP or colour profile; 2.9 to 5.9 KB; same origin, `nosniff` and the CSP apply; no directory listing. The path is made from a number in a fixed set, so it cannot be steered. Originals are not in git, in any commit. All chips load their picture with the page, so a picture request does not show which card is on screen |
+| `public/avatars` | 15 files, each a single `VP8` chunk, so no EXIF, XMP or colour profile; 2.9 to 5.9 KB; same origin, `nosniff` and the CSP apply; no directory listing. The path is made from a number in a fixed set, so it cannot be steered. Originals are not in git, in any commit. All chips load their picture with the page. Corrected 2026-12-01: in Chromium and Firefox a picture request does not show which card is on screen; in WebKit it can (SEC-023) |
 | Deck and storage | Memory only. No `dangerouslySetInnerHTML`; names, summaries and reasons render as text, and all links are built from server ids |
 | Shared card actions | Compared with `main`: ask, withdraw, block, report, join and leave make the same calls with the same checks on the server. *Block* from the letter works and survives a failed reload. Client state can be stale (QA-009, QA-010); the server decides and answers 404 |
 | AI boundary | `app/ai` and `app/crews` unchanged; suggestions are re-checked when shown (CR-006), as before |
 
 | ID | Severity | Finding | Recommended owner |
 |----|----------|---------|-------------------|
-| SEC-021 | Low — open | On the production build, showing a circle, event or connected person's card prefetches its page from the frontend host, with the session cookie: host logs can hold which of these cards a session reached, and when. It does not say *Not now* (*Next* makes the same request) and reaches no database, so MN-024 holds. The list does the same for all its cards at once. Same fix as QA-007 | frontend.eng |
+| SEC-021 | Low — **closed** 2026-12-01 (`bd9aff8`): a link prefetches only after the person turns to it, as following it would also show; what follows is the original finding | On the production build, showing a circle, event or connected person's card prefetches its page from the frontend host, with the session cookie: host logs can hold which of these cards a session reached, and when. It does not say *Not now* (*Next* makes the same request) and reaches no database, so MN-024 holds. The list does the same for all its cards at once. Same fix as QA-007 | frontend.eng |
 | SEC-022 | Info — open | `NOTICES` does not mention the avatar illustrations. The licence is recorded in `prd.md` OQ-13 only | project-mgr |
+| SEC-023 | Low — open | In WebKit, after a full load of Discover, showing a person's card requests their picture again from the frontend host (same-origin), so host logs can hold which people's cards a session reached, and when. It does not say *Not now* and reaches no database, so MN-024 holds. Missed in the first pass, which ran Chromium only. Same fix as QA-011 | frontend.eng |
 
 **Deferred findings, reproduced on this branch.** SEC-017 (Low) — unchanged: after Sam ends the connection, Lily's catch-up keeps its date and rating in the database, and Lily gets 404 on reading and on deleting it. SEC-018 (Low) — unchanged: 60 notes and 15 exports in a row, no limit. QA-006 (Low) — unchanged: Back drops a typed note with no question, and Forward gives an empty box. This slice touches none of that code, so none of them is worse. Still worth deciding before a pilot with real people.
 
@@ -235,3 +238,4 @@ Dependencies: no lockfile changed. `pip-audit`: four advisories (one listed twic
 - 2026-11-30 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 1, catch-up log) — application code not changed. Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
 - 2026-11-30 — operator decisions recorded: SEC-016 accepted as AR-7 (wording unchanged), SEC-017 deferred.
 - 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*scan-secrets`, `*review-deps`, `*document-security` (PRD v1.3 slice 2; SEC-017, SEC-018 and QA-006 re-checked) — application code not changed. Run in a new session, after the QA pass in the same session. Scratch databases dropped; `peers` not migrated or reset. One incident with a mistyped process command is recorded in `qa.md` Audit. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.
+- 2026-12-01 — persona: `security-eng` — actions: `*assess-security`, `*document-security` (SEC-021 re-check, change `efadb51..9e1f40d` read in full) — no dependency, secret, API or backend change; `intent-link.tsx` keeps server-built hrefs and stores nothing. Evidence in `qa.md` §12.1. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0.

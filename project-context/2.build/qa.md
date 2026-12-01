@@ -16,6 +16,8 @@ Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_
 
 **PRD v1.3 slice 2, 2026-12-01 (branch `slice-2-discover`, code of `8aed670`): no-go for the pull request until QA-007 is fixed or the operator accepts it.** Everything else passes. QA-007 is Medium: on a production build *Not now* can start link prefetches, so "no request is sent" (AC-042, UX-056) does not hold as written. The fix is small and was tried on a scratch copy. QA-008 to QA-010 are Low. See §12.
 
+**Re-check 2026-12-01 (code of `9e1f40d`): QA-007 is fixed. Still no-go for the pull request until QA-011 is fixed or the operator accepts it.** QA-011 is Medium: in Safari's engine *Not now* can request the next card's picture, so "no request is sent" (AC-042) fails there. The first pass ran Chromium only and missed it. A cache header fixed it on a scratch copy. See §12.1.
+
 ## 2. Test environment
 
 | Item | Value |
@@ -219,12 +221,13 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 
 | QA-005 | High (pre-existing) | *Block* and *Report* on every person card closed as soon as they opened. The server rules were tested; the UI path never was (G-03) | Any card → ⋮ → Block | frontend.eng | **Fixed** 2026-11-29, tested at three widths |
 | QA-006 | Low | Browser Back with unsaved note text loses it without asking; Back then Forward gives an empty box. Links, Sign out and closing the tab do ask (UX-046) | Type a note, press Back | ux.designer | Open; re-checked 2026-12-01, unchanged |
-| QA-007 | **Medium** | *Not now* (and *Next*) onto a card with a link makes the production build prefetch that link: `GET /circles/{id}?_rsc=…`, `/events/{id}`, `/connections/{id}` on the frontend host, with the session cookie. The request names the card now shown, is the same for *Next*, and never reaches `/api`, so MN-024 holds. "No request is sent" (AC-042) and the network check of UX-056 do not. Development does not prefetch, so no mock test can see it, and the live test counted `/api` calls only | Production build, Mei, press *Not now* through every card with the network log open: up to 11 requests | frontend.eng: `prefetch={false}` on the links of `intro-card.tsx` and `card-actions.tsx`. Tried on a scratch copy: 0 requests | Open. `live.spec.ts` "no request at all", `test.fail` |
+| QA-007 | **Medium** | *Not now* (and *Next*) onto a card with a link makes the production build prefetch that link: `GET /circles/{id}?_rsc=…`, `/events/{id}`, `/connections/{id}` on the frontend host, with the session cookie. The request names the card now shown, is the same for *Next*, and never reaches `/api`, so MN-024 holds. "No request is sent" (AC-042) and the network check of UX-056 do not. Development does not prefetch, so no mock test can see it, and the live test counted `/api` calls only | Production build, Mei, press *Not now* through every card with the network log open: up to 11 requests | frontend.eng: `prefetch={false}` on the links of `intro-card.tsx` and `card-actions.tsx`. Tried on a scratch copy: 0 requests | **Fixed** in `bd9aff8` (prefetch on hover, focus or touch only); re-verified 2026-12-01, §12.1 |
 | QA-008 | Low | Press *Ask to connect*, then *Next* before the answer: a failure is shown nowhere, also not after *Previous*. The list keeps its card, so it always said so. While the answer is pending, *Previous* shows an active *Ask to connect* again; a second press is harmless (the server de-duplicates) | Mock: fail `POST /requests`, ask, Next | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
 | QA-009 | Low | After an action the card keeps its own state for the rest of the visit and hides a newer one from the server. Felix accepts, Mei changes a filter (a fresh `GET /discover` says connected): the card still says *Requested*, and *Withdraw* answers "We couldn't find that." Before this slice the list took the new state | As described, both views | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
 | QA-010 | Low | A blocked person is back in the cards and rows after leaving Discover and returning, until the list reloads, or for as long as it fails to (the cards stay beside the error banner). The server still refuses every request between them | Block, leave and return with `GET /discover` slow or failing | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
+| QA-011 | **Medium** | After a full load of Discover (typed address, reload or return visit), WebKit asks the frontend host again for a person's picture when their card appears, so *Not now* and *Next* send `GET /avatars/NN.webp`. It reached the server as a conditional request, as `/avatars` is served with `max-age=0`. It names the card now shown (pictures are distinct in the seed), not *Not now*, and reaches no `/api`, so MN-024 holds. Not seen after signing in without a reload, nor in Chromium or Firefox. Same criterion as QA-007, in one engine | WebKit 2388, production build: sign in as Mei, reload, press *Not now* through every card: 6 requests, also counted at a logging proxy | frontend.eng: a `Cache-Control` with a lifetime on `/avatars/:path*` in `next.config.ts`. `max-age=86400` tried on a scratch copy: 0 requests. Check that Vercel sends it | Open; no automated test (the suites run Chromium only) |
 
-QA-007 is the only open defect above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
+QA-011 is the only open defect above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
 ## 10. Future work (non-MVP tests)
 
@@ -322,6 +325,22 @@ Plain `npm run lint` fails on this machine because of the untracked `frontend/.n
 
 **Not tested**: screen readers, Safari and Firefox, real touch devices, 200% zoom, the browser's back-forward cache after another site (it could keep *Not now* in memory), real model reasons in the letter.
 
+### 12.1 Re-check of QA-007 (2026-12-01, code of `9e1f40d`)
+
+| Check | Result |
+|-------|--------|
+| `test:live`, production build, scratch database, no model key | **28 passed** |
+| `test:ui`, `test:a11y`, `test:visual` (`--update-snapshots=none`) | **500 passed**, 13 skipped; **228 passed**; **39 passed**. `tsc` and ESLint clean. No backend file changed, so pytest was not rerun |
+| *Not now* through every card: mouse (Mei, Sam, Lily, Ravi), keyboard, touch, and mouse at phone width | 0 requests in Chromium, Firefox and WebKit (touch not in Firefox), starting from sign-in |
+| Pointer still at six heights of the card, keyboard *Not now* | no link prefetch in any engine; WebKit requests pictures: QA-011 |
+| Turn to one circle, then *Not now* through the rest; leave Discover and come back, then *Not now* | no further request |
+| Hover prefetches, and the link opens | pass in all three |
+| Deliberate faults | No touch, no focus, always prefetch, `mouseenter`, plain link in the person's actions: all caught. `IntroCard` keyed by kind: not caught and not visible, as Next.js here prefetches a route once, not once per circle |
+
+AC-042 and UX-056: **pass in Chromium and Firefox; fail in WebKit on QA-011.** One probe run met "We couldn't load the app": a `read ECONNRESET` between the proxy and uvicorn on a reload, seen once, and *Try again* is offered. It is outside this change.
+
+**Not tested**: real Safari and iPhones (Playwright's WebKit stands in), the deployed host's headers.
+
 ## Sources
 
 - `project-context/1.define/prd.md` (v1.2), `system-description.md` (AC-001 to AC-023, MN-*, MP-*), `user-stories/US-001` to `US-025`
@@ -378,3 +397,4 @@ Plain `npm run lint` fails on this machine because of the untracked `frontend/.n
 - 2026-11-30 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-change`, `*log-defects` (PRD v1.3 slice 1, catch-up log). Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
 - 2026-12-01 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-flow`, `*verify-change`, `*log-defects` (PRD v1.3 slice 2). Run in a new session as the persona; it read the builder's code and records and did not write them. Files: this one, `backend/tests/test_discover_slice2.py` (new), `frontend/tests/discover-one.spec.ts`, `frontend/tests-live/live.spec.ts`. No application code, baseline or dependency changed. Databases `peers_qa2` and `qa2_test` created and dropped; `peers` not migrated or reset (still `0004`). Servers on 3150, 3160, 3201 and 8001, all stopped. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
   - Incidents. (1) The computer slept during one run of `discover-one.spec.ts`; it was repeated twice, 130 passed each time. (2) `pkill -f "next-server" -n` was mistyped for macOS and at 00:14 also ended other processes of the operator whose command line holds "-n", Docker Desktop among them, so Postgres stopped without a clean shutdown. Docker and the same container were started again; recovery replayed nothing, and `peers` was then read in full (13 users, `0004`). Results counted above are from before or after, not across it.
+- 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-007 re-check) — this file only; no code, test or baseline changed. Run in the session of the first pass, not the builder's. Firefox and WebKit came from Playwright into the scratchpad. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers on 3201, 3202 and 8001, stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
