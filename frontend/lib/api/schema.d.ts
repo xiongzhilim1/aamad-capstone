@@ -2797,6 +2797,11 @@ export interface components {
         PersonCard: {
             area?: components["schemas"]["Area"] | null;
             /**
+             * Avatar
+             * @description Number of an illustrated avatar in the app's gallery; null shows initials. Carries no meaning: never used for matching and never sent to a model (MN-025).
+             */
+            avatar?: number | null;
+            /**
              * Challenges
              * @default []
              */

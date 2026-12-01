@@ -49,7 +49,7 @@ const HERO_MONTH = new Intl.DateTimeFormat("en-GB", { month: "short" });
 const HERO_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric" });
 
 export function Cover({
-  id, name, date, variant, muted, className,
+  id, name, date, variant, muted, className, letters = "text-lead",
 }: {
   id: string; name: string;
   /** Heroes of events show the date instead of initials. */
@@ -58,6 +58,8 @@ export function Cover({
   /** Greyscale, for cancelled events. The status chip says so in words. */
   muted?: boolean;
   className?: string;
+  /** Size of the initials on a tile. */
+  letters?: string;
 }) {
   const h = hash(id);
   const tone = TONES[h % TONES.length];
@@ -81,7 +83,7 @@ export function Cover({
         </svg>
       )}
       {variant === "tile" ? (
-        <span className="absolute inset-0 grid place-items-center text-lead">{initials(name)}</span>
+        <span className={cx("absolute inset-0 grid place-items-center", letters)}>{initials(name)}</span>
       ) : variant === "hero" && date ? (
         <span className="absolute bottom-4 left-4 md:bottom-6 lg:left-8">
           <span className="block text-title uppercase tracking-[0.12em]">{HERO_MONTH.format(new Date(date))}</span>

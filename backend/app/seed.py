@@ -128,6 +128,11 @@ PEOPLE: dict[str, tuple[str, str, bool, bool, bool, str, dict[str, Any], tuple[s
             (), False),
 }  # fmt: skip
 
+# Avatar per person, in the order above. Drawn once, unseen, from the 15-image gallery with
+# random.Random(20261130).sample(gallery, 13), so it follows no name, stage, faith or other field
+# (MN-025, OQ-13). Migration 0006 holds its own copy for databases seeded earlier.
+AVATARS = (22, 3, 10, 1, 6, 15, 5, 2, 24, 7, 8, 23, 21)
+
 
 def is_empty(db: Session) -> bool:
     return not db.scalar(select(func.count()).select_from(User))
@@ -140,20 +145,12 @@ def wipe(db: Session) -> None:
 
 def seed(db: Session) -> None:
     now = policy.now()
-    for key, (
-        name,
-        stage,
-        admin,
-        organiser,
-        listed,
-        blurb,
-        fields,
-        private,
-        faith,
-    ) in PEOPLE.items():
+    for avatar, (key, (name, stage, admin, organiser, listed, blurb, fields, private, faith)) in zip(
+        AVATARS, PEOPLE.items(), strict=True
+    ):  # fmt: skip
         uid = sid(key)
         db.add(User(id=uid, display_name=name, is_admin=admin, is_organiser=organiser,
-                    persona_blurb=blurb))  # fmt: skip
+                    persona_blurb=blurb, avatar=avatar))  # fmt: skip
         db.flush()
         db.add(Profile(user_id=uid, stage=stage, faith_matching_opt_in=faith,
                        onboarding_completed=True, contact_email=f"{key}@example.test",

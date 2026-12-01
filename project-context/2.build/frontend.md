@@ -56,7 +56,7 @@ frontend/
 ├── components/
 │   ├── ui.tsx                approved inventory: Button, Chip/FilterChip, Banner, ConsequenceSummary, StepIndicator,
 │   │                         QueueSection, Tabs, Field/inputs, Toggle, TagPicker, VisibilityToggle, Sheet, ConfirmDialog, EmptyState, Skeleton
-│   ├── cards.tsx             PersonCard, CircleCard, EventCard, ReasonLine
+│   ├── cards.tsx             PersonCard, CircleCard, EventCard, ReasonLine; actions shared with the letter are in card-actions.tsx
 │   ├── app-shell.tsx         tab bar, rail, role-tools group
 │   ├── signed-in.tsx         session gate + vocabulary loader
 │   └── profile-assistant.tsx Summarise → draft → edit → Save these / Discard, with manual fallback
@@ -262,6 +262,57 @@ Eight deliberate faults: seven caught at once, the eighth (a second accent butto
 
 **Not specified in §11, chosen here**: "Catch-up deleted.", "Keep catch-up", the link text "Write a note", and "Your answers aren't saved anywhere." in the leave prompt. The limit message comes from the server only.
 
+## 14. Discover "One at a time" (ux.md §12, approved and built 2026-11-30)
+
+- `app/(app)/discover/one-at-a-time.tsx`: the deck (order, position, Not now in memory only), the view, the rows and the end card. `discover.tsx` keeps filters, Suggest and data for both views.
+- `components/intro-card.tsx` (the letter), `components/avatar.tsx`, `lib/letter.ts` (the sentences), `lib/avatars.ts` (the gallery). `components/card-actions.tsx` holds the actions and menus of `PersonCard` and `CircleCard`, moved out of `cards.tsx`, so the list and the letter share one rule.
+- `public/avatars/*.webp`: 15 files, 192 px, about 70 KB in all, made by `scripts/make-avatars.mjs` (crops, no metadata). The originals are ignored by git.
+- A request sent or a circle joined in one view shows in the other.
+
+| Criterion | Evidence (`tests/discover-one.spec.ts`, 375 / 768 / 1280) |
+|-----------|------|
+| UX-053 to UX-060, UX-063 | one or more tests each |
+| UX-061 | layout test, plus `a11y.spec.ts`: the existing Discover states in the new view and 6 new ones |
+| UX-062 | the existing list tests, unchanged after one press on *List*; `discover-list-*` in `a11y.spec.ts` |
+
+**Found by the tests and fixed**: withdrawing in the list and switching at once left the letter on "Requested"; the state now lives in one place.
+
+Nine deliberate faults: seven caught at once, the other two (a blocked person kept, the dialog guard removed) after their tests were tightened.
+
+**§12 not followed, or read in one of two ways**
+
+1. §12.3 "one or two plain sentences": up to four short ones, in two paragraphs, because every list field must appear.
+2. UX-060 "focus lands on the card's H2 each time": true for every move and after an action, but switching views keeps focus on the tab (§12.6 "a tab list with the existing keys").
+3. §12.3 "only when public and as labels": faith context and circle labels are chips, not sentences.
+4. UX-054 and filters: suggested people ignore the filters, as they do in the list today. Changing a filter drops the suggestions from the front, as in the list.
+5. §12.2 and UX-053 differ on the events list; it loads once with the page, so switching asks for nothing at all.
+6. "2 of 9" leaves out cards set aside; "See everyone (9)" counts them. With all set aside, *Start again* is not shown.
+7. §12.5 does not cover both kinds hidden by *Show*: the list's existing "Nothing to show with these choices" is used. With no filters and no people but some events, "No one is listed yet" shows and the events follow.
+8. Suggestions that arrive while a dialog is open do not move the card, so a half-written report is kept.
+9. Leaving Discover also closes the rows and goes back to One at a time; filters, suggestions and the place in the cards stay, as Next.js keeps the screen. Switching closes the rows too.
+10. §12.8: avatars show in the letter and the chips only. List cards, Connections and event lists keep the letter badge (UX-062, "Discover shows …").
+
+**QA-007 fixed (2026-12-01): the card's links prefetch on intent only**
+
+- `components/intent-link.tsx` (`IntentLink`): `prefetch={false}` until the pointer moves over the link, it gets keyboard focus (`:focus-visible`), or it is touched; then the normal prefetch. It starts again with each card, because the card is keyed by its entry.
+- It listens to `mousemove` with a distance, not `mouseenter`: a link that appears under a still pointer can get enter and over events, and some browsers may send a `mousemove` of zero distance.
+- Used for every link of the letter: the circle's name, *Open circle*, *Open connection*, *Reply in Connections*, *See event* (through `LinkButton`). `PersonActions` and `CircleActions` take the link as an optional `link` prop; only the letter passes it, so the list cards and every other list keep the plain link and its prefetch.
+- Evidence (`tests-live/live.spec.ts`, production build): "no request at all" is a plain test; hover on a person's, circle's and event's link, keyboard focus and touch each prefetch; nothing while the pointer is still, prefetch once it moves; the list still prefetches.
+- Deliberate faults, all caught: always prefetch; never; `mouseenter`; `mouseover`; no distance check (by a dispatched zero-distance event, as Chromium sends none itself); no focus; no touch; `IntentLink` as the default in the lists; plain links in the letter's actions.
+- Limits: a prefetch on intent still names the card to the frontend host (SEC-021 narrows to cards the person turned to; `@security.eng` to re-rate). Chromium only; Safari, Firefox and real touch devices not run. A link turned to before leaving Discover may prefetch again on coming back to that same card, as Next.js keeps the screen.
+
+**QA-011 fixed (2026-12-01): pictures have a cache lifetime**
+
+- `next.config.ts`: `/avatars/:path*` is sent with `Cache-Control: public, max-age=86400` besides the five security headers. Before it was `max-age=0`, so WebKit asked again for a person's picture when their card appeared after a full load.
+- Evidence (`tests-live/live.spec.ts`, production build): the header and three of the security headers on a picture, and no such lifetime on `/discover`. In WebKit 2388, a reload and then *Not now* through every card: 6 picture requests without the header, 0 with it (three runs). The WebKit test is opt-in (`LIVE_WEBKIT=1`; on plain http the backend needs `COOKIE_SECURE=false`), so CI skips it.
+- Limits: the deployed host's header is checked only by running `test:live` there; Playwright's WebKit stands in for Safari. A page left open for more than a day may ask again. A picture replaced under the same name can show the old one for a day, so give a new picture a new number.
+
+**QA-012 and QA-013 fixed (2026-12-01): found by CI's wider font**
+
+- UX-060: the letter's action row, title link and menu button, and the end card's buttons, now have the scroll margin that *Next* and *Not now* had (`ACTIONS`, `CLEAR_OF_BARS` in `intro-card.tsx`). List cards are unchanged.
+- UX-061: *Previous / Not now / Next* wrap. At 320 px *Next* goes to a second line, also with the Mac font, where *Not now* used to break in two; nothing changes at 375 px and up.
+- Tests: both run with the system font and a wide one (Verdana / DejaVu Sans), so a Mac sees what CI sees; "covered" now checks the control's top, middle and bottom. Both wide-font phone tests failed before the fix.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -334,3 +385,12 @@ Eight deliberate faults: seven caught at once, the eighth (a second accent butto
 - 2026-11-29 — persona: `frontend-eng` — actions: `*update-visual-baselines`, `sync-docs` (both operator-approved) — `connections-*` regenerated (3), rerun 33 passed; `backend.md` and `user-guide.md` updated. Spec drift open: ux.md §10.2 "you met".
 - 2026-11-30 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (catch-up log) — eslint (outside `.next-prototype/`), tsc and a live-mode `next build` passed; `test:ui` 370 passed / 11 skipped; `test:a11y` 189 passed, 0 serious or critical; `test:visual` 32 passed, **1 failed** (`connections-phone`, intended, not updated); `test:live` 16 passed. The keyboard test was tightened after those runs and rerun (3 passed). Model: claude-opus-5-5; runtime: `crewai`; no model calls.
 - 2026-11-30 — persona: `frontend-eng` — actions: `*update-visual-baselines` (3 `connections-*`), `sync-docs` (4 items) — operator-approved; `test:visual` rerun 33 passed.
+- 2026-11-30 — persona: `frontend-eng` — action: `*develop-fe` + `*review-ui` + `*document-frontend` (PRD v1.3 slice 2, ux.md §12) — eslint (outside `.next-prototype/`), tsc and a live-mode `next build` passed; `test:ui` 469 passed / 11 skipped; `test:a11y` 228 passed (76 states × 3 widths), 0 serious or critical; `test:live` 20 passed on a scratch database, dropped, no model key; `test:visual` 24 passed, **15 failed** (9 `discover-*` list baselines changed by the new switch; 6 `discover-one*` have no baseline yet), run with `--update-snapshots=none`, none written. Model: claude-opus-5-5; runtime: `crewai`; no model calls.
+- 2026-11-30 — persona: `frontend-eng` — one test added and one tightened after the runs above, test files only (6 passed). `sync-docs`: proposal given to the operator, waiting; nothing applied.
+- 2026-11-30 — personas: `backend-eng`, `frontend-eng` — action: `sync-docs` — operator approved all six items for slice 2 (migration `0006`, test count, `card-actions.tsx`, Discover opens on One at a time). Spec drift left for `@system.arch`: `sad.md` status line and `users.avatar`.
+- 2026-11-30 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) — 9 `discover*` regenerated, 6 `discover-one*` first baselines; `test:visual` rerun 39 passed. Spec drift closed by `@system.arch`.
+- 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-007, operator-requested) — tsc and eslint (`components`, `tests-live`) clean; production live-mode `next build` passed; `test:live` 28 passed twice and read-only 14 passed / 14 skipped, on a scratch database (migrated, seeded, dropped; `peers` not touched), no model key, 0 model calls; `test:ui` 500 passed / 13 skipped (QA-008 to QA-010 still expected failures); `test:visual` 39 passed, run with `--update-snapshots=none`; `test:a11y` 227 passed and 1 failed on the first run (`host-new-event` tablet, sign-in timed out, before the page under test), rerun 228 passed. `test:ui`, `test:a11y` and `test:visual` ran before the last edit, which only lets two live tests skip in read-only mode. `sync-docs`: proposal given to the operator, waiting; nothing applied. Model: claude-opus-5-5; runtime: `crewai`.
+- 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-007) — `integration.md` §3.5 live test count. Spec drift: none.
+- 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-011, operator-requested) — tsc and eslint (`next.config.ts`, `tests-live`) clean; production live-mode `next build` passed; `test:live` 29 passed / 1 skipped (WebKit) twice, WebKit test passed three times on its own, on a scratch database (migrated, seeded, dropped; `peers` not touched), no model key, 0 model calls; `test:ui` 500 passed / 13 skipped (QA-008 to QA-010 still expected failures). `test:a11y` and `test:visual` not run (not asked; no markup or style changed). `sync-docs`: proposal given to the operator, waiting; nothing applied. Model: claude-opus-5-5; runtime: `crewai`.
+- 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-011) — `integration.md` §3.5 live test count. Spec drift: none.
+- 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-012, QA-013, operator-approved) — tsc and eslint clean; `test:ui` 504 passed / 15 skipped; `test:a11y` 228 passed; `test:visual` 39 passed, run with `--update-snapshots=none`; `test:live` with `LIVE_WEBKIT=1` 30 passed on a production build and a scratch database (dropped; `peers` not touched), no model key, 0 model calls. Doc sync: no updates. Model: claude-opus-5-5; runtime: `crewai`.

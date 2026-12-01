@@ -80,6 +80,7 @@ function personCard(db: MockDb, me: string, u: MockUser): S["PersonCard"] {
   return {
     id: u.id,
     display_name: u.display_name,
+    avatar: u.avatar,
     stage: u.stage,
     relationship: relationship(db, me, u.id),
     looking_for: show("looking_for", f.looking_for, []),

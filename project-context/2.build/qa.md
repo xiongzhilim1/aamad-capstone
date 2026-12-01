@@ -14,6 +14,14 @@ Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_
 
 **PRD v1.3 slice 1 and the catch-up log, 2026-11-30 (branch `slice-1-journal`): ready for merge from the QA gate.** EC-026 (journal privacy suite) passes 100%. No open defect above Low; QA-006 is Low and open. See §11. The operator accepted the Catch-ups section (`ux-review.md`).
 
+**PRD v1.3 slice 2, 2026-12-01 (branch `slice-2-discover`, code of `8aed670`): no-go for the pull request until QA-007 is fixed or the operator accepts it.** Everything else passes. QA-007 is Medium: on a production build *Not now* can start link prefetches, so "no request is sent" (AC-042, UX-056) does not hold as written. The fix is small and was tried on a scratch copy. QA-008 to QA-010 are Low. See §12.
+
+**Re-check 2026-12-01 (code of `9e1f40d`): QA-007 is fixed. Still no-go for the pull request until QA-011 is fixed or the operator accepts it.** QA-011 is Medium: in Safari's engine *Not now* can request the next card's picture, so "no request is sent" (AC-042) fails there. The first pass ran Chromium only and missed it. A cache header fixed it on a scratch copy. See §12.1.
+
+**Re-check 2026-12-01 (code of `5d83cb1`): go for the pull request.** QA-011 is fixed. QA-006 and QA-008 to QA-010 stay open (Low). After deploy, `@devops.eng` confirms the host sends the picture header (`test:live` checks it). See §12.2.
+
+**Re-check 2026-12-01 (code of `0a14d14`): the go above was withdrawn when CI failed on UX-060 and UX-061 (QA-012 Medium, QA-013 Low). Both are fixed; go again once CI is green.** This re-check was run by the session that built the fix, so it is not independent. See §12.3.
+
 ## 2. Test environment
 
 | Item | Value |
@@ -216,7 +224,14 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 | QA-004 | **Serious** (WCAG 1.4.3, axe `color-contrast`) | On Discover, while Suggest is running, "Earlier results" are rendered inside `opacity-80` (`frontend/app/(app)/discover/discover.tsx` line 253), so muted card text drops to 3.91:1 and success text to 4.10:1 (needs 4.5:1). 38 nodes, all three viewports. The cards stay interactive, so this is not an inactive-component exception | Sign in as Mei → `/discover?mock_ai=slow` → Suggest people → wait 5 s → `npm run test:a11y` reports it on `discover-slow` (annotated as known) | `@frontend.eng` (suggested fix: drop the opacity, or dim with a non-contrast cue such as the existing "Earlier results" heading; then remove the `KNOWN` entry in `tests/a11y.spec.ts`; re-check visual baselines are unaffected, since no baseline covers the slow state) | **fixed 2026-11-22.** `@frontend.eng` removed the opacity; earlier results keep full contrast and a dashed frame marks them (`discover.tsx`). `KNOWN` in `tests/a11y.spec.ts` is empty. Re-verified: `npm run test:a11y` 144 passed, 0 violations on every state including `discover-slow` at all three viewports |
 
 | QA-005 | High (pre-existing) | *Block* and *Report* on every person card closed as soon as they opened. The server rules were tested; the UI path never was (G-03) | Any card → ⋮ → Block | frontend.eng | **Fixed** 2026-11-29, tested at three widths |
-| QA-006 | Low | Browser Back with unsaved note text loses it without asking; Back then Forward gives an empty box. Links, Sign out and closing the tab do ask (UX-046) | Type a note, press Back | ux.designer | Open |
+| QA-006 | Low | Browser Back with unsaved note text loses it without asking; Back then Forward gives an empty box. Links, Sign out and closing the tab do ask (UX-046) | Type a note, press Back | ux.designer | Open; re-checked 2026-12-01, unchanged |
+| QA-007 | **Medium** | *Not now* (and *Next*) onto a card with a link makes the production build prefetch that link: `GET /circles/{id}?_rsc=…`, `/events/{id}`, `/connections/{id}` on the frontend host, with the session cookie. The request names the card now shown, is the same for *Next*, and never reaches `/api`, so MN-024 holds. "No request is sent" (AC-042) and the network check of UX-056 do not. Development does not prefetch, so no mock test can see it, and the live test counted `/api` calls only | Production build, Mei, press *Not now* through every card with the network log open: up to 11 requests | frontend.eng: `prefetch={false}` on the links of `intro-card.tsx` and `card-actions.tsx`. Tried on a scratch copy: 0 requests | **Fixed** in `bd9aff8` (prefetch on hover, focus or touch only); re-verified 2026-12-01, §12.1 |
+| QA-008 | Low | Press *Ask to connect*, then *Next* before the answer: a failure is shown nowhere, also not after *Previous*. The list keeps its card, so it always said so. While the answer is pending, *Previous* shows an active *Ask to connect* again; a second press is harmless (the server de-duplicates) | Mock: fail `POST /requests`, ask, Next | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
+| QA-009 | Low | After an action the card keeps its own state for the rest of the visit and hides a newer one from the server. Felix accepts, Mei changes a filter (a fresh `GET /discover` says connected): the card still says *Requested*, and *Withdraw* answers "We couldn't find that." Before this slice the list took the new state | As described, both views | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
+| QA-010 | Low | A blocked person is back in the cards and rows after leaving Discover and returning, until the list reloads, or for as long as it fails to (the cards stay beside the error banner). The server still refuses every request between them | Block, leave and return with `GET /discover` slow or failing | frontend.eng | Open. `discover-one.spec.ts`, `test.fail` |
+| QA-011 | **Medium** | After a full load of Discover (typed address, reload or return visit), WebKit asks the frontend host again for a person's picture when their card appears, so *Not now* and *Next* send `GET /avatars/NN.webp`. It reached the server as a conditional request, as `/avatars` is served with `max-age=0`. It names the card now shown (pictures are distinct in the seed), not *Not now*, and reaches no `/api`, so MN-024 holds. Not seen after signing in without a reload, nor in Chromium or Firefox. Same criterion as QA-007, in one engine | WebKit 2388, production build: sign in as Mei, reload, press *Not now* through every card: 6 requests, also counted at a logging proxy | frontend.eng: a `Cache-Control` with a lifetime on `/avatars/:path*` in `next.config.ts`. `max-age=86400` tried on a scratch copy: 0 requests. Check that Vercel sends it | **Fixed** in `5d83cb1`; re-verified 2026-12-01, §12.2 |
+| QA-012 | **Medium** | UX-060: at phone width, keyboard focus on a card's own button or link (*Ask to connect*) can stop partly under the fixed Suggest bar. *Next*, *Not now* and *Previous* keep clear (`CLEAR_OF_BARS`); the card's links and buttons and the end card's do not. Depends on text length, font and height, so the suite's one path on a Mac did not meet it; other cards do, with the Mac font too (§12.3). Missed by QA; found by CI (run 46625029530, Linux font) | Phone width with a wide font (Verdana), Discover, Tab to *Ask to connect* | frontend.eng: the same scroll margin on the card's actions, title link, menu and the end card | **Fixed** in `0a14d14`; re-verified 2026-12-01, §12.3. `discover-one.spec.ts` UX-060 (wide font) |
+| QA-013 | Low | UX-061: at 320 px with a wide font, *Previous / Not now / Next* do not wrap and *Next* runs 2 px past the edge, so the page scrolls sideways. With the Mac font nothing overflows, but *Not now* breaks onto two lines. Found by CI (same run) | 320 px, Verdana, Discover | frontend.eng: let the row wrap | **Fixed** in `0a14d14`; re-verified 2026-12-01, §12.3. `discover-one.spec.ts` UX-061 (wide font) |
 
 No open defects above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
@@ -269,6 +284,93 @@ Plain `npm run lint` fails on this machine because of the untracked `frontend/.n
 | Author explanation — what shipped and why it is safe to release | pass | – | People can keep encrypted notes and open items about a connection, log catch-ups, open a template prep card, see a reflection, export, and end a connection. Only the author's rows are ever read for them; ending deletes the remover's text in one transaction. Safe to release once backend and frontend go together and `JOURNAL_KEYS` is set first; after `0004` and `0005` the way back is a fix forward |
 
 **Not tested**: screen readers, Safari and Firefox, the phone's native date picker, 200% zoom, key rotation on a real host, 200 notes of 4,000 characters on one page.
+
+## 12. PRD v1.3 slice 2: Discover "One at a time" and the avatar number (2026-12-01)
+
+| Suite | Result |
+|-------|--------|
+| Backend ruff, format, mypy | clean, 54 files typed |
+| Backend pytest | **432 passed** (425 before the 7 added here), route coverage passed, 97% of statements |
+| Migration `0006` | A database migrated and seeded with the code of `main` at `0005`, then upgraded: 13 of 13 demo people set, constraint present, no drift; down and up again. The old backend seeds and runs on the new schema |
+| `tsc`, ESLint | clean (the untracked `.next-prototype/` left out) |
+| `test:ui` | **500 passed**, 13 skipped (472 and 11 before) |
+| `test:a11y` | **228 passed** (76 states × 3 widths), 0 serious or critical |
+| `test:visual` | **39 passed**; no baseline written |
+| `test:live` | **21 passed** twice (20 before), production build and CSP, no model key; the 21st is QA-007, expected to fail |
+
+`test:a11y` and `test:visual` ran on `8aed670`; only tests and documents changed after.
+
+| Criterion | Own evidence, beyond the builder's tests | Result |
+|-----------|------|--------|
+| US-040 AC1, UX-053 | Switching leaves every store and the address unchanged (added) | pass |
+| AC2, UX-054 | 4 order faults, all caught | pass |
+| AC3, UX-058 | Fault on `aria-controls` caught | pass |
+| AC4, AC-042 (events) | `GET /events?when=upcoming` had no test for ended, draft, queued, refused or cancelled events, or for order; added for a member, an organiser and the admin, plus the cards | pass |
+| AC5, AC-042, MN-024, UX-056 | *Not now* through all cards on the production stack: a full database dump, cookies, local and session storage, IndexedDB, Cache API, `window.name` and the address are identical before and after; no `/api` call; a reload, leaving, and signing out from another screen forget it | **fail on one point: QA-007** |
+| AC6, UX-057, UX-059 | – | pass; QA-008 and QA-010 are Low |
+| AC7, UX-055 (AC-001, AC-005) | Every vocabulary value through the letter's sentences (added); blocking a suggested person (added); rows on the live stack hold no blocked, unlisted or admin person | pass; QA-010 Low |
+| UX-060 | Focus and announcement faults caught | pass, with deviation 2 |
+| UX-061 | Also 320 px with a 47-character name, 200-character summary and 120-character title (added) | pass |
+| UX-062 | Diff of `cards.tsx` read against `main`: same markup and rules; actions and dialogs moved unchanged | pass |
+| UX-063, US-034 AC3, AC4, MN-025 | The draw reproduces from `random.Random(20261130)`; `avatar` is declared on `PersonCard` only, in no request body; no upload route; the trace row and crew input have none; 0, -1 and 100 refused by the database (added) | pass |
+
+**Deliberate faults.** Backend 10: the builder's tests caught 7; the constraint, the order of events and ended events needed the tests added here. Frontend 28: 3 cannot be seen on the dev server; 5 got past the builder's tests and are now caught (`window.name`, filter back to the first card, stored view, blocked suggested person, *See event*); 1 is still missed (the initials cover's pattern taken from the name instead of the id, which §9's own tests cover for events and circles).
+
+**§12 deviations (`frontend.md` §14): all ten accepted.** 1, 3 and 10 follow from UX-055, §12.3 and UX-062. 2: §12.6 asks for the existing tab keys, so focus stays on the tab; UX-060's "each time" should read "each move". 5 is stricter than the spec. 4 is the list's behaviour today, but the filters still look on beside a suggested person they exclude; the line says "Suggested by AI". 6, 7 and 8 are sound. 9 is for the operator to know: the place in the cards survives leaving, *Not now* does not. **Not declared:** after a failed reload the cards stay under the banner, where §12.5 says the banner takes their place (part of QA-010).
+
+**Evals: none needed.** `app/ai`, `app/crews`, `backend/evals` and the dependencies have no difference from `main`, and the prompt payloads for all 13 viewers are byte-identical on both (48,814 characters, same hash). `evals.md` stays valid. Model calls: 0.
+
+### Verification checklist
+
+| Check | Result | Note |
+|-------|--------|------|
+| Correctness — unit, integration | pass, except QA-007 | UI look: `ux-review.md`, accepted by the operator |
+| Security | see `security.md` §7 | No new secret, tool, agent or dependency |
+| Maintainability | pass | One set of card actions for both views |
+| Author explanation | pass | Discover opens on one card at a time. Order and sentences are fixed rules in the browser; *Not now* is memory only; avatars are numbers with no meaning. Safe to release once QA-007 is settled; migration first |
+
+**Not tested**: screen readers, Safari and Firefox, real touch devices, 200% zoom, the browser's back-forward cache after another site (it could keep *Not now* in memory), real model reasons in the letter.
+
+### 12.1 Re-check of QA-007 (2026-12-01, code of `9e1f40d`)
+
+| Check | Result |
+|-------|--------|
+| `test:live`, production build, scratch database, no model key | **28 passed** |
+| `test:ui`, `test:a11y`, `test:visual` (`--update-snapshots=none`) | **500 passed**, 13 skipped; **228 passed**; **39 passed**. `tsc` and ESLint clean. No backend file changed, so pytest was not rerun |
+| *Not now* through every card: mouse (Mei, Sam, Lily, Ravi), keyboard, touch, and mouse at phone width | 0 requests in Chromium, Firefox and WebKit (touch not in Firefox), starting from sign-in |
+| Pointer still at six heights of the card, keyboard *Not now* | no link prefetch in any engine; WebKit requests pictures: QA-011 |
+| Turn to one circle, then *Not now* through the rest; leave Discover and come back, then *Not now* | no further request |
+| Hover prefetches, and the link opens | pass in all three |
+| Deliberate faults | No touch, no focus, always prefetch, `mouseenter`, plain link in the person's actions: all caught. `IntroCard` keyed by kind: not caught and not visible, as Next.js here prefetches a route once, not once per circle |
+
+AC-042 and UX-056: **pass in Chromium and Firefox; fail in WebKit on QA-011.** One probe run met "We couldn't load the app": a `read ECONNRESET` between the proxy and uvicorn on a reload, seen once, and *Try again* is offered. It is outside this change.
+
+**Not tested**: real Safari and iPhones (Playwright's WebKit stands in), the deployed host's headers.
+
+### 12.2 Re-check of QA-011 (2026-12-01, code of `5d83cb1`)
+
+| Check | Result |
+|-------|--------|
+| *Not now* through every card after sign-in, a typed address, a reload (Mei, Sam, Ravi), a new tab, and a visit to the list; counted in the browser and at a logging proxy | 0 requests in Chromium, WebKit, WebKit as an iPhone, and Firefox (28 of 28) |
+| `/avatars/01.webp` on the production build | `public, max-age=86400` with all five security headers; a missing picture is a 404 that is not stored; no other path has the lifetime |
+| `test:live` with `LIVE_WEBKIT=1` | **30 passed** |
+| `tsc`, ESLint (changed files) | clean |
+
+AC-042, UX-056: **pass in all three engines**, so US-040 AC5 passes. `test:ui` (500 passed) is the builder's run on this code; `test:a11y` and `test:visual` passed on `9e1f40d` (§12.1) and nothing they see changed since.
+
+**Not tested**: real Safari and iPhones, the deployed host, a page left open past the one-day lifetime (it could ask again). CI does not run WebKit, so only the header test guards this there.
+
+### 12.3 QA-012 and QA-013: log and re-check (2026-12-01, code of `0a14d14`)
+
+| Check | Result |
+|-------|--------|
+| Every Discover card and the end card, Tab and Shift+Tab over each control, plus sideways overflow: 320, 375 and 768 px, system font and Verdana, Chromium (Mei, Sam), WebKit and Firefox (Mei); mock API | old code: covered controls or overflow in all three engines (50 cases). Fixed code: **0** in 294 card views and 2,666 focus checks |
+| `test:ui`, `test:a11y`, `test:visual` (`--update-snapshots=none`) | **504 passed**, 15 skipped; **228 passed**; **39 passed** |
+| `test:live`, production build, scratch database, no model key, `LIVE_WEBKIT=1` | **30 passed** |
+
+UX-060 and UX-061: **pass**. **Independence**: same session as the fix; the probe was written for this check and proven on the old code.
+
+**Not tested**: the *Show* filter sheet and the rows under *See everyone* in this probe (UX-060's own test reaches some rows), 200% zoom, large system text, real phones. At 320 px the tab bar's labels *Discover* and *Connections* touch or overlap; seen in passing, outside this change, not logged as a defect.
 
 ## Sources
 
@@ -324,3 +426,8 @@ Plain `npm run lint` fails on this machine because of the untracked `frontend/.n
 - 2026-11-28 — persona: `qa-eng` — action: live-suite fix for the deployed demo (operator-approved 2026-11-28) — output: `frontend/tests-live/live.spec.ts`, `frontend/playwright.live.config.ts`, this line — runtime resolved: `crewai`. Cookie check now compares the domain to the `LIVE_BASE_URL` hostname and requires `Secure` on https (`HttpOnly`, `SameSite=Lax` kept). Against a non-localhost `LIVE_BASE_URL` the suite is read-only by default (11 writing or model-calling tests skipped; `LIVE_ALLOW_WRITES=1` overrides, `LIVE_READONLY=1` forces it locally); added read-only Discover-filter and Events-listing tests; the create-circle name is now `Live check circle (test, ignore) …` (no delete endpoint). Verified `LIVE_READONLY=1 LIVE_BASE_URL=http://localhost:3000 npm run test:live` against the operator stack: 5 passed, 11 skipped; no database writes (wrong-code counter is in memory). Writing tests not re-run (guards only). Model calls: 0. Nothing committed.
 - 2026-11-28 — main session — CI `live-smoke`: the register test had lost its sign-in in the read-only split (fixed, 8c9654b); then "circles: ask to join" failed once on CI after passing on the previous run (timing on a slow runner). Live config now retries once in CI and waits 10 s per expectation. Known flaky; re-check after the demo.
 - 2026-11-30 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-change`, `*log-defects` (PRD v1.3 slice 1, catch-up log). Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
+- 2026-12-01 — persona: `qa-eng` — actions: `*qa`, `*test-unit`, `*test-integration`, `*test-visual`, `*verify-flow`, `*verify-change`, `*log-defects` (PRD v1.3 slice 2). Run in a new session as the persona; it read the builder's code and records and did not write them. Files: this one, `backend/tests/test_discover_slice2.py` (new), `frontend/tests/discover-one.spec.ts`, `frontend/tests-live/live.spec.ts`. No application code, baseline or dependency changed. Databases `peers_qa2` and `qa2_test` created and dropped; `peers` not migrated or reset (still `0004`). Servers on 3150, 3160, 3201 and 8001, all stopped. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+  - Incidents. (1) The computer slept during one run of `discover-one.spec.ts`; it was repeated twice, 130 passed each time. (2) `pkill -f "next-server" -n` was mistyped for macOS and at 00:14 also ended other processes of the operator whose command line holds "-n", Docker Desktop among them, so Postgres stopped without a clean shutdown. Docker and the same container were started again; recovery replayed nothing, and `peers` was then read in full (13 users, `0004`). Results counted above are from before or after, not across it.
+- 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-007 re-check) — this file only; no code, test or baseline changed. Run in the session of the first pass, not the builder's. Firefox and WebKit came from Playwright into the scratchpad. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers on 3201, 3202 and 8001, stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+- 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-011 re-check) — this file only. Same session as the QA-007 re-check, not the builder's. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+- 2026-12-01 — persona: `qa-eng` — actions: `*log-defects`, `*verify-change` (QA-012, QA-013) — this file only. Run in the builder's session, so not independent. Scratch database created and dropped; `peers` untouched. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.

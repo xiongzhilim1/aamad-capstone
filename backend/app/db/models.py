@@ -52,7 +52,10 @@ class User(Base):
     is_organiser: Mapped[bool] = mapped_column(Boolean, default=False)
     persona_blurb: Mapped[str] = mapped_column(String(200), default="")
     synthetic: Mapped[bool] = mapped_column(Boolean, default=True)  # MN-008
+    # Illustrated avatar number; null shows initials. Carries no meaning and feeds nothing (MN-025).
+    avatar: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _now()
+    __table_args__ = (CheckConstraint("avatar between 1 and 99", name="avatar_valid"),)
 
 
 class Profile(Base):

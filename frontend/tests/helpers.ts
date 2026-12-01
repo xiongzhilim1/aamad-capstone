@@ -13,6 +13,11 @@ export async function signIn(page: Page, persona: string, path?: string) {
   await page.locator("main").first().waitFor();
 }
 
+/** Discover opens on One at a time (ux.md §12.2); the list's own tests switch to it first (UX-062). */
+export async function openList(page: Page) {
+  await page.getByRole("tab", { name: "List" }).click();
+}
+
 export const IDS = {
   coffee: "00000000-0000-4000-8003-000000000001",
   pricing: "00000000-0000-4000-8003-000000000002",

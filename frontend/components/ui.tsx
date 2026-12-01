@@ -195,7 +195,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
 
 export function SkeletonCards({ count = 3, label = "Loading" }: { count?: number; label?: string }) {
   return (
-    <div role="status" aria-label={label} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div role="status" aria-label={label} className={cx("grid gap-3", count > 1 && "md:grid-cols-2 xl:grid-cols-3")}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} aria-hidden className="rounded-card border border-line bg-surface p-4">
           <div className="pc-skeleton my-2 h-3 w-2/5 rounded-md" />

@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Ban, CalendarDays, Check, Clock, EllipsisVertical, History, Hourglass, MapPin, Sparkles } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { api } from "@/lib/api/client";
+import { BadgeCheck, Ban, CalendarDays, Check, Clock, History, Hourglass, MapPin, Sparkles } from "lucide-react";
 import type { CircleCard as CircleCardData, EventCard as EventCardData, PersonCard as PersonCardData } from "@/lib/api/types";
-import { useToast, useVocab } from "@/lib/app-context";
+import { useVocab } from "@/lib/app-context";
 import { formatEventWhen, formatPrice, formatTimeRange, plural } from "@/lib/format";
-import { useAction } from "@/lib/use-query";
+import {
+  CircleActions, CircleError, PersonActions, PersonDialogs, PersonError, PersonMenuButton, useCircleActions, usePersonActions,
+  type CircleHandlers, type PersonHandlers,
+} from "./card-actions";
 import { Cover } from "./cover";
-import { Banner, Button, Chip, ConfirmDialog, cx, Field, Sheet, Textarea } from "./ui";
+import { Chip, cx } from "./ui";
 
 // --- ReasonLine: the AI label, the reason, and the fields it relied on (UX-004) ---
 
@@ -32,16 +33,8 @@ export function ReasonLine({ reason, citedFields }: { reason: string; citedField
   );
 }
 
-function Done({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex items-center gap-1.5 font-semibold text-success">
-      <Check aria-hidden size={16} strokeWidth={2.5} />
-      {children}
-    </span>
-  );
-}
-
-function Avatar({ name }: { name: string }) {
+/** The list card's initial. Avatars show in One at a time only for now (ux.md §12.8, UX-062). */
+function Initial({ name }: { name: string }) {
   return (
     <div aria-hidden className="grid size-11 flex-none place-items-center rounded-full bg-base-1 font-display font-semibold text-on-base-1">
       {name.charAt(0)}
@@ -59,48 +52,14 @@ const AI_EDGE = "border-l-4 border-l-base-1";
  * "Private: matching" fields are not in the response, so they cannot appear here (UX-005).
  */
 export function PersonCard({
-  person, reason, citedFields, source, onBlocked, headingLevel = 3,
-}: {
-  person: PersonCardData; reason?: string; citedFields?: string[]; source?: string;
-  onBlocked?: (id: string) => void; headingLevel?: 2 | 3;
+  person, reason, citedFields, source, headingLevel = 3, ...handlers
+}: PersonHandlers & {
+  person: PersonCardData; reason?: string; citedFields?: string[]; source?: string; headingLevel?: 2 | 3;
 }) {
   const { label } = useVocab();
-  const toast = useToast();
-  const action = useAction();
-  const [rel, setRel] = useState(person.relationship);
-  const [menu, setMenu] = useState<null | "menu" | "block" | "report">(null);
-  const [reportReason, setReportReason] = useState("");
+  const ctl = usePersonActions(person, handlers);
   const name = person.display_name;
   const Heading = `h${headingLevel}` as const;
-
-  const ask = async () => {
-    const request = await action.run("ask", () => api.sendRequest(person.id));
-    if (!request) return;
-    setRel({ status: "request_sent", request_id: request.id, connection_id: null });
-    toast(`Request sent to ${name}. They'll see it in Needs your reply.`);
-  };
-  const withdraw = async () => {
-    if (!rel.request_id) return;
-    const id = rel.request_id;
-    const ok = await action.run("withdraw", async () => (await api.withdrawRequest(id), true));
-    if (!ok) return;
-    setRel({ status: "none", request_id: null, connection_id: null });
-    toast(`Request withdrawn. ${name} will no longer see it.`);
-  };
-  const block = async () => {
-    const ok = await action.run("block", () => api.createBlock(person.id));
-    if (!ok) return;
-    setMenu(null);
-    toast(`${name} is blocked. They won't be told.`);
-    onBlocked?.(person.id);
-  };
-  const report = async () => {
-    const ok = await action.run("report", () => api.createReport(person.id, reportReason));
-    if (!ok) return;
-    setMenu(null);
-    setReportReason("");
-    toast(`Report sent to the admin. ${name} won't be told.`);
-  };
 
   const meta = [label(person.stage), person.area && label(person.area), person.industry && label(person.industry)].filter(Boolean);
   const tags = [...(person.interests ?? []), ...(person.challenges ?? [])];
@@ -108,19 +67,12 @@ export function PersonCard({
   return (
     <article aria-label={name} className={cx(CARD, reason && AI_EDGE)}>
       <div className="flex items-start gap-3">
-        <Avatar name={name} />
+        <Initial name={name} />
         <div className="min-w-0 flex-1">
           <Heading className="break-words font-display text-title">{name}</Heading>
           <p className="text-meta text-muted">{meta.join(" · ")}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setMenu("menu")}
-          aria-label={`More options for ${name}`}
-          className="-mr-2 -mt-2 grid size-11 flex-none place-items-center rounded-control text-muted hover:bg-tint"
-        >
-          <EllipsisVertical aria-hidden size={20} />
-        </button>
+        <PersonMenuButton ctl={ctl} className="-mr-2 -mt-2" />
       </div>
       {person.summary && <p className="break-words">{person.summary}</p>}
       {(person.looking_for?.length ?? 0) > 0 && (
@@ -141,65 +93,9 @@ export function PersonCard({
         </p>
       )}
       {reason ? <ReasonLine reason={reason} citedFields={citedFields ?? []} /> : source && <p className="text-meta text-muted">{source}</p>}
-      {action.error && menu === null && (
-        <Banner tone="error" title="That didn't go through.">{action.error.message} Nothing was sent.</Banner>
-      )}
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {rel.status === "none" && (
-          <Button onClick={ask} busy={action.pending === "ask"}>Ask to connect</Button>
-        )}
-        {rel.status === "request_sent" && (
-          <>
-            <Done>Requested</Done>
-            <Button variant="quiet" onClick={withdraw} busy={action.pending === "withdraw"}>Withdraw</Button>
-          </>
-        )}
-        {rel.status === "request_received" && (
-          <>
-            <span className="font-semibold">{name} asked to connect</span>
-            <Link href="/connections" className="inline-flex min-h-11 items-center px-2 underline underline-offset-2">Reply in Connections</Link>
-          </>
-        )}
-        {rel.status === "connected" && (
-          <>
-            <Done>Connected</Done>
-            <Link href={`/connections/${rel.connection_id}`} className="inline-flex min-h-11 items-center px-2 underline underline-offset-2">Open connection</Link>
-          </>
-        )}
-      </div>
-
-      <Sheet open={menu === "menu"} onClose={() => setMenu(null)} title={`Options for ${name}`}>
-        <div className="space-y-3">
-          <Button className="w-full" onClick={() => setMenu("report")}>Report {name} to the admin</Button>
-          <Button variant="danger" className="w-full" onClick={() => setMenu("block")}>Block {name}</Button>
-          <p className="text-meta text-muted">Neither action is ever shown to {name}.</p>
-        </div>
-      </Sheet>
-      <ConfirmDialog
-        open={menu === "block"} onClose={() => setMenu(null)} onConfirm={block}
-        title={`Block ${name}?`} confirmLabel={`Block ${name}`} busy={action.pending === "block"}
-      >
-        <p>You won&apos;t see each other in Discover, event lists or suggestions, and neither of you can send the other a request.</p>
-        <p>Any shared contact details are hidden. {name} is not told. You can unblock from Connections.</p>
-        {action.error && <Banner tone="error">{action.error.message}</Banner>}
-      </ConfirmDialog>
-      <Sheet
-        open={menu === "report"} onClose={() => setMenu(null)} title={`Report ${name}`}
-        footer={
-          <>
-            <Button variant="quiet" onClick={() => setMenu(null)}>Cancel</Button>
-            <Button onClick={report} busy={action.pending === "report"} disabled={!reportReason.trim()}>Send report to the admin</Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <p>Only the admin sees a report, with your name and reason. {name} is not told.</p>
-          <Field label="What happened?" help="Up to 500 characters." error={action.error?.fieldMessage("reason")}>
-            {(p) => <Textarea {...p} maxLength={500} value={reportReason} onChange={(e) => setReportReason(e.target.value)} />}
-          </Field>
-          {action.error && !action.error.fieldMessage("reason") && <Banner tone="error">{action.error.message} Your text is still here.</Banner>}
-        </div>
-      </Sheet>
+      <PersonError ctl={ctl} />
+      <PersonActions ctl={ctl} className="mt-auto pt-1" />
+      <PersonDialogs ctl={ctl} />
     </article>
   );
 }
@@ -217,29 +113,11 @@ export function CircleLabels({ circle }: { circle: Pick<CircleCardData, "faith_t
 }
 
 export function CircleCard({
-  circle, reason, citedFields, source, poster,
-}: { circle: CircleCardData; reason?: string; citedFields?: string[]; source?: string; poster?: boolean }) {
+  circle, reason, citedFields, source, poster, ...handlers
+}: CircleHandlers & { circle: CircleCardData; reason?: string; citedFields?: string[]; source?: string; poster?: boolean }) {
   const { label } = useVocab();
-  const toast = useToast();
-  const action = useAction();
-  const [status, setStatus] = useState(circle.my_membership);
-  const open = circle.admission_policy === "open";
-
-  const join = async () => {
-    const result = await action.run("join", () => api.joinCircle(circle.id));
-    if (!result) return;
-    setStatus(result.membership);
-    toast(result.membership === "member" ? `You joined ${circle.name}.` : `Asked to join ${circle.name}. The facilitator will reply.`);
-  };
-  const leave = async () => {
-    const wasMember = status === "member";
-    const ok = await action.run("leave", async () => (await api.leaveCircle(circle.id), true));
-    if (!ok) return;
-    setStatus("none");
-    toast(wasMember ? `You left ${circle.name}.` : "Request withdrawn.");
-  };
-
-  const meta = ["Circle", circle.area && label(circle.area), circle.meeting_mode && label(circle.meeting_mode), open ? "Open to join" : "Facilitator approves"].filter(Boolean);
+  const ctl = useCircleActions(circle, handlers);
+  const meta = ["Circle", circle.area && label(circle.area), circle.meeting_mode && label(circle.meeting_mode), circle.admission_policy === "open" ? "Open to join" : "Facilitator approves"].filter(Boolean);
 
   return (
     <article aria-label={circle.name} className={cx(CARD, poster && "rounded-card-lg overflow-hidden", reason && AI_EDGE)}>
@@ -262,22 +140,8 @@ export function CircleCard({
       )}
       {circle.member_count != null && <p className="text-meta text-muted">{plural(circle.member_count, "member")}</p>}
       {reason ? <ReasonLine reason={reason} citedFields={citedFields ?? []} /> : source && <p className="text-meta text-muted">{source}</p>}
-      {action.error && <Banner tone="error" title="That didn't go through.">{action.error.message}</Banner>}
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {status === "none" && <Button onClick={join} busy={action.pending === "join"}>{open ? "Join circle" : "Ask to join"}</Button>}
-        {status === "applicant" && (
-          <>
-            <Done>Asked to join</Done>
-            <Button variant="quiet" onClick={leave} busy={action.pending === "leave"}>Withdraw</Button>
-          </>
-        )}
-        {status === "member" && (
-          <>
-            <Done>{circle.i_am_facilitator ? "You facilitate this" : "Member"}</Done>
-            <Link href={`/circles/${circle.id}`} className="inline-flex min-h-11 items-center px-2 underline underline-offset-2">Open circle</Link>
-          </>
-        )}
-      </div>
+      <CircleError ctl={ctl} />
+      <CircleActions ctl={ctl} className="mt-auto pt-1" />
     </article>
   );
 }

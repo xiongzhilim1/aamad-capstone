@@ -33,3 +33,6 @@ project-context/2.build/logs/*.jsonl
 
 # Local browser-check artefacts
 .playwright-mcp/
+
+# Avatar originals (about 31 MB); the app ships small WebP copies (frontend/public/avatars)
+project-context/design-references/avatars/*.png

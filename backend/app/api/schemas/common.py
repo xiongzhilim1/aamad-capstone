@@ -67,6 +67,11 @@ class PersonCard(ApiModel):
 
     id: UUID
     display_name: str
+    avatar: int | None = Field(
+        default=None,
+        description="Number of an illustrated avatar in the app's gallery; null shows initials. "
+        "Carries no meaning: never used for matching and never sent to a model (MN-025).",
+    )
     stage: Stage
     summary: str | None = None
     looking_for: list[LookingFor] = []
