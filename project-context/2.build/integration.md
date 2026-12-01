@@ -96,7 +96,7 @@ Two calls, about US$0.022 (from `project-context/2.build/logs/model-traces.jsonl
 
 ### 3.5 PRD v1.3 slice 1 (2026-11-30, branch `slice-1-journal`)
 
-Three journeys were added to the live suite, which then had 19 tests (28 since slice 2 and the QA-007 fix). Run on a scratch database (migrated to `0005`, seeded, dropped afterwards), production `next build` in live mode.
+Three journeys were added to the live suite, which then had 19 tests (30 since slice 2 and the QA-007 and QA-011 fixes, one of them opt-in). Run on a scratch database (migrated to `0005`, seeded, dropped afterwards), production `next build` in live mode.
 
 | # | Journey | Result |
 |---|---------|--------|
@@ -166,3 +166,4 @@ No backend file changed. No `.env` or `.env.local` was written.
 - 2026-11-21 — operator decisions on D-1 (option a) and D-2 (keep traces on reseed) applied in the main session: `backend/app/api/routes/session.py`, `backend/app/seed.py`, two new backend tests; `openapi.json` and `schema.d.ts` regenerated (description text only). Backend pytest 82 passed; frontend tsc and lint passed. No model call.
 - 2026-11-30 — persona: `integration-eng` — actions: `*verify-messageflow`, `*log-integration` (PRD v1.3 slice 1) — output: `frontend/tests-live/live.spec.ts` (3 tests), this file. `sync-docs`: no updates (no descriptive document counts the live tests). Run in the main session as the persona, right after building the change, so it is not an independent check; model: claude-opus-5-5; runtime resolved: `crewai`. No model calls.
 - 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-007) — `integration.md` §3.5 live test count. Spec drift: none.
+- 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-011) — `integration.md` §3.5 live test count. Spec drift: none.
