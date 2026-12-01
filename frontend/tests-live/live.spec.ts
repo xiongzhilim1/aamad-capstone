@@ -186,9 +186,7 @@ test("discover: one at a time shows the API's avatars, and moving or Not now sen
 });
 
 // QA-007 (qa.md §9): only a production build prefetches links, so the mock suites cannot see this.
-// `test.fail` turns red when it is fixed: then make it a plain test.
 test("discover: Not now through every card makes no request at all (AC-042, read-only)", async ({ page }) => {
-  test.fail();
   await signIn(page, "Mei");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.waitForLoadState("networkidle");
@@ -202,6 +200,111 @@ test("discover: Not now through every card makes no request at all (AC-042, read
   await expect(end).toBeVisible();
   await page.waitForTimeout(1000);
   expect(requests).toEqual([]);
+});
+
+// The other half of QA-007: a card's link still prefetches once the person turns to it.
+
+/** Signed in on Discover's first card with the page at rest; `got` fills with every later request's path. */
+async function quietDiscover(page: Page, persona: string) {
+  await signIn(page, persona);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  const got: string[] = [];
+  page.on("request", (r) => got.push(new URL(r.url()).pathname));
+  return got;
+}
+/** Moves with the keyboard, so the pointer stays where it is. */
+const press = (page: Page, button: "Next" | "Previous") => page.getByRole("button", { name: button, exact: true }).press("Enter");
+/** Moves on until the card has this link; null when no card has it. */
+async function toLink(page: Page, href: RegExp) {
+  const end = page.getByRole("heading", { name: "That's everyone for now." });
+  for (let i = 0; i < 60 && !(await end.isVisible()); i++) {
+    for (const a of await page.getByRole("article").getByRole("link").all())
+      if (href.test((await a.getAttribute("href")) ?? "")) return a;
+    await press(page, "Next");
+  }
+  return null;
+}
+async function toCircle(page: Page) {
+  const link = (await toLink(page, /^\/circles\/[0-9a-f-]{36}$/))!;
+  expect(link, "a circle's card").toBeTruthy();
+  return { link: page.getByRole("article").locator("h2").getByRole("link"), path: (await link.getAttribute("href"))! };
+}
+/** Long enough for a prefetch that should not happen. */
+const settle = (page: Page) => page.waitForTimeout(700);
+
+for (const [kind, persona, href] of [
+  ["person", "Sam", /^\/connections\/[0-9a-f-]{36}$/],
+  ["circle", "Mei", /^\/circles\/[0-9a-f-]{36}$/],
+  ["event", "Mei", /^\/events\/[0-9a-f-]{36}$/],
+] as const) {
+  test(`discover: moving the pointer over a ${kind} card's link prefetches it (read-only)`, async ({ page }) => {
+    const got = await quietDiscover(page, persona);
+    const link = await toLink(page, href);
+    test.skip(!link && !WRITES, "the target's data has no such card");
+    expect(link, `a ${kind} card with a link`).toBeTruthy();
+    const path = (await link!.getAttribute("href"))!;
+    await settle(page);
+    expect(got).toEqual([]);
+    await link!.hover();
+    await expect.poll(() => got).toContain(path);
+    expect(new URL(page.url()).pathname).toBe("/discover");
+  });
+}
+
+test("discover: keyboard focus on a card's link prefetches it (read-only)", async ({ page }) => {
+  const got = await quietDiscover(page, "Mei");
+  const { link, path } = await toCircle(page);
+  await settle(page);
+  expect(got).toEqual([]);
+  await page.keyboard.press("Tab"); // from the card's heading
+  await expect(link).toBeFocused();
+  await expect.poll(() => got).toContain(path);
+});
+
+test("discover: touching a card's link prefetches it (read-only)", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true });
+  const page = await context.newPage();
+  const got = await quietDiscover(page, "Mei");
+  const { link, path } = await toCircle(page);
+  await settle(page);
+  expect(got).toEqual([]);
+  // A finger put down and taken away again, so nothing is opened.
+  const box = (await link.boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 10, y: box.y + 10 }] });
+  await expect.poll(() => got).toContain(path);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  expect(new URL(page.url()).pathname).toBe("/discover");
+  await context.close();
+});
+
+test("discover: a card that appears under a still pointer prefetches nothing until the pointer moves (read-only)", async ({ page }) => {
+  const got = await quietDiscover(page, "Mei");
+  const { link, path } = await toCircle(page);
+  const box = (await link.boundingBox())!;
+  const [x, y] = [box.x + 10, box.y + box.height / 2];
+  await press(page, "Previous");
+  await expect(link).toHaveCount(0); // a person's card: no link in its heading
+  await page.mouse.move(x, y);
+  await press(page, "Next");
+  await expect.poll(() => link.evaluate((a) => a.matches(":hover"))).toBe(true);
+  await link.dispatchEvent("mousemove"); // no distance: what some browsers send after a layout change
+  await settle(page);
+  expect(got).toEqual([]);
+  await page.mouse.move(x + 3, y);
+  await expect.poll(() => got).toContain(path);
+});
+
+test("discover: the list's card links still prefetch when they come on screen (read-only)", async ({ page }) => {
+  const got = await quietDiscover(page, "Sam");
+  await openList(page);
+  const link = page.getByRole("link", { name: "Open connection" });
+  await expect(page.getByRole("article").first()).toBeVisible();
+  test.skip((await link.count()) === 0 && !WRITES, "the target's data has no connected person");
+  await expect(link).toHaveCount(1);
+  await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
+  await expect.poll(() => got).toContain(await link.getAttribute("href"));
 });
 
 test("connections: accept a request, then share contact details", async ({ page }) => {

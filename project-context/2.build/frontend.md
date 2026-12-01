@@ -292,6 +292,15 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 9. Leaving Discover also closes the rows and goes back to One at a time; filters, suggestions and the place in the cards stay, as Next.js keeps the screen. Switching closes the rows too.
 10. §12.8: avatars show in the letter and the chips only. List cards, Connections and event lists keep the letter badge (UX-062, "Discover shows …").
 
+**QA-007 fixed (2026-12-01): the card's links prefetch on intent only**
+
+- `components/intent-link.tsx` (`IntentLink`): `prefetch={false}` until the pointer moves over the link, it gets keyboard focus (`:focus-visible`), or it is touched; then the normal prefetch. It starts again with each card, because the card is keyed by its entry.
+- It listens to `mousemove` with a distance, not `mouseenter`: a link that appears under a still pointer can get enter and over events, and some browsers may send a `mousemove` of zero distance.
+- Used for every link of the letter: the circle's name, *Open circle*, *Open connection*, *Reply in Connections*, *See event* (through `LinkButton`). `PersonActions` and `CircleActions` take the link as an optional `link` prop; only the letter passes it, so the list cards and every other list keep the plain link and its prefetch.
+- Evidence (`tests-live/live.spec.ts`, production build): "no request at all" is a plain test; hover on a person's, circle's and event's link, keyboard focus and touch each prefetch; nothing while the pointer is still, prefetch once it moves; the list still prefetches.
+- Deliberate faults, all caught: always prefetch; never; `mouseenter`; `mouseover`; no distance check (by a dispatched zero-distance event, as Chromium sends none itself); no focus; no touch; `IntentLink` as the default in the lists; plain links in the letter's actions.
+- Limits: a prefetch on intent still names the card to the frontend host (SEC-021 narrows to cards the person turned to; `@security.eng` to re-rate). Chromium only; Safari, Firefox and real touch devices not run. A link turned to before leaving Discover may prefetch again on coming back to that same card, as Next.js keeps the screen.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -368,3 +377,4 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 - 2026-11-30 — persona: `frontend-eng` — one test added and one tightened after the runs above, test files only (6 passed). `sync-docs`: proposal given to the operator, waiting; nothing applied.
 - 2026-11-30 — personas: `backend-eng`, `frontend-eng` — action: `sync-docs` — operator approved all six items for slice 2 (migration `0006`, test count, `card-actions.tsx`, Discover opens on One at a time). Spec drift left for `@system.arch`: `sad.md` status line and `users.avatar`.
 - 2026-11-30 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) — 9 `discover*` regenerated, 6 `discover-one*` first baselines; `test:visual` rerun 39 passed. Spec drift closed by `@system.arch`.
+- 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-007, operator-requested) — tsc and eslint (`components`, `tests-live`) clean; production live-mode `next build` passed; `test:live` 28 passed twice and read-only 14 passed / 14 skipped, on a scratch database (migrated, seeded, dropped; `peers` not touched), no model key, 0 model calls; `test:ui` 500 passed / 13 skipped (QA-008 to QA-010 still expected failures); `test:visual` 39 passed, run with `--update-snapshots=none`; `test:a11y` 227 passed and 1 failed on the first run (`host-new-event` tablet, sign-in timed out, before the page under test), rerun 228 passed. `test:ui`, `test:a11y` and `test:visual` ran before the last edit, which only lets two live tests skip in read-only mode. `sync-docs`: proposal given to the operator, waiting; nothing applied. Model: claude-opus-5-5; runtime: `crewai`.

@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarDays, MapPin, Ticket } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { CircleCard, EventCard, PersonCard } from "@/lib/api/types";
 import { useVocab } from "@/lib/app-context";
@@ -15,6 +14,7 @@ import {
   type CircleHandlers, type PersonHandlers,
 } from "./card-actions";
 import { CircleLabels, EventStatusChips, ReasonLine } from "./cards";
+import { IntentLink } from "./intent-link";
 import { Chip, cx, FactTile, LinkButton } from "./ui";
 
 export type IntroEntry =
@@ -76,7 +76,7 @@ function PersonLetter({ entry, headingRef, ...handlers }: Of<"person"> & PersonH
       labels={person.faith_context && <p className="mt-3.5 flex flex-wrap"><Chip tone="outline">Faith context: {person.faith_context}</Chip></p>}
       menu={<PersonMenuButton ctl={ctl} className="-mr-2 -mt-2" />}
     >
-      <div className="mt-4 space-y-2.5"><PersonError ctl={ctl} /><PersonActions ctl={ctl} /></div>
+      <div className="mt-4 space-y-2.5"><PersonError ctl={ctl} /><PersonActions ctl={ctl} link={IntentLink} /></div>
       <PersonDialogs ctl={ctl} />
     </Letter>
   );
@@ -90,12 +90,12 @@ function CircleLetter({ entry, headingRef, ...handlers }: Of<"circle"> & CircleH
   return (
     <Letter
       entryKey={entry.key} name={name} headingRef={headingRef} reason={entry.reason} citedFields={entry.citedFields}
-      title={<Link href={`/circles/${circle.id}`} className="underline-offset-2 hover:underline">{name}</Link>}
+      title={<IntentLink href={`/circles/${circle.id}`} className="underline-offset-2 hover:underline">{name}</IntentLink>}
       picture={<Avatar id={circle.id} name={name} size="letter" />}
       lead={circle.purpose} sentences={circleSentences(circle, label)}
       labels={(circle.faith_tagged || circle.community_tagged) && <div className="mt-3.5"><CircleLabels circle={circle} /></div>}
     >
-      <div className="mt-4 space-y-2.5"><CircleError ctl={ctl} /><CircleActions ctl={ctl} /></div>
+      <div className="mt-4 space-y-2.5"><CircleError ctl={ctl} /><CircleActions ctl={ctl} link={IntentLink} /></div>
     </Letter>
   );
 }
@@ -118,7 +118,7 @@ function EventLetter({ entry: { key, name, event: e }, headingRef }: Of<"event">
         <FactTile tile={<Ticket size={20} />} title={formatPrice(e.price_amount, e.price_currency)} />
         <EventStatusChips event={e} />
       </div>
-      <div className="mt-4"><LinkButton href={`/events/${e.id}`}>See event</LinkButton></div>
+      <div className="mt-4"><IntentLink link={LinkButton} href={`/events/${e.id}`}>See event</IntentLink></div>
     </Letter>
   );
 }

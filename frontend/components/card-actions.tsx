@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import type { CircleCard, PersonCard } from "@/lib/api/types";
 import { useToast } from "@/lib/app-context";
 import { useAction } from "@/lib/use-query";
+import type { LinkLike } from "./intent-link";
 import { Banner, Button, ConfirmDialog, cx, Field, Sheet, Textarea } from "./ui";
 
 /** Actions and menus shared by the list cards and the letter (ux.md §12.7), so one rule changes in both. */
@@ -20,6 +21,8 @@ function Done({ children }: { children: ReactNode }) {
   );
 }
 const ROW = "flex flex-wrap items-center gap-2";
+/** Discover's card passes IntentLink; the lists keep the plain link. */
+type ActionsProps = { className?: string; link?: LinkLike };
 const LINK = "inline-flex min-h-11 items-center px-2 underline underline-offset-2";
 
 // --- people ---
@@ -94,7 +97,7 @@ export function PersonError({ ctl: { action, menu } }: PersonCtl) {
   return <Banner tone="error" title="That didn't go through.">{action.error.message} Nothing was sent.</Banner>;
 }
 
-export function PersonActions({ ctl: { name, rel, action, ask, withdraw }, className }: PersonCtl & { className?: string }) {
+export function PersonActions({ ctl: { name, rel, action, ask, withdraw }, className, link: ActionLink = Link }: PersonCtl & ActionsProps) {
   return (
     <div className={cx(ROW, className)}>
       {rel.status === "none" && (
@@ -109,13 +112,13 @@ export function PersonActions({ ctl: { name, rel, action, ask, withdraw }, class
       {rel.status === "request_received" && (
         <>
           <span className="font-semibold">{name} asked to connect</span>
-          <Link href="/connections" className={LINK}>Reply in Connections</Link>
+          <ActionLink href="/connections" className={LINK}>Reply in Connections</ActionLink>
         </>
       )}
       {rel.status === "connected" && (
         <>
           <Done>Connected</Done>
-          <Link href={`/connections/${rel.connection_id}`} className={LINK}>Open connection</Link>
+          <ActionLink href={`/connections/${rel.connection_id}`} className={LINK}>Open connection</ActionLink>
         </>
       )}
     </div>
@@ -200,7 +203,7 @@ export function CircleError({ ctl: { action } }: CircleCtl) {
   return <Banner tone="error" title="That didn't go through.">{action.error.message}</Banner>;
 }
 
-export function CircleActions({ ctl: { circle, status, action, join, leave }, className }: CircleCtl & { className?: string }) {
+export function CircleActions({ ctl: { circle, status, action, join, leave }, className, link: ActionLink = Link }: CircleCtl & ActionsProps) {
   return (
     <div className={cx(ROW, className)}>
       {status === "none" && (
@@ -215,7 +218,7 @@ export function CircleActions({ ctl: { circle, status, action, join, leave }, cl
       {status === "member" && (
         <>
           <Done>{circle.i_am_facilitator ? "You facilitate this" : "Member"}</Done>
-          <Link href={`/circles/${circle.id}`} className={LINK}>Open circle</Link>
+          <ActionLink href={`/circles/${circle.id}`} className={LINK}>Open circle</ActionLink>
         </>
       )}
     </div>
