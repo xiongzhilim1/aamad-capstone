@@ -546,6 +546,34 @@ The operator asked to use the generated avatars in the demo. Slice 3 (US-034) ow
 | UX-062 | The list view is unchanged: its existing tests pass once they switch to it | – |
 | UX-063 | An avatar shows only for someone who has one, otherwise the generated cover with initials; its alt text is empty beside the name; it is never read from a name, stage, faith or any other field | US-034 AC4 |
 
+### 13. Discover filters in one compact row (revision 2026-12-02)
+
+Operator, 2026-12-02: the filter area is too big at every width; chosen direction "one compact row". On tablets the filter box is about 450 px tall and pushes the card below the first screen; on laptops it is a full-height side panel beside the card.
+
+#### 13.1 The row
+
+- One bar under the One at a time / List switch, above Suggest, at full content width, in both views. It replaces the tablet box and the laptop side panel, so on laptops the results take the whole width (the letter stays at most 42 rem).
+- In order: **Stage** chips (the three stages), **Area** (select, "Any area"), **Meeting** (select, "Any"), **Show** (People, Circles), **More filters (n)**, and **Clear all** only when a filter is on. Short visible labels sit before each select; no placeholder-only labels.
+- **More filters (n)** opens the existing `Sheet` (bottom sheet on phones, centred dialog wider) with Interests, Challenges and *Faith-centred circles only*, with the same help texts. The footer button reads "Show N results", as the phone sheet does today. *n* counts what is on inside the sheet.
+- 1280: one line, about 60 px. 768: may wrap to two lines, about 110 px. Nothing scrolls sideways.
+- Phones keep one row too: **Filters (n)** beside nothing else, as today, but its sheet opens on Stage, Area, Meeting and Show, with the rest under a **More** disclosure in the same sheet, so the common filters are on its first screen.
+
+#### 13.2 Behaviour, states and accessibility
+
+- Changing any filter behaves as today (§5, §12.2): results update, One at a time goes back to the first card, Suggest and its states are unchanged, and nothing is requested beyond today's `GET /discover`.
+- The bar is a `section` labelled "Filters" (heading visually hidden). Tab order follows the visual order. Closing the sheet returns focus to *More filters*. Chips keep `aria-pressed`. All controls ≥ 44 px.
+- Empty results keep "No one matches all these filters yet" with *Clear all filters*.
+
+#### 13.3 Acceptance criteria
+
+| ID | Criterion | Story |
+|----|-----------|-------|
+| UX-064 | At 768 and 1280 the filter bar is at most 120 px and 72 px tall; the first card's name is on the first screen at 768 × 1024 | US-005 |
+| UX-065 | Every filter of today is reachable, in the bar or in *More filters*; counts on *More filters (n)* and *Filters (n)* are right | US-005, UX-003 |
+| UX-066 | Keyboard only: every control in order; the sheet opens, traps focus, closes with Escape and returns focus | UX-010 |
+| UX-067 | axe at 375, 768 and 1280: no serious issue; no horizontal scroll at 320 with a wide font | UX-061 |
+| UX-068 | Filters work while Suggest is loading, failed, unavailable or rate-limited, in both views | UX-003 |
+
 ## Assumptions and approval
 
 **Approval status**: `approved` (operator, 2026-11-15) ; the admin create-circle addition is approved separately (below). The late-attendance additions (UX-013, UX-014) were made at the operator's request the same day and are covered by this approval.
@@ -557,6 +585,8 @@ The operator asked to use the generated avatars in the demo. Slice 3 (US-034) ow
 **Relationship journal, §10 (2026-11-29)**: `approved` (operator, 2026-11-29). Cleared for `@frontend.eng` to build.
 
 **Discover "One at a time", §12 (2026-11-30)**: `approved` (operator, 2026-11-30), with avatars on seeded people set by the migration, so no reseed is needed. Cleared for `@backend.eng` and `@frontend.eng` to build.
+
+**Compact filters, §13 (2026-12-02)**: `approved` (operator, 2026-12-02), with *Show* kept in the bar. Cleared for `@frontend.eng` to build.
 
 **Catch-up log, §11 (2026-11-29)**: `approved` (operator, 2026-11-29, with "No" dropped). Cleared for `@backend.eng` and `@frontend.eng` to build.
 
@@ -627,3 +657,5 @@ The operator asked to use the generated avatars in the demo. Slice 3 (US-034) ow
 - 2026-11-30 — persona: `ux-designer` — action: `*design-ux` (operator choices) — §12 revised: letter (A), See everyone, One at a time first, §12.8 avatars proposed, UX-063; prototype drawn with options A and B, rendered at phone and laptop size (avatar images are read from the untracked originals, initials otherwise). Approval still `pending`. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
 - 2026-11-30 — persona: `ux-designer` — §12.8: licence confirmed by the operator; §12 still `pending`.
 - 2026-11-30 — operator approved §12 in the main session; avatars set by the migration as well as the seed.
+- 2026-12-02 — persona: `ux-designer` — action: `*design-ux` (operator request: filter area too big at every width; direction "one compact row" chosen by the operator) — §13, UX-064 to UX-068; approval `pending`. Sources: `discover.tsx`, `filters.tsx`, the `discover-one-*` baselines at 375, 768 and 1280. No prototype; nothing of §13 is rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-12-02 — operator approved §13 in the main session, with *Show* in the bar (§13.1 updated to match).

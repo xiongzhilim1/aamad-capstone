@@ -412,7 +412,7 @@ test.describe("UX-059: states", () => {
     await settle(page);
     // No seasoned person is around the New Territories.
     if (isPhone()) await button(page, /^Filters/).click();
-    await page.getByLabel("Meet-up area").selectOption("new_territories");
+    await page.getByLabel("Area", { exact: true }).selectOption("new_territories");
     if (isPhone()) await page.getByRole("dialog").getByRole("button", { name: /^Show \d+ results/ }).click();
     await settle(page);
     await expect(page.getByRole("heading", { name: "No one matches all these filters yet" })).toBeVisible();

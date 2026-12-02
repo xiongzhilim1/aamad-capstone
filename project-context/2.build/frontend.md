@@ -79,7 +79,7 @@ Everything below the sign-in gate renders in the browser (the data comes from th
 - **Errors and states never rely on colour**: every banner has an icon with a text label and words; disabled Suggest always shows its reason in text.
 - **Icons**: `lucide-react` (ISC licence), one line-icon set, always with a word beside it in navigation (ux.md J07).
 - **Type**: system UI stack, sizes 13/15/17/20/26/34 px; no web-font request.
-- **Responsive** (ux.md §6): phone: bottom tab bar, role tools under Profile, Discover filters in a "Filters (n)" sheet, Suggest is a full-width bar fixed above the tab bar, one column. Tablet: tab bar, filters in a card above the results, two columns. Laptop: left rail with the *Role tools* group, filters in a sticky left panel, two to three columns, admin queue as a table with a detail panel.
+- **Responsive** (ux.md §6): phone: bottom tab bar, role tools under Profile, Discover filters in a "Filters (n)" sheet, Suggest is a full-width bar fixed above the tab bar, one column. Tablet: tab bar, filters in one compact bar above the results (§15), two columns. Laptop: left rail with the *Role tools* group, the same filter bar above the results, two columns, admin queue as a table with a detail panel.
 - **State matrix** (ux.md §5), as built:
 
   | State | Where | Built behaviour |
@@ -313,6 +313,28 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 - UX-061: *Previous / Not now / Next* wrap. At 320 px *Next* goes to a second line, also with the Mac font, where *Not now* used to break in two; nothing changes at 375 px and up.
 - Tests: both run with the system font and a wide one (Verdana / DejaVu Sans), so a Mac sees what CI sees; "covered" now checks the control's top, middle and bottom. Both wide-font phone tests failed before the fix.
 
+## 15. Discover filters in one compact row (ux.md §13, approved 2026-12-02)
+
+- `app/(app)/discover/filters.tsx`: `FilterBar` (tablets and laptops) and `FilterButton` (phones), built from the same parts, replace `FilterControls`. `discover.tsx` drops the laptop side panel and the tablet card; the results take the full width.
+- **Bar**: Stage chips, Area, Meeting, Show (People, Circles), **More filters (n)** and **Clear all filters** when one is on. *More filters* opens the existing `Sheet` with Interests, Challenges and *Faith-centred circles only*; *n* counts those. The bar is a region named "Filters" with a hidden heading.
+- **Phone**: the *Filters (n)* button as before; the sheet opens on Stage, Area, Meeting and Show, with the rest under a closed **More** disclosure (open when one of them is on). The page itself is unchanged on phones: the phone baselines still match.
+- Labels are now "Area" and "Meeting" (were "Meet-up area" and "Meeting preference"), as §13 asks; the profile form keeps its longer labels.
+
+| Criterion | Evidence (`tests/filters.spec.ts`, 375 / 768 / 1280, new in `test:ui`) |
+|-----------|------|
+| UX-064 | bar height, card name on the first screen, nothing past the bar's edge with a wide font; phone sheet order and More closed |
+| UX-065 | every filter set from the bar or a sheet, counts on *More filters (n)* and *Filters (n)*, Clear all |
+| UX-066 | Tab order through the bar; sheet keeps focus off the page, Escape closes, focus returns |
+| UX-067 | 320 px with a wide font, sheet included; `a11y.spec.ts` new state `discover-filters-sheet` |
+| UX-068 | filters work with suggestions unavailable, in both views |
+
+**Deviations from §13**
+
+1. **Height (UX-064)**: with *Show* in the bar (operator), the bar is two lines at 1280 (about 110 px, §13 says 72) and three at 768 (about 150 px, §13 says 120). The tests hold it to 120 and 160. Tablets went from about 450 px to 150; the card's name is on the first screen at 768 × 1024 and 1280 × 800.
+2. **"Traps focus" (UX-066)**: the sheet is a native modal `dialog`, as every sheet in the app: the page behind is inert, and Tab past the last control goes to the browser, not the page. No custom trap was added.
+
+Deliberate faults: *More filters* count leaving out the faith toggle, no Clear all in the bar, phone sheet with More first and open: caught. A bar that does not wrap was not caught by these tests (its controls shrink instead of overflowing); `test:visual` would show it.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -327,7 +349,7 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 ## Assumptions
 
 - **Routes**: ux.md allows renaming the SAD's provisional routes. Host tools live at `/host` and `/host/events/...` instead of `/events/new`; there is **no `/directory` page**, because ux.md's navigation has no Directory tab and Discover with no filters is the directory. `api.getDirectory` exists for completeness.
-- **Discover filter labels**: "Interests and challenges" is a collapsible group (31 tags would otherwise push results below the fold); the circle faith filter is a "Faith-centred circles only" toggle that says people are never filtered by faith.
+- **Discover filter labels**: interests and challenges sit behind *More filters* (§15; 31 tags would otherwise push results below the fold); the circle faith filter is a "Faith-centred circles only" toggle that says people are never filtered by faith.
 - **Mock seed difference**: Tom has `onboarding_completed: false` in the mock so the onboarding entry can be shown; the backend seed marks everyone onboarded.
 - **Mock AI text**: suggestion reasons and assistant drafts come from simple rules that cite only fields on both profiles and drop sentences mentioning faith, health or family. They show the UI states; they are not a sample of model output.
 - **Co-host picker** uses the persona list, because there is no user search endpoint for organisers. This is demo-only.
@@ -394,3 +416,4 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 - 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-011, operator-requested) — tsc and eslint (`next.config.ts`, `tests-live`) clean; production live-mode `next build` passed; `test:live` 29 passed / 1 skipped (WebKit) twice, WebKit test passed three times on its own, on a scratch database (migrated, seeded, dropped; `peers` not touched), no model key, 0 model calls; `test:ui` 500 passed / 13 skipped (QA-008 to QA-010 still expected failures). `test:a11y` and `test:visual` not run (not asked; no markup or style changed). `sync-docs`: proposal given to the operator, waiting; nothing applied. Model: claude-opus-5-5; runtime: `crewai`.
 - 2026-12-01 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, QA-011) — `integration.md` §3.5 live test count. Spec drift: none.
 - 2026-12-01 — persona: `frontend-eng` — action: `*develop-fe` (QA-012, QA-013, operator-approved) — tsc and eslint clean; `test:ui` 504 passed / 15 skipped; `test:a11y` 228 passed; `test:visual` 39 passed, run with `--update-snapshots=none`; `test:live` with `LIVE_WEBKIT=1` 30 passed on a production build and a scratch database (dropped; `peers` not touched), no model key, 0 model calls. Doc sync: no updates. Model: claude-opus-5-5; runtime: `crewai`.
+- 2026-12-02 — persona: `frontend-eng` — action: `*develop-fe` (ux.md §13, operator-approved 2026-12-02) — branch `discover-filters-compact` — eslint and tsc clean; `test:ui` 519 passed / 21 skipped, then after a last 16 px margin fix `filters`, `discover-one` and `ui` specs 201 passed / 12 skipped and the Discover a11y states 63 passed; `test:a11y` 231 passed; `test:live` 29 passed / 1 skipped (WebKit, opt-in) on a production build and a scratch database (dropped; `peers` not touched), no model key, 0 model calls; `test:visual` 29 passed, **10 failed** (`discover*` at 768 and 1280, intended), run with `--update-snapshots=none`, none written. Doc sync: no updates outside this file. Model: claude-opus-5-5; runtime: `crewai`.
