@@ -95,10 +95,30 @@ function useParts({ filters, onChange, kinds, onKinds }: Props, stacked: boolean
       />
     </div>
   );
+  // QA-015: the button goes away with the filters, so focus moves to the first Stage chip first.
   const clear = countFilters(filters) > 0 && (
-    <Button variant="quiet" onClick={() => onChange(NO_FILTERS)}>Clear all filters</Button>
+    <Button variant="quiet" onClick={(e) => {
+      e.currentTarget.closest("section, dialog")?.querySelector<HTMLElement>("[aria-pressed]")?.focus();
+      onChange(NO_FILTERS);
+    }}>Clear all filters</Button>
   );
   return { main, more, clear };
+}
+
+/**
+ * Open when the sheet opens with one of its filters on; after that only the person opens or closes it
+ * (QA-014: undoing the last choice must not fold it away). The sheet mounts it each time it opens.
+ */
+function More({ count, children }: { count: number; children: ReactNode }) {
+  const [openAtFirst] = useState(count > 0);
+  return (
+    <details className="group" open={openAtFirst || undefined}>
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">
+        More{count > 0 && ` (${count})`}
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
 }
 
 const showResults = (n: number) => `Show ${n} results`;
@@ -140,12 +160,7 @@ export function FilterButton(props: Props) {
         footer={<Button onClick={() => setOpen(false)}>{showResults(props.resultCount)}</Button>}>
         <div className="space-y-4">
           {main}
-          <details className="group" open={n > 0 || undefined}>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">
-              More{n > 0 && ` (${n})`}
-            </summary>
-            <div className="mt-2">{more}</div>
-          </details>
+          <More count={n}>{more}</More>
           {clear}
         </div>
       </Sheet>

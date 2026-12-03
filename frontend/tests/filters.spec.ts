@@ -150,3 +150,35 @@ test("UX-068: filters work while suggestions are unavailable, in both views", as
   if (isPhone()) await showResults(page).click();
   await expect.poll(() => cards(page)).toBeLessThan(before);
 });
+
+test("QA-014: on phones, undoing the last choice under More keeps More open and the focus where it was", async ({ page }) => {
+  test.skip(!isPhone(), "phones only");
+  await open(page);
+  await page.getByRole("button", { name: "Filters (0)" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("More", { exact: true }).click();
+  const chip = sheet.getByRole("group", { name: "Interests" }).getByRole("button").first();
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  expect(await sheet.locator("details").evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+  await expect(chip).toBeFocused();
+  // Closed and opened again with a choice on, it opens on More.
+  await chip.click();
+  await showResults(page).click();
+  await page.getByRole("button", { name: "Filters (1)" }).click();
+  expect(await sheet.locator("details").evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+});
+
+test("QA-015: Clear all filters by keyboard leaves focus on the first Stage chip", async ({ page }) => {
+  await open(page);
+  if (isPhone()) await page.getByRole("button", { name: "Filters (0)" }).click();
+  const scope = isPhone() ? page.getByRole("dialog") : bar(page);
+  await scope.getByRole("button", { name: "New entrepreneur" }).click();
+  await scope.getByRole("button", { name: "Clear all filters" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(scope.getByRole("button", { name: "Clear all filters" })).toHaveCount(0);
+  await expect(scope.getByRole("button", { name: "Seasoned entrepreneur" })).toBeFocused();
+  await expect(scope.getByRole("button", { name: "New entrepreneur" })).toHaveAttribute("aria-pressed", "false");
+});
