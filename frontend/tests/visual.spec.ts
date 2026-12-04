@@ -23,6 +23,8 @@ const cases: [name: string, persona: string, path: string, act?: (p: import("@pl
     await expect(p.getByText("Suggested by AI · you decide who to contact")).toBeVisible();
     await p.getByRole("button", { name: /^See everyone/ }).click();
     await p.mouse.move(0, 0);
+    // The rail is sticky: in a full-page capture it is drawn where the page was scrolled, which differs by machine.
+    await p.evaluate(() => window.scrollTo(0, 0));
   }],
   ["onboarding-4", "Tom", "/onboarding/4"],
   ["connections", "Mei", "/connections"],
