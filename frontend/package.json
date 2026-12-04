@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "gen:api": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
-    "test:ui": "playwright test tests/ui.spec.ts tests/states.spec.ts tests/create-circle.spec.ts tests/security-headers.spec.ts tests/uplift.spec.ts tests/journal.spec.ts tests/catch-ups.spec.ts tests/discover-one.spec.ts",
+    "test:ui": "playwright test tests/ui.spec.ts tests/states.spec.ts tests/create-circle.spec.ts tests/security-headers.spec.ts tests/uplift.spec.ts tests/journal.spec.ts tests/catch-ups.spec.ts tests/discover-one.spec.ts tests/filters.spec.ts",
     "test:visual": "playwright test tests/visual.spec.ts",
     "test:a11y": "playwright test tests/a11y.spec.ts",
     "test:live": "playwright test -c playwright.live.config.ts",

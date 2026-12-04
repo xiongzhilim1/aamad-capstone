@@ -22,6 +22,8 @@ Deliver gates outside this epic: `evals.md` exists and passes (`quality.require_
 
 **Re-check 2026-12-01 (code of `0a14d14`): the go above was withdrawn when CI failed on UX-060 and UX-061 (QA-012 Medium, QA-013 Low). Both are fixed; go again once CI is green.** This re-check was run by the session that built the fix, so it is not independent. See §12.3.
 
+**Compact filters, PR #8, 2026-12-02 (code of `4bcfdda`): go for the pull request once CI is green.** No defect above Low; QA-014 is new, QA-015 and QA-016 were there before. The bar is taller than §13 asks, as the builder reported; the operator chose to keep *Show* in it. Run in the builder's session, so not independent. See §12.4.
+
 ## 2. Test environment
 
 | Item | Value |
@@ -232,6 +234,9 @@ Status: **pass** = automated check passed in this run (or, for AC-015 / MP-003 /
 | QA-011 | **Medium** | After a full load of Discover (typed address, reload or return visit), WebKit asks the frontend host again for a person's picture when their card appears, so *Not now* and *Next* send `GET /avatars/NN.webp`. It reached the server as a conditional request, as `/avatars` is served with `max-age=0`. It names the card now shown (pictures are distinct in the seed), not *Not now*, and reaches no `/api`, so MN-024 holds. Not seen after signing in without a reload, nor in Chromium or Firefox. Same criterion as QA-007, in one engine | WebKit 2388, production build: sign in as Mei, reload, press *Not now* through every card: 6 requests, also counted at a logging proxy | frontend.eng: a `Cache-Control` with a lifetime on `/avatars/:path*` in `next.config.ts`. `max-age=86400` tried on a scratch copy: 0 requests. Check that Vercel sends it | **Fixed** in `5d83cb1`; re-verified 2026-12-01, §12.2 |
 | QA-012 | **Medium** | UX-060: at phone width, keyboard focus on a card's own button or link (*Ask to connect*) can stop partly under the fixed Suggest bar. *Next*, *Not now* and *Previous* keep clear (`CLEAR_OF_BARS`); the card's links and buttons and the end card's do not. Depends on text length, font and height, so the suite's one path on a Mac did not meet it; other cards do, with the Mac font too (§12.3). Missed by QA; found by CI (run 46625029530, Linux font) | Phone width with a wide font (Verdana), Discover, Tab to *Ask to connect* | frontend.eng: the same scroll margin on the card's actions, title link, menu and the end card | **Fixed** in `0a14d14`; re-verified 2026-12-01, §12.3. `discover-one.spec.ts` UX-060 (wide font) |
 | QA-013 | Low | UX-061: at 320 px with a wide font, *Previous / Not now / Next* do not wrap and *Next* runs 2 px past the edge, so the page scrolls sideways. With the Mac font nothing overflows, but *Not now* breaks onto two lines. Found by CI (same run) | 320 px, Verdana, Discover | frontend.eng: let the row wrap | **Fixed** in `0a14d14`; re-verified 2026-12-01, §12.3. `discover-one.spec.ts` UX-061 (wide font) |
+| QA-014 | Low | Phone filter sheet: undoing the last chosen interest or challenge collapses *More* while the person is in it, and focus drops to the page (Chromium, Firefox). The disclosure's `open` follows the count. The old tablet and laptop layout had the same rule; §13 moved it into the phone sheet | Phone, Filters, More, pick one interest, pick it again | frontend.eng: open *More* by default only when the sheet opens, not on every change | **Fixed** 2026-12-03 (PR #8); re-verified, `filters.spec.ts` fails with the fix undone |
+| QA-015 | Low (pre-existing) | Keyboard *Clear all filters* removes the button that has focus, so focus drops to the page; the old panel did the same | Tablet or laptop, a filter on, Tab to Clear all, Enter | frontend.eng: move focus to the bar or the first chip | **Fixed** 2026-12-03 (PR #8); re-verified, `filters.spec.ts` fails with the fix undone |
+| QA-016 | Low (pre-existing) | Phone sheet footer "Show 7 results" counts people and circles; One at a time then says "1 of 8", events included. Same text as before §13 | Phone, Filters, Seasoned entrepreneur | ux.designer: wording ("Show 7 people and circles") | Open |
 
 No open defects above Low. QA-004 is fixed and re-verified. Integration defects D-1 to D-3 were re-checked and stay fixed (per-visitor wrong-code limit tested; reseed keeps traces, `seed --reset` printed "model-call log kept"; 500 message aligned).
 
@@ -372,6 +377,25 @@ UX-060 and UX-061: **pass**. **Independence**: same session as the fix; the prob
 
 **Not tested**: the *Show* filter sheet and the rows under *See everyone* in this probe (UX-060's own test reaches some rows), 200% zoom, large system text, real phones. At 320 px the tab bar's labels *Discover* and *Connections* touch or overlap; seen in passing, outside this change, not logged as a defect.
 
+### 12.4 Compact Discover filters, PR #8 (2026-12-02, code of `4bcfdda`)
+
+| Check | Result |
+|-------|--------|
+| Diff | `discover.tsx` changes layout only: filter state, `changeFilters`, the request and the empty states are untouched. No backend, API or dependency change |
+| Builder's runs on this code | `test:ui` 519 passed / 21 skipped, `test:a11y` 231 passed, `test:visual` 39 passed after the approved baseline update, `test:live` 29 passed / 1 skipped (`frontend.md` §15). Not rerun here |
+| Probes in Chromium, WebKit and Firefox (mock API) | filters set and counted, *More filters* closes by its footer with focus back on the opener (WebKit gives it to the bar, as WebKit does not focus a clicked button), a filter change goes back to the first card |
+| Phone sheet | QA-014; footer count QA-016 |
+| Keyboard *Clear all* | QA-015 |
+| 1280 with 200% text | the bar wraps to about 500 px; nothing overflows or is cut off |
+
+| Criterion | Result |
+|-----------|--------|
+| UX-064 | **deviation**: about 110 px at 1280 and 150 px at 768 against 72 and 120, because *Show* stays in the bar (operator, 2026-12-02). The card's name is on the first screen at both |
+| UX-065, UX-067, UX-068 | pass |
+| UX-066 | pass, with the builder's note: the native modal sheet keeps focus off the page; Tab past its end goes to the browser |
+
+**Not tested**: real phones and screen readers, 200% zoom on tablets, Safari itself.
+
 ## Sources
 
 - `project-context/1.define/prd.md` (v1.2), `system-description.md` (AC-001 to AC-023, MN-*, MP-*), `user-stories/US-001` to `US-025`
@@ -431,3 +455,5 @@ UX-060 and UX-061: **pass**. **Independence**: same session as the fix; the prob
 - 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-007 re-check) — this file only; no code, test or baseline changed. Run in the session of the first pass, not the builder's. Firefox and WebKit came from Playwright into the scratchpad. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers on 3201, 3202 and 8001, stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
 - 2026-12-01 — persona: `qa-eng` — actions: `*verify-change`, `*log-defects` (QA-011 re-check) — this file only. Same session as the QA-007 re-check, not the builder's. Database `peers_qa3` created and dropped; `peers` untouched (`0004`, 13 users). Servers stopped by process id. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
 - 2026-12-01 — persona: `qa-eng` — actions: `*log-defects`, `*verify-change` (QA-012, QA-013) — this file only. Run in the builder's session, so not independent. Scratch database created and dropped; `peers` untouched. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+- 2026-12-02 — persona: `qa-eng` — actions: `*qa`, `*verify-change`, `*log-defects` (PR #8, compact filters) — this file only. Run in the builder's session, so not independent. Probes on a dev server, mock API; no database used. Model: claude-opus-5-5; runtime resolved: `crewai`; model calls: 0. Prompt Trace: not applicable.
+- 2026-12-03 — persona: `qa-eng` — QA-014 and QA-015 marked fixed after the builder's fault-checked tests and full `test:ui`, `test:a11y`, `test:visual` runs. Same session as the fix, not independent. Model calls: 0.

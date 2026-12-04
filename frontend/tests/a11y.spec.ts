@@ -76,6 +76,11 @@ const cases: Case[] = [
     await expect(p.getByText("No suggestions yet.")).toBeVisible({ timeout: 10_000 });
   } },
   { name: "discover-list", persona: "Mei", path: "/discover", act: openList },
+  // ux.md §13: the filter sheet, "More filters" from tablets up, "Filters" on phones.
+  { name: "discover-filters-sheet", persona: "Mei", path: "/discover", act: async (p) => {
+    await p.getByRole("button", { name: /^(More filters|Filters) \(/ }).click();
+    await p.getByRole("dialog").waitFor();
+  } },
   { name: "discover-list-ai", persona: "Mei", path: "/discover", act: async (p) => {
     await openList(p);
     await p.getByRole("button", { name: /Suggest people/ }).click();

@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { SlidersHorizontal, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CircleCard, PersonCard } from "@/components/cards";
-import { Banner, Button, Card, EmptyState, ErrorBanner, PageHeader, Sheet, SkeletonCards, TabPanel, Tabs } from "@/components/ui";
+import { Banner, Button, EmptyState, ErrorBanner, PageHeader, SkeletonCards, TabPanel, Tabs } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isAbort, toApiError } from "@/lib/api/http";
 import type { AiFallback, CircleCard as CircleCardData, PersonCard as PersonCardData, SuggestionItem } from "@/lib/api/types";
 import { formatTime } from "@/lib/format";
 import { useMedia } from "@/lib/use-media";
 import { useQuery } from "@/lib/use-query";
-import { countFilters, FilterControls, NO_FILTERS, type Filters, type Kinds } from "./filters";
+import { countFilters, FilterBar, FilterButton, NO_FILTERS, type Filters, type Kinds } from "./filters";
 import { buildEntries, OneAtATime, useDeck } from "./one-at-a-time";
 
 type Mode = "one" | "list";
@@ -36,7 +36,6 @@ function unavailableReason(notice: Notice): string {
 export function Discover() {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [kinds, setKinds] = useState<Kinds>({ people: true, circles: true });
-  const [sheetOpen, setSheetOpen] = useState(false);
   const isPhone = useMedia("(max-width: 767px)");
 
   // Filter discovery never depends on the AI call (UX-003, MC-005).
@@ -199,7 +198,7 @@ export function Discover() {
     ) : null,
   );
   const grid = "grid gap-3 md:grid-cols-2";
-  const controls = <FilterControls filters={filters} onChange={changeFilters} kinds={kinds} onKinds={changeKinds} />;
+  const filterProps = { filters, onChange: changeFilters, kinds, onKinds: changeKinds, resultCount: people.length + circles.length };
 
   const listView = (
     <>
@@ -277,33 +276,11 @@ export function Discover() {
         <Tabs look="pill" label="How to browse" value={mode} onChange={setMode} tabs={[{ id: "one", label: "One at a time" }, { id: "list", label: "List" }]} />
       </div>
       <TabPanel id={mode}>
-        <div className="lg:grid lg:grid-cols-[17.5rem_1fr] lg:items-start lg:gap-6">
-          {/* Filters: a sheet on phones, a row on tablets, a side panel on laptops. */}
-          {isPhone ? (
-            <>
-              <Button onClick={() => setSheetOpen(true)}>
-                <SlidersHorizontal aria-hidden size={18} />
-                Filters ({filterCount})
-              </Button>
-              <Sheet
-                open={sheetOpen}
-                onClose={() => setSheetOpen(false)}
-                title="Filters"
-                footer={<Button onClick={() => setSheetOpen(false)}>Show {people.length + circles.length} results</Button>}
-              >
-                {controls}
-              </Sheet>
-            </>
-          ) : (
-            <Card className="lg:sticky lg:top-4">
-              <section aria-labelledby="filters-heading">
-                <h2 id="filters-heading" className="mb-3 text-lead">Filters</h2>
-                {controls}
-              </section>
-            </Card>
-          )}
+        <div>
+          {/* Filters: one compact bar from tablets up, a Filters (n) button and sheet on phones (ux.md §13). */}
+          {isPhone ? <FilterButton {...filterProps} /> : <FilterBar {...filterProps} />}
 
-          <section aria-labelledby="results-heading" className="mt-4 min-w-0 lg:mt-0">
+          <section aria-labelledby="results-heading" className="mt-4 min-w-0">
             {/* The one accent-filled action. Sticky above the tab bar on phones. */}
             <div className="z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:border-t max-md:border-line max-md:bg-paper max-md:px-4 max-md:py-2.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
