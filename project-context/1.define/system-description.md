@@ -202,6 +202,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 | FR-039 | Editor's pick | Should | MD-037 |
 | FR-040 | Concept map and its list, with the admin's concept and relation editing | Should | MD-038, MN-023 |
 | FR-041 | Discover "One at a time" with People, Circles and Events rows | Should | MD-039, MN-024 |
+| FR-042 | Landing page for signed-out visitors *(2026-12-07)* | Should | NFR-009, MN-008 |
 
 ### 5. Non-Functional Requirements
 
@@ -281,6 +282,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - **AC-040** Given a submitted resource, when another participant lists, opens or calls it before approval, then it is not found; after approval it appears, and the decision is logged. A non-admin cannot approve, pick, or edit concepts. (MD-036, MD-037)
 - **AC-041** Given a relation whose quote is not in the resource's summary, then it cannot be approved. The map has no person node. (MD-038, MN-023)
 - **AC-042** Given "Not now" on a card, then no request is sent and nothing is stored; the next visit shows the card again. The Events row lists only approved upcoming events, and Suggest does not reorder it. (MD-039, MN-024)
+- **AC-044** *(2026-12-07)* Given a signed-out visitor at `/`, then they see the landing page with a way to sign in, and it calls no API and shows only synthetic people from the avatar gallery, with the demo label (NFR-009). Given a signed-in person at `/`, then they go to Discover. Anything not built (the 1:1 walk) is either absent or marked "Coming soon". With reduced motion requested, nothing drifts or flies. (FR-042)
 
 ### 9. Out of Scope / Future Work
 
@@ -293,6 +295,7 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - Autonomous matchmaking (the AI acting without the user); background or bulk AI runs.
 - Native mobile apps; microservices.
 - (v1.3) Uploaded profile photos or faces; account deletion; contact details in the journal export; prep for several people or for a whole event; stored prep; AI image screening; an editor role separate from the admin; a "changing career" profile stage; real or linked resources; model-assisted concept extraction (candidate: the operator's LLM-wiki structure after Karpathy, not specified here); the "What do you need right now?" chooser; WhatsApp as a contact channel; facilitators creating circles; blocking admin self-approval; hiding Join from the admin.
+- (2026-12-07) Fractional workers and people in career transition as audiences; 1:1 walk-and-talk invitations (PRD OQ-21, OQ-22).
 - The owner-run manual demand experiment (MRD-v0 §5). It is valid but sits outside the app build, and no agent is authorised to contact anyone.
 
 ## Sources
@@ -340,3 +343,5 @@ No application pattern is selected here; that belongs to `@system.arch`.
 - 2026-11-29 — persona: `product-mgr` — action: `*elicit-requirements` (update) — MD-033, MN-008, MN-025 and FR-035 changed to illustrated avatars (operator).
 - 2026-11-29 — persona: `product-mgr` — action: `*elicit-requirements` (operator change: catch-up log, "go with B") — MD-015 and AC-013 amended, AC-043 added. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
 - 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — MD-015, AC-013 — persona: `product-mgr`.
+- 2026-12-07 — persona: `product-mgr` — action: `*elicit-requirements` (operator change: landing page) — FR-042 and AC-044 added; future audiences and walk-and-talk added to §9. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-12-07 — operator approved FR-042 and AC-044 in chat — persona: `product-mgr`.
