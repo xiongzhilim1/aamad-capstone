@@ -144,6 +144,7 @@ test("UX-068: filters work while suggestions are unavailable, in both views", as
     if (isPhone()) await showResults(page).click();
   }
   await openList(page);
+  await expect(page.getByRole("article").first()).toBeVisible();
   const before = await cards(page);
   if (isPhone()) await page.getByRole("button", { name: /^Filters \(/ }).click();
   await (isPhone() ? page.getByRole("dialog") : bar(page)).getByRole("button", { name: "Seasoned entrepreneur" }).click();
