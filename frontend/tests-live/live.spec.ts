@@ -610,3 +610,15 @@ test("ending a connection: the writer keeps their text, the other side keeps rea
   await expect(lily.getByRole("heading", { name: "Past connections" })).toHaveCount(0);
   await other.close();
 });
+
+test("UX-070: signed out, the landing page asks the API for nothing but the session, even when the preview is used", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/")) calls.push(`${r.method()} ${u.pathname}`); });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Your people are already here." })).toBeVisible();
+  const preview = page.getByRole("region", { name: /Like the apps you know/ });
+  await preview.getByRole("button", { name: "Ask to connect" }).click();
+  await preview.getByRole("button", { name: "Not now" }).click();
+  await page.waitForLoadState("networkidle");
+  expect(calls).toEqual(["GET /api/session"]);
+});

@@ -337,6 +337,28 @@ Nine deliberate faults: seven caught at once, the other two (a blocked person ke
 
 Deliberate faults: *More filters* count leaving out the faith toggle, no Clear all in the bar, phone sheet with More first and open: caught. A bar that does not wrap was not caught by these tests (its controls shrink instead of overflowing); `test:visual` would show it.
 
+## 16. Landing page (ux.md §14, approved 2026-12-07)
+
+- `app/page.tsx` renders `app/_landing/landing.tsx` instead of redirecting to `/discover`. The page reads the session the root layout already loads and replaces itself with `/discover` once it says someone is signed in; while the session is loading or failed, the landing page shows.
+- **Content** is fixed copy in `app/_landing/people.ts`: the nine listed seeded people (name, gallery avatar, stage label, public summary, two public interests for the *Why* line). The two covers are the app's generated `Cover`, using the live seed ids of Founders' Table and Founders' Coffee Morning so they match the app, with their initials hidden because the tile names them.
+- **Style**: `app/_landing/landing.css`, plain CSS scoped to `.landing`. The colours are new tokens in `app/tokens.css` (`night`, `night-2`, `night-card`, `ember`, `ember-2`, `on-ember`, `ochre`, `cream`, `dim`), used only by this page. Focus ring: 2 px cream with a night halo.
+- **Motion**: the wall's columns loop with CSS animations (34 to 62 s). *Pause motion* (`aria-pressed`) pauses them and is kept in `sessionStorage` for the visit; with `prefers-reduced-motion` the wall has no animation and the button reads *Motion off*, disabled. Paused or reduced, preview cards swap in place instead of flying.
+- **Preview**: *Not now* and *Ask to connect* move to the next card and put the §14.2 message in a `role="status"` region; nothing is called.
+
+| Criterion | Evidence (`tests/landing.spec.ts`, 375 / 768 / 1280, new in `test:ui`) |
+|-----------|------|
+| UX-069 | signed out: one `h1`, Sign in and both Step inside links go to `/login`, demo label; signed in: `/` ends on `/discover` |
+| UX-070 | `tests-live/live.spec.ts`: a signed-out visit, with both preview buttons used, makes exactly one API call, `GET /api/session` |
+| UX-071 | `people.ts` equals the mock seed's listed people (name, avatar, stage, summary); no unlisted name and no "fractional", "transition", "walk", "going" or "members" on the page |
+| UX-072 | both buttons: exact messages, next card, wrap-around after the last; with motion on the card flies |
+| UX-073 | Pause motion pauses the wall and survives a reload; reduced motion: no animation, *Motion off* disabled; no flight in either case (watched in the page) |
+| UX-074 | Tab order Skip, Sign in, Step inside, Pause motion, Not now, Ask to connect, Step inside, each with an outline; `a11y.spec.ts` new state `landing` |
+| UX-075 | Step inside in the first 375 × 812 screen; no sideways scroll at 320 with a wide font |
+
+Deliberate faults: an unlisted person in `people.ts`, a "fractional" line, Pause motion that does nothing, cards that fly while paused, and a landing page that also fetches `/vocabulary` (UX-070, live): all caught. The flight check first retried until the flight had ended and missed it; it now watches the page while clicking.
+
+**Not done**: no visual baseline for the landing page yet (needs operator approval); real Safari and phones, and screen readers, not tried.
+
 ## Sources
 
 - `project-context/1.define/ux.md` (approved 2026-11-15; admin create-circle addition approved 2026-11-21, commit 59df221), `prototypes/discover.html`
@@ -422,3 +444,4 @@ Deliberate faults: *More filters* count leaving out the faith toggle, no Clear a
 - 2026-12-02 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) — 10 `discover*` at 768 and 1280 regenerated for §15; `test:visual` rerun 39 passed.
 - 2026-12-03 — persona: `frontend-eng` — action: `*develop-fe` (QA-014, QA-015, operator-requested) — eslint and tsc clean; `test:ui` 523 passed / 23 skipped; `test:visual` 39 passed; `test:a11y` 231 passed (a first run overnight timed out while the Mac slept; rerun with the dev server started first and 2 workers). `test:live` not rerun: no request or API path changed. Doc sync: no updates. Model: claude-opus-5-5; runtime: `crewai`.
 - 2026-12-04 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) — `discover-one-everyone` now scrolls to the top before its full-page capture (the sticky rail was drawn at the scroll position, which differed on CI's Mac); phone and laptop baselines regenerated, tablet unchanged; `test:visual` 39 passed twice.
+- 2026-12-07 — persona: `frontend-eng` — action: `*develop-fe` (ux.md §14, landing page, operator-approved) — §16; eslint and tsc clean; `test:ui` 548 passed / 25 skipped; `test:a11y` 234 passed; `test:visual` 39 passed (no landing baseline yet); `test:live` on a production build (scratch database `peers_landing_scratch`, dropped afterwards; no model key) 30 passed / 1 skipped (opt-in WebKit); five deliberate faults caught. Branch `landing-page`; runtime resolved: `crewai`; model: claude-opus-5-5.

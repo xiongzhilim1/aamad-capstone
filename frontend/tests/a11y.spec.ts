@@ -75,6 +75,8 @@ const cases: Case[] = [
     await p.getByRole("button", { name: /Suggest people/ }).click();
     await expect(p.getByText("No suggestions yet.")).toBeVisible({ timeout: 10_000 });
   } },
+  // ux.md §14: the landing page, signed out.
+  { name: "landing", path: "/" },
   { name: "discover-list", persona: "Mei", path: "/discover", act: openList },
   // ux.md §13: the filter sheet, "More filters" from tablets up, "Filters" on phones.
   { name: "discover-filters-sheet", persona: "Mei", path: "/discover", act: async (p) => {
