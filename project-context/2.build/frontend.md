@@ -357,7 +357,9 @@ Deliberate faults: *More filters* count leaving out the faith toggle, no Clear a
 
 Deliberate faults: an unlisted person in `people.ts`, a "fractional" line, Pause motion that does nothing, cards that fly while paused, and a landing page that also fetches `/vocabulary` (UX-070, live): all caught. The flight check first retried until the flight had ended and missed it; it now watches the page while clicking.
 
-**Not done**: no visual baseline for the landing page yet (needs operator approval); real Safari and phones, and screen readers, not tried.
+**Baseline (operator-approved 2026-12-07)**: `visual: landing` at 375, 768 and 1280, full page, with reduced motion so the wall holds still. Looking at the first captures found two faults, fixed before they became the baseline: on phones the avatar cluster covered the *One at a time* tile's text, and the two cover tiles were too light behind their grey text (the covers now sit under a night gradient).
+
+**Not done**: real Safari and phones, and screen readers, not tried.
 
 ## Sources
 
@@ -445,3 +447,4 @@ Deliberate faults: an unlisted person in `people.ts`, a "fractional" line, Pause
 - 2026-12-03 — persona: `frontend-eng` — action: `*develop-fe` (QA-014, QA-015, operator-requested) — eslint and tsc clean; `test:ui` 523 passed / 23 skipped; `test:visual` 39 passed; `test:a11y` 231 passed (a first run overnight timed out while the Mac slept; rerun with the dev server started first and 2 workers). `test:live` not rerun: no request or API path changed. Doc sync: no updates. Model: claude-opus-5-5; runtime: `crewai`.
 - 2026-12-04 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) — `discover-one-everyone` now scrolls to the top before its full-page capture (the sticky rail was drawn at the scroll position, which differed on CI's Mac); phone and laptop baselines regenerated, tablet unchanged; `test:visual` 39 passed twice.
 - 2026-12-07 — persona: `frontend-eng` — action: `*develop-fe` (ux.md §14, landing page, operator-approved) — §16; eslint and tsc clean; `test:ui` 548 passed / 25 skipped; `test:a11y` 234 passed; `test:visual` 39 passed (no landing baseline yet); `test:live` on a production build (scratch database `peers_landing_scratch`, dropped afterwards; no model key) 30 passed / 1 skipped (opt-in WebKit); five deliberate faults caught. Branch `landing-page`; runtime resolved: `crewai`; model: claude-opus-5-5.
+- 2026-12-07 — persona: `frontend-eng` — action: `*update-visual-baselines` (operator-approved) and `sync-docs` (operator-approved: `user-guide.md` sign-in step, `integration.md` §3.5 live count) — new `landing` baselines at three sizes, stable over two repeats; tile layout and cover contrast fixed first; `landing.spec.ts` and `a11y: landing` rerun, 28 passed / 2 skipped.

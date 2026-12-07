@@ -52,3 +52,12 @@ for (const [name, persona, path, act] of cases) {
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: !name.endsWith("-picker") });
   });
 }
+
+// ux.md §14: the landing page, signed out, with motion off so the wall holds still.
+test("visual: landing", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?mock_reset=1");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveScreenshot("landing.png", { fullPage: true });
+});

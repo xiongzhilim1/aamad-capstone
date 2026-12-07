@@ -64,10 +64,12 @@
 
 /* Ways */
 .landing-ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding-bottom: 112px; }
-.landing-way { position: relative; min-height: 340px; border-radius: 24px; overflow: hidden; display: flex; align-items: flex-end; background: var(--color-night-2); }
-.landing-way-art { position: absolute; inset: 0; filter: brightness(.38) saturate(1.1); }
+.landing-way { position: relative; min-height: 340px; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; background: var(--color-night-2); }
+.landing-way-art { position: absolute; inset: 0; }
+/* Text sits on the cover: a night gradient keeps it at the §14.4 contrast whatever the cover's tone. */
+.landing-way-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #070b09a6 0%, #070b09e6 55%, var(--color-night) 100%); }
 .landing-way-art [data-cover] > span { display: none; } /* the title below names it */
-.landing-cluster { position: absolute; inset: 0 0 35%; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px; padding: 24px; opacity: .8; }
+.landing-cluster { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px; padding: 24px 24px 0; opacity: .85; }
 .landing-way-text { position: relative; padding: 24px; }
 .landing-way-text h3 { font-family: var(--font-display); font-size: 1.625rem; margin: 12px 0 6px; }
 .landing-way-text p { color: var(--color-dim); }
