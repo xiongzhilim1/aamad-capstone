@@ -46,6 +46,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Admin**: approves or rejects every event; curates the venue directory; receives reports; grants roles; creates circles and names each circle's facilitator (operator decision 2026-11-21, synced 2026-11-22).
 * **Circle facilitator**: manages a circle's details, admissions and member-list visibility. A facilitator is a member of every circle they facilitate: they are counted and listed as a member, never appear as an applicant, and cannot leave that circle (operator decision 2026-11-21, synced 2026-11-22). Being a facilitator grants no access beyond what MD-022 already gives. In this iteration only the admin creates circles; facilitators creating their own circles is parked (OQ-04). (v1.3) The admin can change or add a facilitator on an existing circle (MD-035).
 * **Career changer** (v1.3): a label on resources only, not a kind of user and not a fourth stage (operator, 2026-11-29).
+* **Future audiences** (2026-12-07, operator): fractional workers and people in career transition. Listed for later, not served now: no stage, filter, matching rule or copy targets them yet. They need their own Define pass (OQ-21).
 * Segment size and growth: **unknown** (mrd.md). Geography: Hong Kong first; expansion is not yet defined (OQ-M03).
 
 **User Needs Analysis**:
@@ -145,6 +146,10 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * **Resources and Editor's pick** (FR-038, FR-039): *As a participant, I can suggest and browse useful resources; as the admin, I approve them and choose Editor's picks.* Acceptance: AC-040.
 * **Concept map** (FR-040): *As a participant, I can see how resources and ideas relate, as a map or a list.* Acceptance: AC-041.
 
+*Landing page (Should, 2026-12-07)*
+
+* **Landing page** (FR-042): *As a signed-out visitor, I see what Peers & Circles is and that people like me are already here, and I can step inside.* Acceptance: AC-044. Operator pick: prototype direction A, "Flying profiles" (branch `prototype/landing`), dark and cinematic. Signed-in people still go straight to Discover.
+
 **Enhanced Features** (Priority P1, in MVP scope as Should):
 
 * Circle facilitator management (FR-010); faith-context circle tag and filter (FR-011); co-host assignment (FR-016); optional link from an event to a circle (FR-017); curated venue directory with "Unknown" fields (FR-018, AC-012); catch-up log (FR-019, AC-013, AC-043; *(amended 2026-11-29: was a fixed first and second follow-up report)*); funnel metrics view labelled synthetic (FR-020).
@@ -160,6 +165,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 * Native mobile apps.
 * (v1.3) Uploaded faces; account deletion; contacts in the journal export; prep for several people or for an event; AI image screening; a separate editor role; a career-changer stage; real or linked resources; facilitators creating circles; blocking admin self-approval; hiding Join from the admin; the "What do you need right now?" chooser; WhatsApp as a contact channel.
 * (v1.3) Model-assisted concept extraction for the real version. The operator's candidate is an LLM-maintained wiki structure (after Karpathy); it is a pointer, not a requirement, and needs its own Define pass, controls and evals.
+* (2026-12-07) **1:1 walk-and-talk**: inviting one connection to walk a suggested route together. Listed first, built later; until then the landing page may show it only marked "Coming soon" (OQ-22). Serving fractional workers and people in career transition (OQ-21).
 
 ### 5. Non-Functional Requirements
 
@@ -257,6 +263,7 @@ PRD v1 produced by `@product-mgr` `*create-prd`. It replaces the owner draft `PR
 | Concept map | 2D by default, small 3D inset, list one tap away, none of the inset on phones |
 | Catch-ups | A **+ Log a catch-up** button and an open-ended list of one's own entries replace the fixed first and second forms. Entries are the author's only, which closes the other person's dates and `met` being shown (SAD OQ-A14). In slice 1, before it merges |
 | Discover | One at a time beside the list; neutral order; "Not now" is forgotten. FDC ideas stay parked |
+| Landing page *(2026-12-07)* | Direction A "Flying profiles": the sense that your people, usually hard to find, are already here. Signed-out visitors only; future members are the audience. Fractional and in-transition audiences and the 1:1 walk are future work |
 
 #### 10.2 Roles and permissions matrix
 
@@ -337,6 +344,8 @@ Known and accepted in v1.3: the admin can approve their own event or resource (l
 - OQ-18 **Prep output shape** (sections, length) and the blind-rating procedure, to be fixed by SAD and evals before the first run. Is one rater on 20 pairs enough (§7)?
 - OQ-19 **Resources**: summary length, resource types, the starting concept list, and who writes the 30 to 40 entries. Default: drafted in Build, approved by the operator.
 - OQ-20 **Image storage** location and cost, whether the demo-reset wipes uploads, and whether a cancelled event stays in the Events list (ux.md OQ-UX11).
+- OQ-21 **Future audiences** (2026-12-07): what fractional workers and people in career transition need that founders don't (stage, filters, circles), and whether they change the beachhead (OQ-M03).
+- OQ-22 **Walk-and-talk** (2026-12-07): routes, safety wording, and whether a walk is a catch-up, an event or its own thing. Until answered, the landing page shows it only as "Coming soon", or not at all (`@ux.designer` proposes).
 
 ## Audit
 
@@ -354,3 +363,5 @@ Known and accepted in v1.3: the admin can approve their own event or resource (l
 - 2026-11-29 — persona: `product-mgr` — action: `*create-prd` (operator change: catch-up log) — FR-019, §7 funnel rule and §10.1 amended. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
 - 2026-11-29 — operator approved the catch-up log in chat with one change: "No" is dropped, so an entry always means "we met" — FR-019, §7, §10.1 — persona: `product-mgr`.
 - 2026-11-30 — persona: `product-mgr` — OQ-13: avatar licence confirmed by the operator in chat; no requirement ID changed.
+- 2026-12-07 — persona: `product-mgr` — action: `*create-prd` (operator change: landing page) — FR-042, AC-044 added (§4, §10.1, `system-description.md`); fractional workers and people in career transition listed as future audiences (§2); 1:1 walk-and-talk listed as P2; OQ-21, OQ-22 opened. Source: operator in chat, after reviewing `prototype/landing`. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`. Approval `pending`; no code changed.
+- 2026-12-07 — operator approved the landing page update in chat (FR-042, AC-044, future audiences, walk-and-talk as P2, OQ-21, OQ-22) — persona: `product-mgr`.

@@ -574,6 +574,90 @@ Operator, 2026-12-02: the filter area is too big at every width; chosen directio
 | UX-067 | axe at 375, 768 and 1280: no serious issue; no horizontal scroll at 320 with a wide font | UX-061 |
 | UX-068 | Filters work while Suggest is loading, failed, unavailable or rate-limited, in both views | UX-003 |
 
+### 14. Landing page (FR-042, AC-044, revision 2026-12-07)
+
+Operator, 2026-12-07: a landing page for the demo, dark and cinematic, for future members. Of five prototype directions (branch `prototype/landing`, commit 29c2d21) the operator chose **A, "Flying profiles"**: "it gives the sense that my folks are already here, where they are typically harder to find." This section turns A into a contract; the prototype code is a reference and is not merged.
+
+#### 14.1 User, task and route
+
+- **Who**: a signed-out visitor, usually a founder in Hong Kong at one of the three stages (seasoned, new, thinking of starting). Fractional workers and people in career transition are future audiences (PRD OQ-21), so no copy names them.
+- **Task**: understand in one screen that people like them are already here, then step inside.
+- **Route**: `/`. Today `/` redirects to `/discover`. After this change `/` shows the landing page; when the session the root layout already loads says the person is signed in, the page replaces itself with `/discover`. While the session is unknown or fails, the landing page shows (signed-out is the common case at a demo, and a failed session check must not block the way in).
+- **Ways in**: **Step inside** (the one accent button, in the hero and again at the end) and a quiet **Sign in** link top right. Both go to `/login`. The landing page has no app shell, tab bar or rail.
+
+#### 14.2 Sections, in order
+
+1. **Hero, full first screen.** Behind: the **profile wall**, five columns of small profile cards (avatar, first name, stage, a short "who" line) drifting slowly up and down at slightly different speeds, tilted about −8°, the outer columns softly blurred, under a dark radial veil so the centre stays readable. In front, centred:
+   - eyebrow: "Seasoned · New · Thinking of starting"
+   - `h1`: "Your people are *already here.*" (second line in the ember accent, italic Fraunces)
+   - lede: "Founders in Hong Kong at every stage. Meet them one at a time, sit with a few in a circle, and show up to events worth your evening."
+   - **Step inside →**
+   - a small **Pause motion** toggle in the hero's bottom-right corner (§14.4).
+2. **One at a time, try it.** Two columns from tablets up (copy left, card stack right); one column on phones (copy, then stack).
+   - Heading: "Like the apps you know. Without the games." Body: "One person at a time, with the reason they might matter to you. Ask to connect, or pass quietly. You connect only when both of you say yes."
+   - A stack of profile cards from the wall's people: avatar large, name, stage chip, the one-line summary, and one "Why" line in ochre that names a shared interest. Two buttons using the app's own verbs: **Not now** and **Ask to connect**. The top card flies left (Not now) or right (Ask to connect) and the next one comes forward.
+   - A live message under the buttons says what the app would do, and that nothing happened here:
+     - Ask to connect: "In the app, {name} would see your request and you'd connect only if {name} says yes. This preview sends nothing."
+     - Not now: "In the app, nothing is stored and {name} is never told. This preview sends nothing."
+   - After the last card it starts again from the first.
+3. **Three ways to meet.** Three tall tiles with covers (`Cover` art from §9, dimmed), each with a chip, a title and one line:
+   - *One at a time*: "Meet one person at a time, with a reason." (cover: none needed; use the wall's avatars as a small cluster on the dark field)
+   - *Circles* (cover `circle-table`): "Founders' Table. Same faces, meeting again and again."
+   - *Events* (cover `event-coffee`): "Founders' Coffee Morning. Every event is approved before it's listed."
+   - The **1:1 walk-and-talk is not shown** (PRD P2, OQ-22). Showing it as "Coming soon" was considered and left out: a demo page that promises a feature invites the question "show me".
+4. **On your terms.** Three short promises, each true of the built app: "Nothing is public by default. You choose whether you're in the directory, and what people see." · "Both people say yes. A request becomes a connection only when it's accepted." · "AI suggests, you decide. Every suggestion says why, and you can ignore it."
+5. **End.** **Step inside →** again, and the line: "A demo on synthetic people. For founders in Hong Kong."
+
+The demo label bar from the root layout stays on top (NFR-009, UX-012).
+
+#### 14.3 Content rules
+
+- **People**: only seeded people who are listed in the directory (Olivia, Felix, Grace, Mei, Ravi, Sam, Ken, Lily, Dee in today's seed), with their gallery avatar, stage label and a "who" line drawn from their public summary. Never an unlisted person, never faith, area or challenges. Cards may repeat to fill the columns. People without a face avatar show their avatar as in the app.
+- **Static**: names, lines and covers are fixed copy in the page, not fetched, so a signed-out visitor triggers no data request (AC-044). The only call is the session check the root layout already makes (OQ-UX14).
+- **No numbers that aren't true**: no member counts, no "12 going", no testimonials.
+- Copy follows §3 tone: a host, not a network.
+
+#### 14.4 Visual direction and motion
+
+- **Dark page only.** Landing tokens, added beside the app tokens and used only on this page: `night` #070b09 (page), `night-2` #0e1612 (card fields), `ember` #ff7a2f → `ember-2` #ffb347 (the one accent: the Step inside gradient and the hero's second line), `ochre` #e9c46a (eyebrows and the Why line), `cream` #f4eddc (text), `dim` #9fb0a5 (secondary text). Fraunces for display, the app's sans for the rest.
+- **Contrast** (WCAG 2.x, computed): cream on night 17.0:1; dim on night 8.7:1; dim on card #1a2a20 6.6:1; ochre on night 11.8:1; ember-2 on night 11.1:1; button text #1b0d03 on ember 7.3:1 and on ember-2 10.7:1. Focus ring: 2 px cream with a 2 px night offset, on every control.
+- **Motion**: the wall loops over 34 to 62 s per column; the card flight takes about 0.5 s. Because the wall moves for more than 5 s beside other content, **Pause motion** stops it (WCAG 2.2.2); its state is kept for the visit. With `prefers-reduced-motion: reduce` the wall is still from the start, cards swap without flying, and the toggle reads "Motion off".
+- Profile cards on the wall are decorative (`aria-hidden`); the people are introduced properly in section 2.
+
+#### 14.5 Responsive behaviour
+
+- **Phone (375)**: wall of three columns; the h1 on two or three lines; Step inside on the first screen without scrolling; section 2 in one column with the stack about 420 px tall and full-width buttons; tiles in one column.
+- **Tablet (768)**: four wall columns; section 2 in two columns; tiles in three columns, shorter.
+- **Laptop (1280)**: five wall columns; content width at most 1180 px.
+- Nothing scrolls sideways at 320 with a wide font; the tilted wall is clipped by the hero.
+
+#### 14.6 States
+
+| State | What shows |
+|---|---|
+| Session loading | The landing page (no spinner) |
+| Signed in | Replaced by `/discover` |
+| Session check failed | The landing page; Step inside still goes to `/login`, where any real error shows |
+| An avatar or cover fails to load | The card keeps its colour field and name; no broken-image icon |
+| Reduced motion, or paused | Still wall; cards swap in place |
+| Preview, after the last card | Starts again from the first card |
+
+#### 14.7 Acceptance criteria
+
+| ID | Criterion | Source |
+|----|-----------|--------|
+| UX-069 | Signed out at `/`: the landing page with an `h1`, Step inside and Sign in both going to `/login`, and the demo label; signed in at `/`: Discover | FR-042, AC-044 |
+| UX-070 | Loading `/` signed out makes no request other than the session check, the page itself and its static files | AC-044 |
+| UX-071 | Every person on the page is a listed seeded person with only name, stage, avatar and a public summary line; no fractional or in-transition copy, no walk-and-talk, no counts | AC-044, PRD §2 |
+| UX-072 | The preview: Ask to connect and Not now move to the next card, announce the matching message in a live region, and send nothing | FR-042 |
+| UX-073 | Pause motion stops the wall and keeps it stopped; with reduced motion nothing drifts or flies | AC-044, WCAG 2.2.2 |
+| UX-074 | axe at 375, 768 and 1280: no serious issue; one `h1`; keyboard reaches Sign in, Step inside, Pause motion, the preview buttons and the final Step inside in that order, with a visible focus ring | UX-010 |
+| UX-075 | Step inside is on the first screen at 375 × 812; no horizontal scroll at 320 with a wide font | §14.5 |
+
+#### 14.8 Prototype
+
+The hardest screen is already prototyped: variant A on `prototype/landing` (`frontend/app/landing-prototype/`, run `npm --prefix frontend run prototype:landing`, open `http://localhost:3300/landing-prototype?variant=A`). Differences from the prototype that this section decides: the copy no longer names fractional or in-transition people; the wall and stack use only listed seeded people; the tile set is One at a time, Circles and Events (no walk); the preview uses Ask to connect / Not now and says it sends nothing; Pause motion is added.
+
 ## Assumptions and approval
 
 **Approval status**: `approved` (operator, 2026-11-15) ; the admin create-circle addition is approved separately (below). The late-attendance additions (UX-013, UX-014) were made at the operator's request the same day and are covered by this approval.
@@ -587,6 +671,8 @@ Operator, 2026-12-02: the filter area is too big at every width; chosen directio
 **Discover "One at a time", §12 (2026-11-30)**: `approved` (operator, 2026-11-30), with avatars on seeded people set by the migration, so no reseed is needed. Cleared for `@backend.eng` and `@frontend.eng` to build.
 
 **Compact filters, §13 (2026-12-02)**: `approved` (operator, 2026-12-02), with *Show* kept in the bar. Cleared for `@frontend.eng` to build.
+
+**Landing page, §14 (2026-12-07)**: `approved` (operator, 2026-12-07), walk left off the page. Cleared for `@frontend.eng` to build.
 
 **Catch-up log, §11 (2026-11-29)**: `approved` (operator, 2026-11-29, with "No" dropped). Cleared for `@backend.eng` and `@frontend.eng` to build.
 
@@ -634,6 +720,7 @@ Operator, 2026-12-02: the filter area is too big at every width; chosen directio
 - **OQ-UX11** (2026-11-29) Whether cancelled events should stay in the Events list. The prototype changed the mock to list them, but the API lists approved events only. Not changed here.
 
 - **OQ-UX12** (2026-11-29) The list needs per-connection note and open-item counts, which the SAD's indicative endpoints don't name. Proposed: counts on `GET /connections` rows for the actor, read without decrypting. For `@system.arch` or `@backend.eng` to confirm.
+- **OQ-UX14** (2026-12-07, spec drift for `@product-mgr`) AC-044 says the landing page "calls no API", but the root layout loads the session on every page, and the signed-in redirect needs it. §14 reads AC-044 as "no data request beyond the session check". Reported, not patched.
 - **OQ-UX13** (2026-11-29, SAD OQ-A14; closed by §11) The check-in form on the person page still prefills the other person's dates. §10 leaves that form unchanged; `@product-mgr` decides.
 
 ## Audit
@@ -659,3 +746,5 @@ Operator, 2026-12-02: the filter area is too big at every width; chosen directio
 - 2026-11-30 — operator approved §12 in the main session; avatars set by the migration as well as the seed.
 - 2026-12-02 — persona: `ux-designer` — action: `*design-ux` (operator request: filter area too big at every width; direction "one compact row" chosen by the operator) — §13, UX-064 to UX-068; approval `pending`. Sources: `discover.tsx`, `filters.tsx`, the `discover-one-*` baselines at 375, 768 and 1280. No prototype; nothing of §13 is rendered. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
 - 2026-12-02 — operator approved §13 in the main session, with *Show* in the bar (§13.1 updated to match).
+- 2026-12-07 — persona: `ux-designer` — action: `*design-ux` (PRD FR-042, AC-044; operator pick: prototype direction A "Flying profiles") — §14, UX-069 to UX-075, OQ-UX14; approval `pending`. Sources: `prototype/landing` commit 29c2d21 (code and screenshots at 1440 × 900 and 390 × 844), `lib/api/mock/seed.ts` (listed people), `components/card-actions.tsx` (Ask to connect), `components/signed-in.tsx` and `lib/app-context.tsx` (session check); contrast computed locally (WCAG 2.x formula). Walk-and-talk left off the page (OQ-22 proposal). Nothing of §14 is built or rendered beyond the prototype. Run in the main session as the persona; model: claude-opus-5-5; runtime resolved: `crewai`.
+- 2026-12-07 — operator approved §14 in the main session; status line updated, no other change.

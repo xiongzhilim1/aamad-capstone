@@ -32,6 +32,16 @@
 
   --color-transparent: transparent;
   --color-scrim: color-mix(in srgb, #1f3328 45%, transparent);
+  /* Landing page only (ux.md §14.4): a dark page with one ember accent. */
+  --color-night: #070b09;
+  --color-night-2: #0e1612;
+  --color-night-card: #1a2a20;
+  --color-ember: #ff7a2f;
+  --color-ember-2: #ffb347;
+  --color-on-ember: #1b0d03;
+  --color-ochre: #e9c46a;
+  --color-cream: #f4eddc;
+  --color-dim: #9fb0a5;
 
   /* Type scale: 13 / 15 / 17 / 20 / 30 / 38 px (ux.md §4, §9.1). */
   --text-*: initial;

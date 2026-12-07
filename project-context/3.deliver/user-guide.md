@@ -57,7 +57,7 @@ It is for the capstone demo audience (the course instructor and invited viewers)
 
 A first walk through the main journey on the seeded data:
 
-1. **Sign in.** Open the site, enter the demo access code, and pick a persona. Start with **Mei** (a new founder who attended the coffee morning and opted in to reconnect). A wrong code shows the server's message; after 10 wrong tries in an hour, the code is refused for an hour from that address.
+1. **Sign in.** Open the site and choose **Step inside** (or **Sign in**), then enter the demo access code and pick a persona. Start with **Mei** (a new founder who attended the coffee morning and opted in to reconnect). A wrong code shows the server's message; after 10 wrong tries in an hour, the code is refused for an hour from that address.
 2. **Discover.** You land on Discover, one person, circle or event at a time (switch to **List** to see them together), with filters (stage, area, interests) and the button **Suggest people and circles for me**. Press it. While it runs you see "Finding people for you…" and can cancel. Results are labelled **Suggested by AI**, each with a "why" reason that names what you have in common. They are suggestions only; nothing is sent until you act.
 3. **Connect.** On a person card choose *Ask to connect*. The request waits under Connections → *Waiting on them* until the other person accepts. Contact details appear only when **both** of you choose *Share my contact details*.
 4. **Events.** Open Events → **Founders' Coffee Morning** (in the past). Attendees who opted in to reconnect can see each other there. To join late, sign in as **Grace**, open the event, choose *I was there* and enter the event code **CAFE42** (valid for a few days after the seed). Then opt in to reconnect to see the attendee list.
@@ -140,3 +140,4 @@ Other seeded personas: Olivia (organiser), Chris (co-host, not listed), Ravi (th
 - 2026-11-29 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — limitation line about untested screens. Source: `frontend/tests/journal.spec.ts`.
 - 2026-11-30 — persona: `frontend-eng` — action: `sync-docs` (operator-approved) — limitation line. Source: `frontend/tests/catch-ups.spec.ts`.
 - 2026-11-30 — personas: `backend-eng`, `frontend-eng` — action: `sync-docs` — operator approved all six items for slice 2 (migration `0006`, test count, `card-actions.tsx`, Discover opens on One at a time). Spec drift left for `@system.arch`: `sad.md` status line and `users.avatar`.
+- 2026-12-07 — persona: `frontend-eng` — action: `sync-docs` (operator-approved, landing page) — the sign-in step now starts from the landing page. Spec drift: OQ-UX14 (AC-044 "calls no API" vs the session check), reported in ux.md.
